@@ -61,7 +61,7 @@
     "@react-navigation/native-stack": "^7.21.1",
     "@scalar/nestjs-api-reference": "^1.2.40",
     "@sentry/nextjs": "^10.78.0",
-    "@sentry/node": "^10.78.0",
+    "@sentry/node": "^11.19.0",
     "@shelfjs/events": "^2.0.7",
     "@shelfjs/features": "^1.1.2",
     "@shelfjs/logger": "^2.0.0",
