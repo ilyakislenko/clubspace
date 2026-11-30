@@ -328,27 +328,6 @@ export function VideoScreen({ route, navigation }: Props) {
     }
   }, [playbackFailed, isOfflineSource, videoId])
 
-  // A streaming link expires (web: lesson length + 30 min; native: 4 h). A
-  // lesson left paused or in the background longer fails on its next fetch:
-  // a fresh link picks up from the saved position.
-  const streamIssuedAtRef = useRef(0)
-  useEffect(() => {
-    streamIssuedAtRef.current = Date.now()
-  }, [streamingUrl])
-  useEffect(() => {
-    if (!playbackFailed || isOfflineSource || !streamingUrl) return
-    if (Date.now() - streamIssuedAtRef.current < STREAM_RENEW_MIN_AGE_MS) return
-    let cancelled = false
-    getStreamingUri({ videoId })
-      .then((uri) => {
-        if (!cancelled) setStreamingUrl(uri)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [playbackFailed, isOfflineSource, streamingUrl, videoId])
-
   useEffect(() => {
     void isFavorite(videoId).then(setFavorite)
   }, [videoId])
@@ -473,6 +452,41 @@ export function VideoScreen({ route, navigation }: Props) {
       studyEditedRef.current = false
     }
   }, [videoId])
+
+  // A streaming link expires (web: lesson length + 30 min; native: 4 h). A
+  // lesson left paused or in the background longer fails on its next fetch:
+  // a fresh link picks up where it stopped (the saved position would send a
+  // watched lesson back to 0:00). Offline at that moment, it's retried once
+  // the connection is back.
+  const streamIssuedAtRef = useRef(0)
+  useEffect(() => {
+    streamIssuedAtRef.current = Date.now()
+  }, [streamingUrl])
+  useEffect(() => {
+    if (!playbackFailed || isOfflineSource || !streamingUrl || !online) return
+    if (Date.now() - streamIssuedAtRef.current < STREAM_RENEW_MIN_AGE_MS) return
+    let cancelled = false
+    getStreamingUri({ videoId })
+      .then((uri) => {
+        if (cancelled) return
+        const stoppedAt = getCurrentTime()
+        if (typeof stoppedAt === "number" && stoppedAt > 0) {
+          pendingStartRef.current = stoppedAt
+        }
+        setStreamingUrl(uri)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [
+    playbackFailed,
+    isOfflineSource,
+    streamingUrl,
+    online,
+    videoId,
+    getCurrentTime,
+  ])
 
   // Opened on a drawing bookmark: show it once the list has it.
   useEffect(() => {
