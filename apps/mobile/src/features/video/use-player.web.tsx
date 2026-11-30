@@ -207,6 +207,13 @@ export function usePlayer(uri: string | null): UsePlayerResult {
           settings: ["speed"],
           speed: { selected: 1, options: [...PLAYBACK_RATES] },
           keyboard: { focused: true, global: false, seekTime: 5 },
+          // iPhone has no element Fullscreen API, only the <video>'s own
+          // player. Plyr's fallback (a fixed, viewport-sized container) can't
+          // rise above the lesson: every react-native-web View is its own
+          // `z-index: 0` stacking context, so the header and the panel below
+          // the player were drawn over the picture. The native player also
+          // turns to landscape and has its own speed menu.
+          fullscreen: { enabled: true, fallback: true, iosNative: true },
           // Local sprite (bundled) — no CDN. blankVideo is what destroy()
           // loads to cancel the stream; Plyr's default is on its CDN, which
           // the PWA's CSP (deploy/pwa.Caddyfile) does not allow.
