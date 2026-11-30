@@ -123,68 +123,16 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     [],
   )
 
-  // Load the source + attach Plyr whenever the element or uri changes.
+  // Plyr once per <video>. Its destroy() puts back a clone of the element as
+  // it was at setup, so a source change must not go through it: the clone
+  // would stay on screen and the new source load into a detached element.
   useEffect(() => {
     const video = videoEl
-    if (!video || !uri) return
+    if (!video) return
     ensurePlyrAssets()
-    setFailed(false)
-
     let destroyed = false
     let plyr: { destroy: () => void } | null = null
-    let hls: { destroy: () => void } | null = null
-
-    let sourceAttached: Promise<void>
-    if (isOfflineUrl(uri)) {
-      // A downloaded lesson: its HLS playlist and segments sit in Cache
-      // Storage, and hls.js reads them through OfflineCacheLoader (no
-      // network, no service worker needed). Streaming below is untouched.
-      // iOS's ManagedMediaSource only plays when AirPlay is off for the element.
-      video.disableRemotePlayback = true
-      sourceAttached = import("hls.js").then(({ default: Hls }) => {
-        if (destroyed) return
-        const instance = new Hls({ loader: OfflineCacheLoader })
-        hls = instance
-        instance.on(Hls.Events.ERROR, (_event, data) => {
-          if (data.fatal) {
-            console.warn("[player] offline playback failed", data.details)
-            setFailed(true)
-          }
-        })
-        instance.loadSource(uri)
-        instance.attachMedia(video)
-      })
-    } else {
-      video.disableRemotePlayback = false
-      video.src = uri
-      sourceAttached = Promise.resolve()
-    }
-
-    const applyPending = () => {
-      if (pendingSeek.current != null) {
-        try {
-          video.currentTime = pendingSeek.current
-        } catch {
-          /* ignore */
-        }
-        pendingSeek.current = null
-      }
-      try {
-        video.playbackRate = rateRef.current
-      } catch {
-        /* ignore */
-      }
-    }
-    const onEnded = () => {
-      endCbs.current.forEach((cb) => cb())
-    }
-    const onError = () => setFailed(true)
-    video.addEventListener("loadedmetadata", applyPending)
-    video.addEventListener("ended", onEnded)
-    video.addEventListener("error", onError)
-
-    void sourceAttached
-      .then(() => import("plyr"))
+    void import("plyr")
       .then((mod) => {
         if (destroyed) return
         const PlyrCtor = ((mod as { default?: unknown }).default ??
@@ -234,14 +182,77 @@ export function usePlayer(uri: string | null): UsePlayerResult {
 
     return () => {
       destroyed = true
-      video.removeEventListener("loadedmetadata", applyPending)
-      video.removeEventListener("ended", onEnded)
-      video.removeEventListener("error", onError)
       try {
         plyr?.destroy()
       } catch {
         /* ignore */
       }
+    }
+  }, [videoEl])
+
+  // The source, swapped in place on the same element whenever the uri changes.
+  useEffect(() => {
+    const video = videoEl
+    if (!video || !uri) return
+    setFailed(false)
+
+    let destroyed = false
+    let hls: { destroy: () => void } | null = null
+
+    if (isOfflineUrl(uri)) {
+      // A downloaded lesson: its HLS playlist and segments sit in Cache
+      // Storage, and hls.js reads them through OfflineCacheLoader (no
+      // network, no service worker needed). Streaming below is untouched.
+      // iOS's ManagedMediaSource only plays when AirPlay is off for the element.
+      video.disableRemotePlayback = true
+      void import("hls.js")
+        .then(({ default: Hls }) => {
+          if (destroyed) return
+          const instance = new Hls({ loader: OfflineCacheLoader })
+          hls = instance
+          instance.on(Hls.Events.ERROR, (_event, data) => {
+            if (data.fatal) {
+              console.warn("[player] offline playback failed", data.details)
+              setFailed(true)
+            }
+          })
+          instance.loadSource(uri)
+          instance.attachMedia(video)
+        })
+        .catch(() => undefined)
+    } else {
+      video.disableRemotePlayback = false
+      video.src = uri
+    }
+
+    const applyPending = () => {
+      if (pendingSeek.current != null) {
+        try {
+          video.currentTime = pendingSeek.current
+        } catch {
+          /* ignore */
+        }
+        pendingSeek.current = null
+      }
+      try {
+        video.playbackRate = rateRef.current
+      } catch {
+        /* ignore */
+      }
+    }
+    const onEnded = () => {
+      endCbs.current.forEach((cb) => cb())
+    }
+    const onError = () => setFailed(true)
+    video.addEventListener("loadedmetadata", applyPending)
+    video.addEventListener("ended", onEnded)
+    video.addEventListener("error", onError)
+
+    return () => {
+      destroyed = true
+      video.removeEventListener("loadedmetadata", applyPending)
+      video.removeEventListener("ended", onEnded)
+      video.removeEventListener("error", onError)
       hls?.destroy()
     }
   }, [videoEl, uri])

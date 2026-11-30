@@ -195,6 +195,9 @@ const STUDY_SYNC_DEBOUNCE_MS = 2_500
 const CHAPTER_POLL_MS = 1_000
 // How often a plan's segment item checks whether it reached its end.
 const PLAN_END_POLL_MS = 250
+// A streaming link that fails sooner than this after it was issued is broken,
+// not expired: it isn't renewed, so a bad stream can't loop.
+const STREAM_RENEW_MIN_AGE_MS = 60_000
 
 export function VideoScreen({ route, navigation }: Props) {
   const theme = useTheme()
@@ -449,6 +452,41 @@ export function VideoScreen({ route, navigation }: Props) {
       studyEditedRef.current = false
     }
   }, [videoId])
+
+  // A streaming link expires (web: lesson length + 30 min; native: 4 h). A
+  // lesson left paused or in the background longer fails on its next fetch:
+  // a fresh link picks up where it stopped (the saved position would send a
+  // watched lesson back to 0:00). Offline at that moment, it's retried once
+  // the connection is back.
+  const streamIssuedAtRef = useRef(0)
+  useEffect(() => {
+    streamIssuedAtRef.current = Date.now()
+  }, [streamingUrl])
+  useEffect(() => {
+    if (!playbackFailed || isOfflineSource || !streamingUrl || !online) return
+    if (Date.now() - streamIssuedAtRef.current < STREAM_RENEW_MIN_AGE_MS) return
+    let cancelled = false
+    getStreamingUri({ videoId })
+      .then((uri) => {
+        if (cancelled) return
+        const stoppedAt = getCurrentTime()
+        if (typeof stoppedAt === "number" && stoppedAt > 0) {
+          pendingStartRef.current = stoppedAt
+        }
+        setStreamingUrl(uri)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [
+    playbackFailed,
+    isOfflineSource,
+    streamingUrl,
+    online,
+    videoId,
+    getCurrentTime,
+  ])
 
   // Opened on a drawing bookmark: show it once the list has it.
   useEffect(() => {
@@ -770,8 +808,11 @@ export function VideoScreen({ route, navigation }: Props) {
 
   const [retryNonce, setRetryNonce] = useState(0)
 
+  // Keyed on the club id, not the workspace object: that one is refreshed on
+  // every return to the app, and a reload here swaps the player for the
+  // spinner — the buffered video was thrown away and fetched again.
   useEffect(() => {
-    if (!workspace) return
+    if (!workspaceId) return
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -793,7 +834,7 @@ export function VideoScreen({ route, navigation }: Props) {
 
       try {
         const videoData = await getVideo({
-          workspaceId: workspace.workspaceId,
+          workspaceId,
           videoId,
         })
         if (cancelled) return
@@ -801,7 +842,7 @@ export function VideoScreen({ route, navigation }: Props) {
 
         if (courseId) {
           const courseData = await getCourse({
-            workspaceId: workspace.workspaceId,
+            workspaceId,
             courseId,
           })
           if (cancelled) return
@@ -880,7 +921,7 @@ export function VideoScreen({ route, navigation }: Props) {
       cancelled = true
       clearTimeout(timeout)
     }
-  }, [workspace, videoId, courseId, retryNonce])
+  }, [workspaceId, videoId, courseId, retryNonce])
 
   const handleRetry = () => {
     setRetryNonce((n) => n + 1)
