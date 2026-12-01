@@ -208,6 +208,13 @@ export function usePlayer(uri: string | null): UsePlayerResult {
       void import("hls.js")
         .then(({ default: Hls }) => {
           if (destroyed) return
+          // No MediaSource / ManagedMediaSource (older iOS): hls.js would
+          // attach nothing and never report it — say it failed, so the screen
+          // can fall back to the stream.
+          if (!Hls.isSupported()) {
+            setFailed(true)
+            return
+          }
           const instance = new Hls({ loader: OfflineCacheLoader })
           hls = instance
           instance.on(Hls.Events.ERROR, (_event, data) => {
@@ -219,7 +226,9 @@ export function usePlayer(uri: string | null): UsePlayerResult {
           instance.loadSource(uri)
           instance.attachMedia(video)
         })
-        .catch(() => undefined)
+        .catch(() => {
+          if (!destroyed) setFailed(true)
+        })
     } else {
       video.disableRemotePlayback = false
       video.src = uri

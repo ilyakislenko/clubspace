@@ -851,6 +851,17 @@ export function VideoScreen({ route, navigation }: Props) {
       // Opening the lesson re-asks the server about a stored copy (when
       // online): lost access deletes it before anything plays.
       const local = await getOfflineVideoState(videoId, { revalidate: true })
+      if (cancelled) return
+      // A stored copy plays whenever there is one, online too, and before the
+      // lesson's details come back: it starts at once and spends no traffic.
+      // Each store keeps what its player opens locally (native: a progressive
+      // MP4 file; web: the HLS rendition in Cache Storage, read by hls.js). A
+      // copy that fails to play falls back to the stream (the playbackFailed
+      // effect above).
+      if (local.status === "ready") {
+        setOfflineUri(local.uri)
+        setIsOfflineSource(true)
+      }
 
       try {
         const videoData = await getVideo({
@@ -871,24 +882,15 @@ export function VideoScreen({ route, navigation }: Props) {
         }
 
         // Download status reflects whether a local copy exists, independent of
-        // which source we actually play below.
+        // which source we actually play.
         setDownload(downloadStateFrom(local))
 
-        // A stored copy plays whenever there is one, online too: it starts at
-        // once and spends no traffic. Each store keeps what its player opens
-        // locally (native: a progressive MP4 file; web: the HLS rendition in
-        // Cache Storage, read by hls.js). A copy that fails to play falls back
-        // to the stream (the playbackFailed effect above).
-        if (local.status === "ready") {
-          setOfflineUri(local.uri)
-          setIsOfflineSource(true)
-        } else {
+        if (local.status !== "ready") {
           const uri = await getStreamingUri({ videoId })
           if (cancelled) return
           setStreamingUrl(uri)
           setIsOfflineSource(false)
         }
-        if (cancelled) return
         // Clear any error the 12s watchdog set if the load actually came back
         // (late success) — otherwise the error screen stays up over a video
         // that loaded fine.
