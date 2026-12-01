@@ -221,6 +221,9 @@ export function CompareScreen({ route, navigation }: Props) {
         startSec: players[side].currentTime,
         endSec: null,
       }
+      // The dead source goes first, so the clock doesn't spend that start on
+      // it (as in resolveSide).
+      setUris((u) => ({ ...u, [side]: null }))
       try {
         const lesson = await resolvePlayableLesson(workspaceId, clip.media.videoId, {
           stream: true,
