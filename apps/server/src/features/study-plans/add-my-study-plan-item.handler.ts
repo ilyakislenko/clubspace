@@ -10,7 +10,7 @@ import {
     AddMyStudyPlanItemFeature,
     AddMyStudyPlanItemFeatureResponse,
 } from './add-my-study-plan-item.feature'
-import { loadOwnPlan, loadPlanDetail, touchPlan } from './schemas'
+import { assertLinkablePlan, loadOwnPlan, loadPlanDetail, touchPlan } from './schemas'
 import { isValidItemRange, MAX_STUDY_PLAN_ITEMS } from './study-plans-utils'
 
 @Feature(AddMyStudyPlanItemFeature)
@@ -33,6 +33,9 @@ export class AddMyStudyPlanItemHandler
             })
         }
         const plan = await loadOwnPlan(this.prisma, f)
+        if (payload.nextPlanId) {
+            await assertLinkablePlan(this.prisma, plan, payload.nextPlanId)
+        }
 
         // Only a lesson of the plan's club the member may watch right now
         // (same gate as playback: 404 hides it, 403 says why it's locked).
@@ -76,6 +79,7 @@ export class AddMyStudyPlanItemHandler
                     endSec: payload.endSec,
                     title: payload.title,
                     note: payload.note || null,
+                    nextPlanId: payload.nextPlanId,
                 },
             })
         })

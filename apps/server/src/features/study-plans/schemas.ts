@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { CourseAccessService } from '../../domains/playlist/services/course-access.service'
 import { PrismaService } from '../../infrastructure/prisma'
 import { assertActiveWorkspaceMembership } from '../../shared/access/assert-membership'
-import { NotFoundError } from '../../shared/errors/shared.errors'
+import { BadRequestError, NotFoundError } from '../../shared/errors/shared.errors'
 
 export const StudyPlanTitleSchema = z.string().trim().min(1).max(120)
 export const StudyPlanDescriptionSchema = z.string().trim().max(2000).nullable()
@@ -21,6 +21,8 @@ export const StudyPlanItemSchema = z.object({
     // Whether the member may watch the video now (published course they can
     // open, unlocked). When not, the lesson's own details stay hidden.
     accessible: z.boolean(),
+    // Another plan of the member this moment leads to («Дальше → …»).
+    nextPlan: z.object({ id: z.string().uuid(), title: z.string() }).nullable(),
     video: z
         .object({
             id: z.string().uuid(),
@@ -80,6 +82,27 @@ export const touchPlan = (prisma: PrismaService, planId: string) =>
         data: { updatedAt: new Date() },
     })
 
+/**
+ * The plan an item may lead to: another plan of the same member in the same
+ * club. Someone else's plan is indistinguishable from a missing one.
+ */
+export async function assertLinkablePlan(
+    prisma: PrismaService,
+    plan: PlanRow,
+    nextPlanId: string,
+): Promise<void> {
+    if (nextPlanId === plan.id) {
+        throw new BadRequestError({ message: 'Фрагмент не может вести в свой же план' })
+    }
+    const next = await prisma.studyPlan.findUnique({
+        where: { id: nextPlanId },
+        select: { userId: true, workspaceId: true },
+    })
+    if (!next || next.userId !== plan.userId || next.workspaceId !== plan.workspaceId) {
+        throw new NotFoundError({ message: 'План для перехода не найден' })
+    }
+}
+
 /** The plan with its items in play order, each flagged watchable or not. */
 export async function loadPlanDetail(
     prisma: PrismaService,
@@ -93,6 +116,7 @@ export async function loadPlanDetail(
             video: {
                 select: { id: true, title: true, thumbnailUrl: true, duration: true },
             },
+            nextPlan: { select: { id: true, title: true } },
         },
     })
     const watchable = await courseAccess.watchableVideoIds(
@@ -118,6 +142,7 @@ export async function loadPlanDetail(
                 note: item.note,
                 createdAt: item.createdAt.toISOString(),
                 accessible,
+                nextPlan: item.nextPlan,
                 video: accessible
                     ? {
                           id: item.video.id,

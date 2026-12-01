@@ -8,6 +8,8 @@ export const UpdateMyStudyPlanItemFeatureInputSchema = z.object({
     note: z.string().trim().max(5000).nullable().optional(),
     startSec: z.number().int().min(0).optional(),
     endSec: z.number().int().nullable().optional(),
+    // null drops the link to another plan.
+    nextPlanId: z.string().uuid().nullable().optional(),
 })
 
 export const UpdateMyStudyPlanItemFeatureOutputSchema = StudyPlanDetailSchema

@@ -25,6 +25,8 @@ type Props = {
   textInitial?: string | null
   textPlaceholder?: string
   submitLabel?: string
+  // More fields under the text (an item's «Дальше»).
+  children?: React.ReactNode
   // Throws to keep the sheet open with the error shown.
   onSubmit: (title: string, text: string) => Promise<void>
   onClose: () => void
@@ -40,6 +42,7 @@ export function PlanTextModal({
   textInitial,
   textPlaceholder,
   submitLabel = "Сохранить",
+  children,
   onSubmit,
   onClose,
 }: Props) {
@@ -121,6 +124,7 @@ export function PlanTextModal({
                 maxLength={2000}
               />
             </View>
+            {children}
 
             {error && <Text style={styles.error}>{error}</Text>}
 

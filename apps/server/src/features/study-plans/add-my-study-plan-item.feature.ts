@@ -11,6 +11,8 @@ export const AddMyStudyPlanItemFeatureInputSchema = z.object({
     endSec: z.number().int().nullable().default(null),
     title: z.string().trim().max(255).default(''),
     note: z.string().trim().max(5000).nullable().default(null),
+    // Another plan of the member this moment leads to (checked in the handler).
+    nextPlanId: z.string().uuid().nullable().default(null),
 })
 
 export const AddMyStudyPlanItemFeatureOutputSchema = StudyPlanDetailSchema

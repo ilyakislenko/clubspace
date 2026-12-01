@@ -36619,6 +36619,10 @@
                         "type": "string",
                         "nullable": true
                       },
+                      "nextPlan": {
+                        "type": "string",
+                        "nullable": true
+                      },
                       "createdAt": {
                         "type": "string",
                         "format": "date-time",
@@ -36632,6 +36636,7 @@
                       "endSec",
                       "title",
                       "note",
+                      "nextPlan",
                       "createdAt"
                     ],
                     "additionalProperties": false
@@ -38058,6 +38063,25 @@
                 "accessible": {
                   "type": "boolean"
                 },
+                "nextPlan": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "video": {
                   "type": "object",
                   "properties": {
@@ -38100,6 +38124,7 @@
                 "note",
                 "createdAt",
                 "accessible",
+                "nextPlan",
                 "video"
               ],
               "additionalProperties": false
@@ -38187,6 +38212,25 @@
                 "accessible": {
                   "type": "boolean"
                 },
+                "nextPlan": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "video": {
                   "type": "object",
                   "properties": {
@@ -38229,6 +38273,7 @@
                 "note",
                 "createdAt",
                 "accessible",
+                "nextPlan",
                 "video"
               ],
               "additionalProperties": false
@@ -38331,6 +38376,25 @@
                 "accessible": {
                   "type": "boolean"
                 },
+                "nextPlan": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "video": {
                   "type": "object",
                   "properties": {
@@ -38373,6 +38437,7 @@
                 "note",
                 "createdAt",
                 "accessible",
+                "nextPlan",
                 "video"
               ],
               "additionalProperties": false
@@ -38432,6 +38497,13 @@
           "note": {
             "type": "string",
             "maxLength": 5000,
+            "default": null,
+            "nullable": true
+          },
+          "nextPlanId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "default": null,
             "nullable": true
           }
@@ -38512,6 +38584,25 @@
                 "accessible": {
                   "type": "boolean"
                 },
+                "nextPlan": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "video": {
                   "type": "object",
                   "properties": {
@@ -38554,6 +38645,7 @@
                 "note",
                 "createdAt",
                 "accessible",
+                "nextPlan",
                 "video"
               ],
               "additionalProperties": false
@@ -38658,6 +38750,25 @@
                 "accessible": {
                   "type": "boolean"
                 },
+                "nextPlan": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "video": {
                   "type": "object",
                   "properties": {
@@ -38700,6 +38811,7 @@
                 "note",
                 "createdAt",
                 "accessible",
+                "nextPlan",
                 "video"
               ],
               "additionalProperties": false
@@ -38737,6 +38849,12 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "nextPlanId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           }
         }
@@ -38812,6 +38930,25 @@
                 "accessible": {
                   "type": "boolean"
                 },
+                "nextPlan": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "video": {
                   "type": "object",
                   "properties": {
@@ -38854,6 +38991,7 @@
                 "note",
                 "createdAt",
                 "accessible",
+                "nextPlan",
                 "video"
               ],
               "additionalProperties": false
@@ -38941,6 +39079,25 @@
                 "accessible": {
                   "type": "boolean"
                 },
+                "nextPlan": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
                 "video": {
                   "type": "object",
                   "properties": {
@@ -38983,6 +39140,7 @@
                 "note",
                 "createdAt",
                 "accessible",
+                "nextPlan",
                 "video"
               ],
               "additionalProperties": false

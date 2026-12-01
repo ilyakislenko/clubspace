@@ -167,6 +167,8 @@ export const ExportMyDataFeatureOutputSchema = z.object({
                     endSec: z.number().int().nullable(),
                     title: z.string(),
                     note: z.string().nullable(),
+                    // Title of the plan this moment leads to («Дальше → …»).
+                    nextPlan: z.string().nullable(),
                     createdAt: z.iso.datetime(),
                 }),
             ),

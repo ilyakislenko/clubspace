@@ -1500,30 +1500,37 @@ model StudyPlan {
   // Touched by item edits too, so the list shows recently worked-on first.
   updatedAt   DateTime @updatedAt
 
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  items     StudyPlanItem[]
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items      StudyPlanItem[] @relation("StudyPlanItems")
+  // Items of other plans that lead here («Дальше → этот план»).
+  linkedFrom StudyPlanItem[] @relation("StudyPlanItemNext")
 
   @@index([userId, workspaceId, updatedAt])
 }
 
-// One moment (endSec null) or segment (endSec > startSec) of a plan.
+// One moment (endSec null) or segment (endSec > startSec) of a plan. An item
+// may lead to another plan of the same member («Дальше → …»), so plans link
+// up into a map; deleting that plan only drops the link.
 model StudyPlanItem {
-  id        String   @id @default(uuid()) @db.Uuid
-  planId    String   @db.Uuid
-  position  Int
-  videoId   String   @db.Uuid
-  startSec  Int
-  endSec    Int?
-  title     String   @default("") @db.VarChar(255)
-  note      String?  @db.Text
-  createdAt DateTime @default(now())
+  id         String   @id @default(uuid()) @db.Uuid
+  planId     String   @db.Uuid
+  position   Int
+  videoId    String   @db.Uuid
+  startSec   Int
+  endSec     Int?
+  title      String   @default("") @db.VarChar(255)
+  note       String?  @db.Text
+  nextPlanId String?  @db.Uuid
+  createdAt  DateTime @default(now())
 
-  plan  StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  video Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  plan     StudyPlan  @relation("StudyPlanItems", fields: [planId], references: [id], onDelete: Cascade)
+  nextPlan StudyPlan? @relation("StudyPlanItemNext", fields: [nextPlanId], references: [id], onDelete: SetNull)
+  video    Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@index([planId, position])
   @@index([videoId])
+  @@index([nextPlanId])
 }
 
 // «Разбор видео»: a member's own clip (drilling, sparring) sent to the club's
