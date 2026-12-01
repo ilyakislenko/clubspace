@@ -23,6 +23,7 @@ import { useAuth } from "../../shared/auth-context"
 import { errorMessage } from "../../shared/error-message"
 import type { Theme } from "../../shared/theme"
 import { useThemedStyles } from "../../shared/theme-context"
+import { isOnline } from "../offline/network-policy"
 import { resolvePlayableLesson } from "../video/playable-source"
 import { clampSeek, frameStepTarget } from "../video/player-math"
 import type { PlayerHandle } from "../video/player-types"
@@ -125,6 +126,8 @@ export function CompareScreen({ route, navigation }: Props) {
   const lastScrubSeek = useRef(0)
   const urisRef = useRef(uris)
   urisRef.current = uris
+  const mediaRef = useRef(media)
+  mediaRef.current = media
 
   const left = usePlayer(uris.left)
   const right = usePlayer(uris.right)
@@ -196,6 +199,53 @@ export function CompareScreen({ route, navigation }: Props) {
   const rightKey = mediaKey(clips.right)
   useEffect(() => resolveSide("left"), [resolveSide, leftKey])
   useEffect(() => resolveSide("right"), [resolveSide, rightKey])
+
+  // A downloaded clip that won't play (files gone, a browser without
+  // MediaSource): online, that side goes on from the stream where it stopped
+  // (its A–B loop kept); offline, the pane says so.
+  const fallBackToStream = useCallback(
+    async (side: CompareSide) => {
+      const clip = clipsRef.current[side]
+      const current = mediaRef.current[side]
+      if (!clip || clip.media.kind !== "lesson" || !workspaceId) return
+      if (current.status !== "ready" || !current.offline) return
+      const failure = "Не удалось воспроизвести загруженное видео."
+      // Marked first, so a re-run of the effect doesn't start a second one.
+      setMedia((m) => ({ ...m, [side]: { ...current, offline: false } }))
+      if (!(await isOnline())) {
+        setMedia((m) => ({ ...m, [side]: { status: "error", message: failure } }))
+        return
+      }
+      const loop = loopsRef.current[side]
+      pending.current[side] = loop ?? {
+        startSec: players[side].currentTime,
+        endSec: null,
+      }
+      // The dead source goes first, so the clock doesn't spend that start on
+      // it (as in resolveSide).
+      setUris((u) => ({ ...u, [side]: null }))
+      try {
+        const lesson = await resolvePlayableLesson(workspaceId, clip.media.videoId, {
+          stream: true,
+        })
+        if (clipsRef.current[side] !== clip) return
+        setUris((u) => ({ ...u, [side]: lesson.uri }))
+      } catch (err) {
+        if (clipsRef.current[side] !== clip) return
+        setMedia((m) => ({
+          ...m,
+          [side]: { status: "error", message: errorMessage(err, failure) },
+        }))
+      }
+    },
+    [workspaceId, players],
+  )
+  useEffect(() => {
+    if (left.failed) void fallBackToStream("left")
+  }, [left.failed, fallBackToStream])
+  useEffect(() => {
+    if (right.failed) void fallBackToStream("right")
+  }, [right.failed, fallBackToStream])
 
   // One clock for both sides: picked starts, A–B loops, the lock's drift, and
   // the readouts.
