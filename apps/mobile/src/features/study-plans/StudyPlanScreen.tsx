@@ -61,11 +61,9 @@ const PLAN_BULK_COPY: BulkDownloadCopy = {
   allDoneMessage: "Видео всех доступных фрагментов уже в загруженном.",
 }
 
-// Past this the description is clamped to DESCRIPTION_LINES with «Ещё», so
-// the items stay in view.
+// A description taller than this is clamped with «Ещё», so the items stay in
+// view.
 const DESCRIPTION_LINES = 4
-const isLongDescription = (text: string) =>
-  text.length > 240 || text.split("\n").length > DESCRIPTION_LINES
 
 // One study plan: its items in play order (reorder with ↑/↓), «Играть план»
 // from the first item or from any item tapped; an item's «Дальше» opens the
@@ -251,6 +249,7 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const renderItem = ({ item, index }: { item: StudyPlanItem; index: number }) => {
     const time = formatBookmarkTime({ positionSec: item.startSec, endSec: item.endSec })
     const name = item.title || item.video?.title || "Без названия"
+    const next = item.nextPlan
     return (
       <View style={styles.card}>
         <Pressable
@@ -294,15 +293,15 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           </View>
         </Pressable>
         {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
-        {item.nextPlan ? (
+        {next ? (
           <Pressable
-            onPress={() => openNext(item.nextPlan!)}
+            onPress={() => openNext(next)}
             accessibilityRole="button"
-            accessibilityLabel={`Дальше: план «${item.nextPlan.title}»`}
+            accessibilityLabel={`Дальше: план «${next.title}»`}
             style={({ pressed }) => [styles.next, pressed && styles.pressed]}
           >
             <Text style={styles.nextText} numberOfLines={1}>
-              Дальше → {item.nextPlan.title}
+              Дальше → {next.title}
             </Text>
           </Pressable>
         ) : null}
@@ -456,24 +455,42 @@ function Description({
   onToggle: () => void
 }) {
   const styles = useThemedStyles(makeStyles)
-  const long = isLongDescription(text)
+  // Heights of the clamped text and of a hidden full copy: «Ещё» only when the
+  // clamp actually cuts something at this width (onLayout works on the web
+  // too, onTextLayout does not).
+  const [clampedHeight, setClampedHeight] = useState(0)
+  const [fullHeight, setFullHeight] = useState(0)
+  const long = fullHeight > clampedHeight + 1
   return (
-    <Pressable
-      onPress={long ? onToggle : undefined}
-      disabled={!long}
-      accessibilityRole={long ? "button" : undefined}
-      accessibilityLabel={
-        long ? (open ? "Свернуть описание" : "Показать описание целиком") : undefined
-      }
-    >
+    <View>
       <Text
-        style={styles.description}
-        numberOfLines={long && !open ? DESCRIPTION_LINES : undefined}
+        style={[styles.description, styles.measure]}
+        onLayout={(e) => setFullHeight(e.nativeEvent.layout.height)}
+        importantForAccessibility="no-hide-descendants"
+        aria-hidden
       >
         {text}
       </Text>
-      {long && <Text style={styles.more}>{open ? "Свернуть" : "Ещё"}</Text>}
-    </Pressable>
+      <Pressable
+        onPress={long ? onToggle : undefined}
+        disabled={!long}
+        accessibilityRole={long ? "button" : undefined}
+        accessibilityLabel={
+          long ? (open ? "Свернуть описание" : "Показать описание целиком") : undefined
+        }
+      >
+        <Text
+          style={styles.description}
+          numberOfLines={open ? undefined : DESCRIPTION_LINES}
+          onLayout={(e) => {
+            if (!open) setClampedHeight(e.nativeEvent.layout.height)
+          }}
+        >
+          {text}
+        </Text>
+        {long && <Text style={styles.more}>{open ? "Свернуть" : "Ещё"}</Text>}
+      </Pressable>
+    </View>
   )
 }
 
@@ -515,6 +532,15 @@ const makeStyles = (theme: Theme) =>
     header: { gap: theme.spacing(2), marginBottom: theme.spacing(1) },
     description: { ...theme.typography.body, color: theme.colors.text },
     more: { marginTop: 2, fontSize: 12, fontWeight: "600", color: theme.colors.accent },
+    // The full-height copy Description measures: laid out, never seen or hit.
+    measure: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      opacity: 0,
+      pointerEvents: "none",
+    },
     headerActions: {
       flexDirection: "row",
       flexWrap: "wrap",

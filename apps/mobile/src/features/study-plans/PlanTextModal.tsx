@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -98,35 +99,43 @@ export function PlanTextModal({
             }}
           >
             <Text style={styles.title}>{heading}</Text>
-            <View style={styles.field}>
-              <Text style={styles.label}>{titleLabel}</Text>
-              <TextInput
-                ref={titleRef}
-                style={styles.input}
-                value={title}
-                onChangeText={setTitle}
-                placeholder={titleLabel}
-                placeholderTextColor={theme.colors.muted}
-                maxLength={120}
-                returnKeyType="next"
-              />
-            </View>
-            <View style={styles.field}>
-              <Text style={styles.label}>{textLabel}</Text>
-              <TextInput
-                style={[styles.input, styles.multiline]}
-                value={text}
-                onChangeText={setText}
-                placeholder={textPlaceholder}
-                placeholderTextColor={theme.colors.muted}
-                multiline
-                textAlignVertical="top"
-                maxLength={2000}
-              />
-            </View>
-            {children}
+            {/* The fields scroll, the buttons stay: an unfolded «Дальше» list or
+                the keyboard must never push «Сохранить» off the screen. */}
+            <ScrollView
+              style={styles.body}
+              contentContainerStyle={styles.bodyContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={styles.field}>
+                <Text style={styles.label}>{titleLabel}</Text>
+                <TextInput
+                  ref={titleRef}
+                  style={styles.input}
+                  value={title}
+                  onChangeText={setTitle}
+                  placeholder={titleLabel}
+                  placeholderTextColor={theme.colors.muted}
+                  maxLength={120}
+                  returnKeyType="next"
+                />
+              </View>
+              <View style={styles.field}>
+                <Text style={styles.label}>{textLabel}</Text>
+                <TextInput
+                  style={[styles.input, styles.multiline]}
+                  value={text}
+                  onChangeText={setText}
+                  placeholder={textPlaceholder}
+                  placeholderTextColor={theme.colors.muted}
+                  multiline
+                  textAlignVertical="top"
+                  maxLength={2000}
+                />
+              </View>
+              {children}
 
-            {error && <Text style={styles.error}>{error}</Text>}
+              {error && <Text style={styles.error}>{error}</Text>}
+            </ScrollView>
 
             <View style={styles.actions}>
               <Pressable
@@ -174,6 +183,7 @@ const makeStyles = (theme: Theme) =>
     sheet: {
       width: "100%",
       maxWidth: 460,
+      maxHeight: "100%",
       backgroundColor: theme.colors.surfaceElevated,
       borderRadius: theme.radius.lg,
       padding: theme.spacing(5),
@@ -181,6 +191,8 @@ const makeStyles = (theme: Theme) =>
       ...theme.shadows.sm,
     },
     title: { fontSize: 20, fontWeight: "700", color: theme.colors.text },
+    body: { flexGrow: 0, flexShrink: 1 },
+    bodyContent: { gap: theme.spacing(3) },
     field: { gap: theme.spacing(1) },
     label: { ...theme.typography.label },
     input: {

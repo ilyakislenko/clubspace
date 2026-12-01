@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 
 import { listMyStudyPlans } from "../../shared/api/study-plans"
 import { useCachedResource } from "../../shared/cache/useCachedResource"
+import { ErrorRetry } from "../../shared/components/ErrorRetry"
 import { Pressable } from "../../shared/components/Pressable"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
@@ -76,7 +77,7 @@ export function NextPlanField({ workspaceId, planId, value, onChange }: Props) {
           ))}
           {!plans.data &&
             (plans.error ? (
-              <Text style={styles.error}>{plans.error}</Text>
+              <ErrorRetry message={plans.error} onRetry={plans.refetch} />
             ) : (
               <ActivityIndicator color={theme.colors.accent} style={styles.loading} />
             ))}
@@ -143,6 +144,5 @@ const makeStyles = (theme: Theme) =>
     pressed: { opacity: 0.6 },
     choiceText: { fontSize: 15, color: theme.colors.text },
     selected: { color: theme.colors.accent, fontWeight: "700" },
-    error: { color: theme.colors.danger, fontSize: 13, padding: theme.spacing(3) },
     loading: { padding: theme.spacing(3) },
   })
