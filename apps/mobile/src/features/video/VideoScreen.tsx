@@ -308,26 +308,6 @@ export function VideoScreen({ route, navigation }: Props) {
   }, [course, videoId])
   const nextLesson = neighbours.next
 
-  // A stored copy that won't play (files gone or damaged) must not leave a
-  // dead player on screen: say why and how to get it back.
-  useEffect(() => {
-    if (!playbackFailed || !isOfflineSource) return
-    let cancelled = false
-    void getOfflineVideoState(videoId).then((local) => {
-      if (cancelled) return
-      setOfflineUri(null)
-      setDownload(downloadStateFrom(local))
-      setError(
-        local.status === "lost"
-          ? lostReasonMessage(local.reason)
-          : "Не удалось воспроизвести загруженный урок. Удалите его в «Загруженных» и скачайте снова.",
-      )
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [playbackFailed, isOfflineSource, videoId])
-
   useEffect(() => {
     void isFavorite(videoId).then(setFavorite)
   }, [videoId])
@@ -487,6 +467,46 @@ export function VideoScreen({ route, navigation }: Props) {
     videoId,
     getCurrentTime,
   ])
+
+  // A stored copy that won't play (files gone or damaged, or a browser that
+  // can't open it) must not leave a dead player on screen. Online, the lesson
+  // goes on from the stream where the copy stopped; offline, say why and how
+  // to get it back.
+  useEffect(() => {
+    if (!playbackFailed || !isOfflineSource) return
+    let cancelled = false
+    void (async () => {
+      const local = await getOfflineVideoState(videoId)
+      if (cancelled) return
+      setDownload(downloadStateFrom(local))
+      if (await isOnline()) {
+        try {
+          const uri = await getStreamingUri({ videoId })
+          if (cancelled) return
+          const stoppedAt = getCurrentTime()
+          if (typeof stoppedAt === "number" && stoppedAt > 0) {
+            pendingStartRef.current = stoppedAt
+          }
+          setOfflineUri(null)
+          setIsOfflineSource(false)
+          setStreamingUrl(uri)
+          return
+        } catch {
+          /* no stream either (access gone, server down): the message below */
+        }
+        if (cancelled) return
+      }
+      setOfflineUri(null)
+      setError(
+        local.status === "lost"
+          ? lostReasonMessage(local.reason)
+          : "Не удалось воспроизвести загруженный урок. Удалите его в «Загруженных» и скачайте снова.",
+      )
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [playbackFailed, isOfflineSource, videoId, getCurrentTime])
 
   // Opened on a drawing bookmark: show it once the list has it.
   useEffect(() => {
@@ -854,12 +874,12 @@ export function VideoScreen({ route, navigation }: Props) {
         // which source we actually play below.
         setDownload(downloadStateFrom(local))
 
-        // Prefer streaming whenever we're online: a downloaded HLS playlist
-        // cannot be played from a local file:// on iOS (AVPlayer limitation),
-        // and the stream is always fresher. The local copy is used only when
-        // we're truly offline, or when streaming fails (handled in catch).
-        if (local.status === "ready" && !(await isOnline())) {
-          if (cancelled) return
+        // A stored copy plays whenever there is one, online too: it starts at
+        // once and spends no traffic. Each store keeps what its player opens
+        // locally (native: a progressive MP4 file; web: the HLS rendition in
+        // Cache Storage, read by hls.js). A copy that fails to play falls back
+        // to the stream (the playbackFailed effect above).
+        if (local.status === "ready") {
           setOfflineUri(local.uri)
           setIsOfflineSource(true)
         } else {
@@ -964,9 +984,9 @@ export function VideoScreen({ route, navigation }: Props) {
       })
       const local = await getOfflineVideoState(videoId)
       // Downloading just makes the video available offline — it must NOT yank
-      // the player off the currently-playing stream onto the local copy (which
-      // iOS can't play from file://). Only adopt the local source if nothing is
-      // streaming (i.e. we're offline).
+      // the player off the stream it is playing (the copy plays from the next
+      // opening). Only adopt the local source if nothing is streaming (i.e.
+      // we're offline).
       if (local.status === "ready" && !streamingUrl) {
         setOfflineUri(local.uri)
         setIsOfflineSource(true)
