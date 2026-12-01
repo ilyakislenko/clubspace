@@ -3487,6 +3487,7 @@ export type ExportMyDataOutputOutput = {
             endSec: number | null;
             title: string;
             note: string | null;
+            nextPlan: string | null;
             createdAt: string;
         }>;
     }>;
@@ -3764,6 +3765,10 @@ export type CreateMyStudyPlanOutputOutput = {
         note: string | null;
         createdAt: string;
         accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
         video: {
             id: string;
             title: string;
@@ -3789,6 +3794,10 @@ export type GetMyStudyPlanOutputOutput = {
         note: string | null;
         createdAt: string;
         accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
         video: {
             id: string;
             title: string;
@@ -3819,6 +3828,10 @@ export type UpdateMyStudyPlanOutputOutput = {
         note: string | null;
         createdAt: string;
         accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
         video: {
             id: string;
             title: string;
@@ -3838,6 +3851,7 @@ export type AddMyStudyPlanItemInput = {
     endSec?: number | null;
     title?: string;
     note?: string | null;
+    nextPlanId?: string | null;
 };
 
 export type AddMyStudyPlanItemOutputOutput = {
@@ -3856,6 +3870,10 @@ export type AddMyStudyPlanItemOutputOutput = {
         note: string | null;
         createdAt: string;
         accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
         video: {
             id: string;
             title: string;
@@ -3885,6 +3903,10 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
         note: string | null;
         createdAt: string;
         accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
         video: {
             id: string;
             title: string;
@@ -3899,6 +3921,7 @@ export type UpdateMyStudyPlanItemInput = {
     note?: string | null;
     startSec?: number;
     endSec?: number | null;
+    nextPlanId?: string | null;
 };
 
 export type UpdateMyStudyPlanItemOutputOutput = {
@@ -3917,6 +3940,10 @@ export type UpdateMyStudyPlanItemOutputOutput = {
         note: string | null;
         createdAt: string;
         accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
         video: {
             id: string;
             title: string;
@@ -3942,6 +3969,10 @@ export type DeleteMyStudyPlanItemOutputOutput = {
         note: string | null;
         createdAt: string;
         accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
         video: {
             id: string;
             title: string;

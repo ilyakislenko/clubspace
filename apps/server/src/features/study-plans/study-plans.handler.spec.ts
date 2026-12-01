@@ -47,6 +47,7 @@ type Item = {
     endSec: number | null
     title: string
     note: string | null
+    nextPlanId: string | null
     createdAt: Date
 }
 type Video = {
@@ -77,6 +78,7 @@ const item = (id: string, over: Partial<Item> = {}): Item => ({
     endSec: null,
     title: `Item ${id}`,
     note: null,
+    nextPlanId: null,
     createdAt: day(1),
     ...over,
 })
@@ -108,7 +110,14 @@ const build = (
     const plans = o.plans ?? [plan('p1')]
     const items = o.items ?? []
     const videos = o.videos ?? [video('v1'), video('v2'), video('v3'), video('x1', 'w2')]
-    const withVideo = (i: Item) => ({ ...i, video: videos.find((v) => v.id === i.videoId)! })
+    const withVideo = (i: Item) => {
+        const next = plans.find((p) => p.id === i.nextPlanId)
+        return {
+            ...i,
+            video: videos.find((v) => v.id === i.videoId)!,
+            nextPlan: next ? { id: next.id, title: next.title } : null,
+        }
+    }
     let seq = 0
     const db = {
         workspace: {
@@ -437,6 +446,7 @@ describe('GetMyStudyPlanHandler', () => {
             note: null,
             createdAt: day(1).toISOString(),
             accessible: true,
+            nextPlan: null,
             video: {
                 id: 'v1',
                 title: 'Video v1',
@@ -576,14 +586,30 @@ describe('AddMyStudyPlanItemHandler', () => {
 
 describe('UpdateMyStudyPlanItemHandler', () => {
     it('changes only the fields sent', async () => {
-        const deps = build({ items: [item('i1', { endSec: 40, note: 'keep' })] })
+        const deps = build({
+            plans: [plan('p1'), plan('p2', { title: 'Escapes' })],
+            items: [item('i1', { endSec: 40, note: 'keep', nextPlanId: 'p2' })],
+        })
         const res = await updateItem(deps, 'i1', { title: 'Hip escape' })
         expect(res.items[0]).toMatchObject({
             title: 'Hip escape',
             startSec: 10,
             endSec: 40,
             note: 'keep',
+            nextPlan: { id: 'p2', title: 'Escapes' },
         })
+    })
+
+    it('links the moment to another own plan and drops the link with null', async () => {
+        const deps = build({
+            plans: [plan('p1'), plan('p2', { title: 'Escapes' })],
+            items: [item('i1')],
+        })
+        const linked = await updateItem(deps, 'i1', { nextPlanId: 'p2' })
+        expect(linked.items[0].nextPlan).toEqual({ id: 'p2', title: 'Escapes' })
+        const dropped = await updateItem(deps, 'i1', { nextPlanId: null })
+        expect(dropped.items[0].nextPlan).toBeNull()
+        expect(deps.items[0].nextPlanId).toBeNull()
     })
 
     it('turns a segment into a moment and clears the note', async () => {
@@ -608,6 +634,45 @@ describe('UpdateMyStudyPlanItemHandler', () => {
         await expect(updateItem(deps, 'i1', { title: 'x' })).rejects.toBeInstanceOf(
             NotFoundError,
         )
+    })
+})
+
+describe('links between plans', () => {
+    const linkTargets = () => [
+        plan('p1'),
+        plan('theirs', { userId: 'u2' }),
+        plan('away', { workspaceId: 'w2' }),
+    ]
+    const ROUTES: [string, (deps: Deps, nextPlanId: string) => Promise<unknown>][] = [
+        ['add', (deps, nextPlanId) => add(deps, { nextPlanId })],
+        ['update', (deps, nextPlanId) => updateItem(deps, 'i1', { nextPlanId })],
+    ]
+
+    it('stores a link given when adding the moment', async () => {
+        const deps = build({ plans: [plan('p1'), plan('p2', { title: 'Escapes' })] })
+        const res = await add(deps, { nextPlanId: 'p2' })
+        expect(deps.items[0].nextPlanId).toBe('p2')
+        expect(res.items[0].nextPlan).toEqual({ id: 'p2', title: 'Escapes' })
+    })
+
+    describe.each(ROUTES)('%s', (_, run) => {
+        it.each([
+            ["someone else's plan", 'theirs'],
+            ["another club's plan", 'away'],
+            ['a missing plan', 'nope'],
+        ])('404s a link to %s', async (_, nextPlanId) => {
+            const deps = build({ plans: linkTargets(), items: [item('i1')] })
+            await expect(run(deps, nextPlanId)).rejects.toBeInstanceOf(NotFoundError)
+            expect(deps.prisma.studyPlanItem.create).not.toHaveBeenCalled()
+            expect(deps.prisma.studyPlanItem.update).not.toHaveBeenCalled()
+        })
+
+        it('refuses a link to the plan itself', async () => {
+            const deps = build({ plans: linkTargets(), items: [item('i1')] })
+            await expect(run(deps, 'p1')).rejects.toBeInstanceOf(BadRequestError)
+            expect(deps.prisma.studyPlanItem.create).not.toHaveBeenCalled()
+            expect(deps.prisma.studyPlanItem.update).not.toHaveBeenCalled()
+        })
     })
 })
 

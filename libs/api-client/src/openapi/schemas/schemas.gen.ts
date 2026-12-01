@@ -4305,6 +4305,12 @@ export const UpdateMyStudyPlanItemInputSchema = {
             minimum: -9007199254740991,
             maximum: 9007199254740991,
             nullable: true
+        },
+        nextPlanId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
         }
     }
 } as const;
@@ -4355,6 +4361,13 @@ export const AddMyStudyPlanItemInputSchema = {
         note: {
             type: 'string',
             maxLength: 5000,
+            default: null,
+            nullable: true
+        },
+        nextPlanId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
             default: null,
             nullable: true
         }

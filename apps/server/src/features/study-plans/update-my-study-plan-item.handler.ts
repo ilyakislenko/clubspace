@@ -6,7 +6,7 @@ import {
     BadRequestError,
     NotFoundError,
 } from '../../shared/errors/shared.errors'
-import { loadOwnPlan, loadPlanDetail, touchPlan } from './schemas'
+import { assertLinkablePlan, loadOwnPlan, loadPlanDetail, touchPlan } from './schemas'
 import { isValidItemRange } from './study-plans-utils'
 import {
     UpdateMyStudyPlanItemFeature,
@@ -36,7 +36,7 @@ export class UpdateMyStudyPlanItemHandler
         if (!item || item.planId !== plan.id) {
             throw new NotFoundError({ message: 'Фрагмент плана не найден' })
         }
-        const { title, note, startSec, endSec } = f.payload
+        const { title, note, startSec, endSec, nextPlanId } = f.payload
         const nextStart = startSec ?? item.startSec
         const nextEnd = endSec === undefined ? item.endSec : endSec
         if (!isValidItemRange(nextStart, nextEnd)) {
@@ -44,6 +44,7 @@ export class UpdateMyStudyPlanItemHandler
                 message: 'Конец отрезка должен быть позже начала',
             })
         }
+        if (nextPlanId) await assertLinkablePlan(this.prisma, plan, nextPlanId)
         await this.prisma.studyPlanItem.update({
             where: { id: item.id },
             data: {
@@ -51,6 +52,7 @@ export class UpdateMyStudyPlanItemHandler
                 endSec: nextEnd,
                 ...(title !== undefined && { title }),
                 ...(note !== undefined && { note: note || null }),
+                ...(nextPlanId !== undefined && { nextPlanId }),
             },
         })
         const touched = await touchPlan(this.prisma, plan.id)

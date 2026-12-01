@@ -45,6 +45,7 @@ import {
   type BulkDownloadCopy,
 } from "../offline/use-bulk-download"
 import { formatBookmarkTime } from "../video/format-position"
+import { type NextPlan, NextPlanField } from "./NextPlanField"
 import { adjacentPlayableIndex } from "./plan-playback"
 import { moveId } from "./plan-order"
 import { planCacheKey, planChanged, planEditErrorMessage } from "./plan-store"
@@ -60,9 +61,14 @@ const PLAN_BULK_COPY: BulkDownloadCopy = {
   allDoneMessage: "Видео всех доступных фрагментов уже в загруженном.",
 }
 
+// A description taller than this is clamped with «Ещё», so the items stay in
+// view.
+const DESCRIPTION_LINES = 4
+
 // One study plan: its items in play order (reorder with ↑/↓), «Играть план»
-// from the first item or from any item tapped. Cached for offline viewing and
-// playing; edits need the network.
+// from the first item or from any item tapped; an item's «Дальше» opens the
+// plan it leads to. Cached for offline viewing and playing; edits need the
+// network.
 export function StudyPlanScreen({ route, navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
@@ -100,6 +106,9 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     copy: PLAN_BULK_COPY,
   })
   const [editing, setEditing] = useState<Editing | null>(null)
+  // The «Дальше» picked in the item editor, saved with the title and note.
+  const [nextPlan, setNextPlan] = useState<NextPlan | null>(null)
+  const [descriptionOpen, setDescriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -140,6 +149,14 @@ export function StudyPlanScreen({ route, navigation }: Props) {
       planId: plan.id,
       planItemIndex: index,
     })
+  }
+
+  const openNext = (next: NextPlan) =>
+    navigation.push("StudyPlan", { planId: next.id })
+
+  const editItem = (item: StudyPlanItem) => {
+    setNextPlan(item.nextPlan)
+    setEditing({ kind: "item", item })
   }
 
   const move = (index: number, delta: number) => {
@@ -205,7 +222,7 @@ export function StudyPlanScreen({ route, navigation }: Props) {
             workspaceId,
             planId,
             itemId: editing.item.id,
-            data: { title, note: text || null },
+            data: { title, note: text || null, nextPlanId: nextPlan?.id ?? null },
           })
     resource.mutate(updated)
     await planChanged(workspaceId, updated)
@@ -232,6 +249,7 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const renderItem = ({ item, index }: { item: StudyPlanItem; index: number }) => {
     const time = formatBookmarkTime({ positionSec: item.startSec, endSec: item.endSec })
     const name = item.title || item.video?.title || "Без названия"
+    const next = item.nextPlan
     return (
       <View style={styles.card}>
         <Pressable
@@ -275,6 +293,18 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           </View>
         </Pressable>
         {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
+        {next ? (
+          <Pressable
+            onPress={() => openNext(next)}
+            accessibilityRole="button"
+            accessibilityLabel={`Дальше: план «${next.title}»`}
+            style={({ pressed }) => [styles.next, pressed && styles.pressed]}
+          >
+            <Text style={styles.nextText} numberOfLines={1}>
+              Дальше → {next.title}
+            </Text>
+          </Pressable>
+        ) : null}
         <View style={styles.actions}>
           <SmallButton
             label="↑"
@@ -291,9 +321,9 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           <View style={styles.spacer} />
           <SmallButton
             label="Изменить"
-            accessibilityLabel="Изменить название и заметку"
+            accessibilityLabel="Изменить название, заметку и «Дальше»"
             disabled={busy}
-            onPress={() => setEditing({ kind: "item", item })}
+            onPress={() => editItem(item)}
           />
           <SmallButton
             label="✕"
@@ -327,7 +357,11 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                 <OfflineNotice message="Нет сети — показан сохранённый план" />
               )}
               {plan.description ? (
-                <Text style={styles.description}>{plan.description}</Text>
+                <Description
+                  text={plan.description}
+                  open={descriptionOpen}
+                  onToggle={() => setDescriptionOpen((o) => !o)}
+                />
               ) : null}
               <Text style={styles.muted}>
                 {plan.items.length}{" "}
@@ -396,9 +430,67 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           }
           onSubmit={submitEditing}
           onClose={() => setEditing(null)}
-        />
+        >
+          {editing.kind === "item" && workspaceId ? (
+            <NextPlanField
+              workspaceId={workspaceId}
+              planId={plan.id}
+              value={nextPlan}
+              onChange={setNextPlan}
+            />
+          ) : null}
+        </PlanTextModal>
       )}
     </SafeAreaView>
+  )
+}
+
+function Description({
+  text,
+  open,
+  onToggle,
+}: {
+  text: string
+  open: boolean
+  onToggle: () => void
+}) {
+  const styles = useThemedStyles(makeStyles)
+  // Heights of the clamped text and of a hidden full copy: «Ещё» only when the
+  // clamp actually cuts something at this width (onLayout works on the web
+  // too, onTextLayout does not).
+  const [clampedHeight, setClampedHeight] = useState(0)
+  const [fullHeight, setFullHeight] = useState(0)
+  const long = fullHeight > clampedHeight + 1
+  return (
+    <View>
+      <Text
+        style={[styles.description, styles.measure]}
+        onLayout={(e) => setFullHeight(e.nativeEvent.layout.height)}
+        importantForAccessibility="no-hide-descendants"
+        aria-hidden
+      >
+        {text}
+      </Text>
+      <Pressable
+        onPress={long ? onToggle : undefined}
+        disabled={!long}
+        accessibilityRole={long ? "button" : undefined}
+        accessibilityLabel={
+          long ? (open ? "Свернуть описание" : "Показать описание целиком") : undefined
+        }
+      >
+        <Text
+          style={styles.description}
+          numberOfLines={open ? undefined : DESCRIPTION_LINES}
+          onLayout={(e) => {
+            if (!open) setClampedHeight(e.nativeEvent.layout.height)
+          }}
+        >
+          {text}
+        </Text>
+        {long && <Text style={styles.more}>{open ? "Свернуть" : "Ещё"}</Text>}
+      </Pressable>
+    </View>
   )
 }
 
@@ -439,6 +531,16 @@ const makeStyles = (theme: Theme) =>
     list: { padding: theme.spacing(5), paddingTop: theme.spacing(3), gap: theme.spacing(3) },
     header: { gap: theme.spacing(2), marginBottom: theme.spacing(1) },
     description: { ...theme.typography.body, color: theme.colors.text },
+    more: { marginTop: 2, fontSize: 12, fontWeight: "600", color: theme.colors.accent },
+    // The full-height copy Description measures: laid out, never seen or hit.
+    measure: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      opacity: 0,
+      pointerEvents: "none",
+    },
     headerActions: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -499,6 +601,8 @@ const makeStyles = (theme: Theme) =>
     itemTitle: { color: theme.colors.text, fontSize: 15, fontWeight: "600" },
     muted: { fontSize: 12, color: theme.colors.muted },
     note: { ...theme.typography.body, color: theme.colors.text },
+    next: { minHeight: 44, justifyContent: "center" },
+    nextText: { fontSize: 14, fontWeight: "600", color: theme.colors.accent },
     actions: { flexDirection: "row", alignItems: "center", gap: theme.spacing(2) },
     spacer: { flex: 1 },
     smallButton: {
