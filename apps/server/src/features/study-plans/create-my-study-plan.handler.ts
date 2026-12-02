@@ -34,6 +34,7 @@ export class CreateMyStudyPlanHandler
             description: plan.description,
             createdAt: plan.createdAt.toISOString(),
             updatedAt: plan.updatedAt.toISOString(),
+            counterPlan: null,
             items: [],
         }
     }

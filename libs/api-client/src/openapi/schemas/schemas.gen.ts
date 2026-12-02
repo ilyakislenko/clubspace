@@ -4311,6 +4311,14 @@ export const UpdateMyStudyPlanItemInputSchema = {
             format: 'uuid',
             pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
             nullable: true
+        },
+        branch: {
+            type: 'string',
+            maxLength: 80,
+            nullable: true
+        },
+        practiced: {
+            type: 'boolean'
         }
     }
 } as const;
@@ -4370,6 +4378,12 @@ export const AddMyStudyPlanItemInputSchema = {
             pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
             default: null,
             nullable: true
+        },
+        branch: {
+            type: 'string',
+            maxLength: 80,
+            default: null,
+            nullable: true
         }
     },
     required: [
@@ -4389,6 +4403,12 @@ export const UpdateMyStudyPlanInputSchema = {
         description: {
             type: 'string',
             maxLength: 2000,
+            nullable: true
+        },
+        counterPlanId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
             nullable: true
         }
     }

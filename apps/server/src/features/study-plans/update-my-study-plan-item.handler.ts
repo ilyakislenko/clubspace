@@ -36,7 +36,7 @@ export class UpdateMyStudyPlanItemHandler
         if (!item || item.planId !== plan.id) {
             throw new NotFoundError({ message: 'Фрагмент плана не найден' })
         }
-        const { title, note, startSec, endSec, nextPlanId } = f.payload
+        const { title, note, startSec, endSec, nextPlanId, branch, practiced } = f.payload
         const nextStart = startSec ?? item.startSec
         const nextEnd = endSec === undefined ? item.endSec : endSec
         if (!isValidItemRange(nextStart, nextEnd)) {
@@ -53,9 +53,13 @@ export class UpdateMyStudyPlanItemHandler
                 ...(title !== undefined && { title }),
                 ...(note !== undefined && { note: note || null }),
                 ...(nextPlanId !== undefined && { nextPlanId }),
+                ...(branch !== undefined && { branch: branch || null }),
+                ...(practiced !== undefined && { practicedAt: practiced ? new Date() : null }),
             },
         })
-        const touched = await touchPlan(this.prisma, plan.id)
-        return await loadPlanDetail(this.prisma, this.courseAccess, touched)
+        // A training mark alone keeps the plan's place in the list.
+        const onlyPracticed = Object.keys(f.payload).every((k) => k === 'practiced')
+        const current = onlyPracticed ? plan : await touchPlan(this.prisma, plan.id)
+        return await loadPlanDetail(this.prisma, this.courseAccess, current)
     }
 }

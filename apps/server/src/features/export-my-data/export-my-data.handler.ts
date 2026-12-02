@@ -270,6 +270,7 @@ export class ExportMyDataHandler
                         description: true,
                         createdAt: true,
                         updatedAt: true,
+                        counterPlan: { select: { title: true } },
                         workspace: CLUB,
                         // Bounded per plan (MAX_STUDY_PLAN_ITEMS).
                         items: {
@@ -280,7 +281,9 @@ export class ExportMyDataHandler
                                 endSec: true,
                                 title: true,
                                 note: true,
+                                branch: true,
                                 nextPlan: { select: { title: true } },
+                                practicedAt: true,
                                 createdAt: true,
                                 video: VIDEO,
                             },
@@ -476,6 +479,7 @@ export class ExportMyDataHandler
                 description: p.description,
                 createdAt: p.createdAt.toISOString(),
                 updatedAt: p.updatedAt.toISOString(),
+                counterPlan: p.counterPlan?.title ?? null,
                 items: p.items.map((i) => ({
                     position: i.position,
                     video: i.video,
@@ -483,7 +487,9 @@ export class ExportMyDataHandler
                     endSec: i.endSec,
                     title: i.title,
                     note: i.note,
+                    branch: i.branch,
                     nextPlan: i.nextPlan?.title ?? null,
+                    practicedAt: i.practicedAt?.toISOString() ?? null,
                     createdAt: i.createdAt.toISOString(),
                 })),
             })),

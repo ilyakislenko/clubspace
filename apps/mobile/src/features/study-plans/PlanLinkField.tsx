@@ -9,19 +9,24 @@ import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { plansCacheKey } from "./plan-store"
 
-export type NextPlan = { id: string; title: string }
+export type PlanLink = { id: string; title: string }
 
 type Props = {
   workspaceId: string
-  // The plan being edited: an item can't lead back into it.
+  // The plan being edited: it can't point back at itself.
   planId: string
-  value: NextPlan | null
-  onChange: (next: NextPlan | null) => void
+  // «Дальше», «Если это делают со мной».
+  label: string
+  // What picking does, for screen readers.
+  hint: string
+  value: PlanLink | null
+  onChange: (next: PlanLink | null) => void
 }
 
-// «Дальше» of a plan item: another of the member's plans this moment leads to.
-// The list unfolds in place — the edit sheet never opens a second sheet.
-export function NextPlanField({ workspaceId, planId, value, onChange }: Props) {
+// A link to another of the member's plans — an item's «Дальше», a plan's «Если
+// это делают со мной». The list unfolds in place: the edit sheet never opens a
+// second sheet.
+export function PlanLinkField({ workspaceId, planId, label, hint, value, onChange }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const [open, setOpen] = useState(false)
@@ -39,19 +44,19 @@ export function NextPlanField({ workspaceId, planId, value, onChange }: Props) {
     [plans.data, planId],
   )
 
-  const pick = (next: NextPlan | null) => {
+  const pick = (next: PlanLink | null) => {
     onChange(next)
     setOpen(false)
   }
 
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>Дальше</Text>
+      <Text style={styles.label}>{label}</Text>
       <Pressable
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
-        accessibilityLabel={`Дальше: ${value ? `план «${value.title}»` : "нет"}`}
-        accessibilityHint="Выбрать план, в который ведёт этот момент"
+        accessibilityLabel={`${label}: ${value ? `план «${value.title}»` : "нет"}`}
+        accessibilityHint={hint}
         accessibilityState={{ expanded: open }}
         style={styles.select}
       >
