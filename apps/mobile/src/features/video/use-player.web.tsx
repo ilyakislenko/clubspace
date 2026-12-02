@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { isOfflineUrl } from "../offline/offline-media-cache"
 import { OfflineCacheLoader } from "./offline-hls-loader"
 import { PLAYBACK_RATES } from "./player-math"
+import { fetchSubtitleText } from "./subtitle-source"
 import type {
   PlayerHandle,
   PlayerSurfaceProps,
@@ -29,6 +30,71 @@ const ensurePlyrAssets = () => {
     ".plyr video{width:100%;height:100%;object-fit:contain;}",
   ].join("")
   document.head.appendChild(style)
+}
+
+// Where SubtitleOverlay can't be seen — the iPhone's own fullscreen player and
+// Safari's picture-in-picture — the browser draws the cues itself from a
+// <track>. Everywhere else the track stays hidden and the overlay draws them,
+// element fullscreen included (Plyr takes the overlay's frame fullscreen, see
+// PLAYER_FRAME). The track's file is a blob: copy, so the cross-origin VTT
+// needs no `crossorigin` on the <video> (which would make the media itself need
+// CORS). Chromium's picture-in-picture draws no text tracks at all.
+const SYSTEM_PLAYER_EVENTS = [
+  "webkitbeginfullscreen",
+  "webkitendfullscreen",
+  "enterpictureinpicture",
+  "leavepictureinpicture",
+] as const
+
+const systemPlayerShowing = (video: HTMLVideoElement): boolean =>
+  (video as { webkitDisplayingFullscreen?: boolean }).webkitDisplayingFullscreen === true ||
+  document.pictureInPictureElement === video
+
+// The element Plyr takes fullscreen: the <video>'s own parent (the screen's
+// picture frame), so whatever the screen draws over the picture —
+// SubtitleOverlay, the up-next card — goes fullscreen with it.
+const PLAYER_FRAME = "data-player-frame"
+
+function useSystemPlayerSubtitles(
+  elRef: React.RefObject<HTMLVideoElement | null>,
+  subtitle: PlayerSurfaceProps["subtitle"],
+) {
+  const url = subtitle?.url ?? null
+  const language = subtitle?.language ?? ""
+  const label = subtitle?.label ?? ""
+  useEffect(() => {
+    const video = elRef.current
+    if (!video || !url) return
+    let cancelled = false
+    let objectUrl: string | null = null
+    const trackEl = document.createElement("track")
+    trackEl.kind = "subtitles"
+    trackEl.srclang = language
+    trackEl.label = label
+    const sync = (event?: Event) => {
+      const on =
+        event?.type === "webkitbeginfullscreen" || event?.type === "enterpictureinpicture"
+          ? true
+          : systemPlayerShowing(video)
+      trackEl.track.mode = on ? "showing" : "hidden"
+    }
+    void fetchSubtitleText(url)
+      .then((text) => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(new Blob([text], { type: "text/vtt" }))
+        trackEl.src = objectUrl
+        video.appendChild(trackEl)
+        sync()
+      })
+      .catch(() => undefined)
+    for (const name of SYSTEM_PLAYER_EVENTS) video.addEventListener(name, sync)
+    return () => {
+      cancelled = true
+      for (const name of SYSTEM_PLAYER_EVENTS) video.removeEventListener(name, sync)
+      trackEl.remove()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [elRef, url, language, label])
 }
 
 export function usePlayer(uri: string | null): UsePlayerResult {
@@ -135,6 +201,7 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     void import("plyr")
       .then((mod) => {
         if (destroyed) return
+        video.parentElement?.setAttribute(PLAYER_FRAME, "")
         const PlyrCtor = ((mod as { default?: unknown }).default ??
           mod) as new (
           el: unknown,
@@ -170,6 +237,7 @@ export function usePlayer(uri: string | null): UsePlayerResult {
               ("webkitFullscreenEnabled" in document &&
                 document.webkitFullscreenEnabled === true)
             ),
+            container: `[${PLAYER_FRAME}]`,
           },
           // Local sprite (bundled) — no CDN. blankVideo is what destroy()
           // loads to cancel the stream; Plyr's default is on its CDN, which
@@ -270,7 +338,8 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     () =>
       // Raw DOM <video> (react-native-web runs on ReactDOM, so host elements are
       // fine). No crossOrigin, so the presigned progressive MP4 needs no S3 CORS.
-      function PlayerSurface({ mirrored = false }: PlayerSurfaceProps) {
+      function PlayerSurface({ mirrored = false, subtitle = null }: PlayerSurfaceProps) {
+        useSystemPlayerSubtitles(elRef, subtitle)
         return (
           <video
             ref={attachRef}
