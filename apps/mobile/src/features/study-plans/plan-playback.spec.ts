@@ -4,7 +4,7 @@ import {
   draftFromMoment,
   draftFromTechniqueMoment,
 } from "./plan-drafts"
-import { moveId } from "./plan-order"
+import { swapIds } from "./plan-order"
 import {
   adjacentPlayableIndex,
   type PlanItemLike,
@@ -154,21 +154,20 @@ describe("plan drafts", () => {
   })
 })
 
-describe("moveId", () => {
-  const ids = ["a", "b", "c"]
+describe("swapIds", () => {
+  const ids = ["a", "b", "c", "d"]
 
   it.each([
-    [0, 1, ["b", "a", "c"]],
-    [2, -1, ["a", "c", "b"]],
-    [0, -1, ["a", "b", "c"]],
-    [2, 1, ["a", "b", "c"]],
-    [5, -1, ["a", "b", "c"]],
-  ])("moves index %i by %i", (index, delta, expected) => {
-    expect(moveId(ids, index, delta)).toEqual(expected)
+    [0, 1, ["b", "a", "c", "d"]],
+    // Neighbours in one situation may sit apart in play order.
+    [0, 2, ["c", "b", "a", "d"]],
+    [5, 1, ["a", "b", "c", "d"]],
+  ])("swaps %i and %i", (a, b, expected) => {
+    expect(swapIds(ids, a, b)).toEqual(expected)
   })
 
   it("never changes its input", () => {
-    moveId(ids, 0, 1)
-    expect(ids).toEqual(["a", "b", "c"])
+    swapIds(ids, 0, 1)
+    expect(ids).toEqual(["a", "b", "c", "d"])
   })
 })

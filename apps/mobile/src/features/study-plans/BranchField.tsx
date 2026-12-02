@@ -79,7 +79,7 @@ const makeStyles = (theme: Theme) =>
       fontSize: 16,
       color: theme.colors.text,
     },
-    toggle: { minHeight: 36, justifyContent: "center", alignSelf: "flex-start" },
+    toggle: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
     toggleText: { fontSize: 13, fontWeight: "600", color: theme.colors.accent },
     list: {
       maxHeight: 200,

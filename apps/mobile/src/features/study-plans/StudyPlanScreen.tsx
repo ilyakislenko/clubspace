@@ -48,9 +48,9 @@ import { formatBookmarkTime } from "../video/format-position"
 import { BranchField } from "./BranchField"
 import { type PlanLink, PlanLinkField } from "./PlanLinkField"
 import { adjacentPlayableIndex } from "./plan-playback"
-import { moveId } from "./plan-order"
+import { swapIds } from "./plan-order"
 import { planCacheKey, planChanged, planEditErrorMessage } from "./plan-store"
-import { groupPlanItems, TODAY_COUNT, todayItems } from "./plan-tree"
+import { groupPlanItems, todayItems } from "./plan-tree"
 import { PlanTextModal } from "./PlanTextModal"
 
 type Props = NativeStackScreenProps<RootStackParamList, "StudyPlan">
@@ -61,7 +61,8 @@ type Editing = { kind: "plan" } | { kind: "item"; item: StudyPlanItem }
 // moment.
 type Row =
   | { kind: "group"; key: string; branch: string | null; count: number; open: boolean }
-  | { kind: "item"; item: StudyPlanItem; index: number }
+  // `prev`/`next`: the indexes ↑/↓ swap with — the neighbours in its situation.
+  | { kind: "item"; item: StudyPlanItem; index: number; prev: number | null; next: number | null }
 
 const NO_BRANCH = "\u0000none"
 
@@ -215,12 +216,12 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     )
   }
 
-  const move = (index: number, delta: number) => {
+  const swap = (index: number, other: number) => {
     if (!plan || !workspaceId) return
-    const ids = moveId(
+    const ids = swapIds(
       plan.items.map((i) => i.id),
       index,
-      delta,
+      other,
     )
     const byId = new Map(plan.items.map((i) => [i.id, i]))
     void edit(
@@ -309,26 +310,30 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   }
 
   const firstPlayable = adjacentPlayableIndex(plan.items, -1, 1)
-  const last = plan.items.length - 1
   const groups = groupPlanItems(plan.items)
+  const itemRows = (members: { item: StudyPlanItem; index: number }[]): Row[] =>
+    members.map(({ item, index }, k) => ({
+      kind: "item",
+      item,
+      index,
+      prev: members[k - 1]?.index ?? null,
+      next: members[k + 1]?.index ?? null,
+    }))
   const rows: Row[] = groups
     ? groups.flatMap((g): Row[] => {
         const key = g.branch ?? NO_BRANCH
         const open = openBranches.has(key)
         return [
           { kind: "group", key, branch: g.branch, count: g.items.length, open },
-          ...(open ? g.items.map(({ item, index }): Row => ({ kind: "item", item, index })) : []),
+          ...(open ? itemRows(g.items) : []),
         ]
       })
-    : plan.items.map((item, index): Row => ({ kind: "item", item, index }))
+    : itemRows(plan.items.map((item, index) => ({ item, index })))
   const branches = groups?.flatMap((g) => (g.branch ? [g.branch] : [])) ?? []
-  const today =
-    plan.items.length > TODAY_COUNT && todayIds
-      ? todayIds.flatMap((id) => {
-          const index = plan.items.findIndex((i) => i.id === id)
-          return index === -1 ? [] : [{ item: plan.items[index], index }]
-        })
-      : []
+  const today = (todayIds ?? []).flatMap((id) => {
+    const index = plan.items.findIndex((i) => i.id === id)
+    return index === -1 ? [] : [{ item: plan.items[index], index }]
+  })
   const counter = plan.counterPlan
 
   const renderRow = ({ item: row }: { item: Row }) => {
@@ -350,10 +355,10 @@ export function StudyPlanScreen({ route, navigation }: Props) {
         </Pressable>
       )
     }
-    return renderItem(row.item, row.index)
+    return renderItem(row)
   }
 
-  const renderItem = (item: StudyPlanItem, index: number) => {
+  const renderItem = ({ item, index, prev, next: below }: Extract<Row, { kind: "item" }>) => {
     const time = formatBookmarkTime({ positionSec: item.startSec, endSec: item.endSec })
     const name = item.title || item.video?.title || "Без названия"
     const next = item.nextPlan
@@ -416,14 +421,14 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           <SmallButton
             label="↑"
             accessibilityLabel="Выше"
-            disabled={busy || index === 0}
-            onPress={() => move(index, -1)}
+            disabled={busy || prev == null}
+            onPress={() => prev != null && swap(index, prev)}
           />
           <SmallButton
             label="↓"
             accessibilityLabel="Ниже"
-            disabled={busy || index === last}
-            onPress={() => move(index, 1)}
+            disabled={busy || below == null}
+            onPress={() => below != null && swap(index, below)}
           />
           <View style={styles.spacer} />
           <SmallButton
