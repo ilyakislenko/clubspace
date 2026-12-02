@@ -9,7 +9,6 @@ import {
 
 import { useThemedStyles } from "../../shared/theme-context"
 import type { Theme } from "../../shared/theme"
-import { matchOfflineResource } from "../offline/offline-media-cache"
 import { containRect } from "./drawing-math"
 import {
   nextSubtitleFontStep,
@@ -17,6 +16,7 @@ import {
   SUBTITLE_MAX_LINES,
   subtitleMaxWidth,
 } from "./subtitle-layout"
+import { fetchSubtitleText } from "./subtitle-source"
 import { findActiveCue, parseVtt, type Cue } from "./subtitle-vtt"
 
 // How long the cue takes to slide clear of (or back down from) the controls.
@@ -64,13 +64,7 @@ export function SubtitleOverlay({
     let cancelled = false
     setCues(null)
     setActive(null)
-    // A downloaded lesson (web) points its tracks at stored copies.
-    void matchOfflineResource(url)
-      .then((stored) => stored ?? fetch(url))
-      .then((res) => {
-        if (!res.ok) throw new Error(`subtitle fetch ${res.status}`)
-        return res.text()
-      })
+    void fetchSubtitleText(url)
       .then((text) => {
         if (cancelled) return
         setCues(parseVtt(text))

@@ -1409,6 +1409,13 @@ export function VideoScreen({ route, navigation }: Props) {
         style={styles.player}
         contentFit="contain"
         mirrored={mirrored}
+        subtitle={
+          activeSubtitle && {
+            url: activeSubtitle.publicUrl,
+            language: activeSubtitle.language,
+            label: activeSubtitle.label,
+          }
+        }
       />
       {activeSubtitle && !subtitleLayout.hidden && (
         <SubtitleOverlay
