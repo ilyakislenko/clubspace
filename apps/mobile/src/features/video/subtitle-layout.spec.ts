@@ -7,6 +7,8 @@ import {
 import {
   nextSubtitleFontStep,
   SUBTITLE_FONT_STEPS,
+  subtitleLineHeight,
+  subtitleLinesFromHeight,
   subtitleMaxWidth,
 } from "./subtitle-layout"
 
@@ -29,6 +31,21 @@ describe("nextSubtitleFontStep", () => {
 it("caps a cue's width to part of the picture", () => {
   expect(subtitleMaxWidth(1000)).toBe(860)
   expect(subtitleMaxWidth(-5)).toBe(0)
+})
+
+describe("subtitleLinesFromHeight", () => {
+  const lh = subtitleLineHeight(16) // 21
+  it("counts lines in a padded cue box", () => {
+    expect(subtitleLinesFromHeight(lh + 8, lh, 8)).toBe(1)
+    expect(subtitleLinesFromHeight(lh * 3 + 8, lh, 8)).toBe(3)
+    // A fourth line is what makes the cue shrink a step.
+    expect(nextSubtitleFontStep(subtitleLinesFromHeight(lh * 4 + 8, lh, 8), 0)).toBe(1)
+  })
+
+  it("tolerates sub-pixel heights and never reports zero lines", () => {
+    expect(subtitleLinesFromHeight(lh * 2 + 8.6, lh, 8)).toBe(2)
+    expect(subtitleLinesFromHeight(0, lh, 8)).toBe(1)
+  })
 })
 
 describe("pickSubtitleTrack", () => {

@@ -1,19 +1,23 @@
 import React, { useEffect, useRef, useState } from "react"
 import {
   Animated,
+  type LayoutChangeEvent,
+  Platform,
   StyleSheet,
   Text,
   View,
   type TextLayoutEvent,
 } from "react-native"
 
-import { useThemedStyles } from "../../shared/theme-context"
+import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import type { Theme } from "../../shared/theme"
 import { containRect } from "./drawing-math"
 import {
   nextSubtitleFontStep,
   SUBTITLE_FONT_STEPS,
   SUBTITLE_MAX_LINES,
+  subtitleLineHeight,
+  subtitleLinesFromHeight,
   subtitleMaxWidth,
 } from "./subtitle-layout"
 import { fetchSubtitleText } from "./subtitle-source"
@@ -38,6 +42,7 @@ export function SubtitleOverlay({
   getVideoSize,
   bottomInset,
 }: Props) {
+  const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const [cues, setCues] = useState<Cue[] | null>(null)
   const [active, setActive] = useState<Cue | null>(null)
@@ -98,9 +103,10 @@ export function SubtitleOverlay({
       ? fitState
       : { key: fitKey, step: 0, fitted: false, clamped: false }
 
-  const onTextLayout = (e: TextLayoutEvent) => {
+  const fontSize = SUBTITLE_FONT_STEPS[fit.step]
+  const lineHeight = subtitleLineHeight(fontSize)
+  const settle = (lines: number) => {
     if (fit.fitted) return
-    const lines = e.nativeEvent.lines.length
     const next = nextSubtitleFontStep(lines, fit.step)
     setFit(
       next != null
@@ -109,6 +115,21 @@ export function SubtitleOverlay({
           { key: fitKey, step: fit.step, fitted: true, clamped: lines > SUBTITLE_MAX_LINES },
     )
   }
+  // Native reports the cue's lines; the web (no onTextLayout — the cue would
+  // stay invisible) counts them from its height at an explicit line height.
+  const measure =
+    Platform.OS === "web"
+      ? {
+          onLayout: (e: LayoutChangeEvent) =>
+            settle(
+              subtitleLinesFromHeight(
+                e.nativeEvent.layout.height,
+                lineHeight,
+                theme.spacing(1) * 2,
+              ),
+            ),
+        }
+      : { onTextLayout: (e: TextLayoutEvent) => settle(e.nativeEvent.lines.length) }
 
   return (
     <Animated.View
@@ -130,11 +151,12 @@ export function SubtitleOverlay({
             key={`${fitKey}:${fit.step}`}
             style={[
               styles.text,
-              { fontSize: SUBTITLE_FONT_STEPS[fit.step] },
+              { fontSize },
+              Platform.OS === "web" && { lineHeight },
               !fit.fitted && styles.measuring,
             ]}
             numberOfLines={fit.clamped ? SUBTITLE_MAX_LINES : undefined}
-            onTextLayout={onTextLayout}
+            {...measure}
           >
             {active.text}
           </Text>

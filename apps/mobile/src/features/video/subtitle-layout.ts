@@ -21,3 +21,14 @@ export const nextSubtitleFontStep = (lineCount: number, step: number): number | 
   lineCount > SUBTITLE_MAX_LINES && step < SUBTITLE_FONT_STEPS.length - 1
     ? step + 1
     : null
+
+// The web has no onTextLayout: there the cue gets an explicit line height and
+// its line count is read back from its laid-out height.
+export const subtitleLineHeight = (fontSize: number): number => Math.round(fontSize * 1.3)
+
+/** Lines in a cue box `height` px tall, `padding` px of it vertical padding. */
+export const subtitleLinesFromHeight = (
+  height: number,
+  lineHeight: number,
+  padding: number,
+): number => Math.max(1, Math.round((height - padding) / lineHeight))
