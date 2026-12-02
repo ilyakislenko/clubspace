@@ -32,12 +32,13 @@ const ensurePlyrAssets = () => {
   document.head.appendChild(style)
 }
 
-// Where SubtitleOverlay can't be seen — the iPhone's own fullscreen player, a
-// Plyr in element fullscreen (the overlay sits outside its container) and
-// picture-in-picture — the browser draws the cues itself from a <track>.
-// Inline the track stays hidden: the overlay draws them there. The track's
-// file is a blob: copy, so the cross-origin VTT needs no `crossorigin` on the
-// <video> (which would make the media itself need CORS).
+// Where SubtitleOverlay can't be seen — the iPhone's own fullscreen player and
+// Safari's picture-in-picture — the browser draws the cues itself from a
+// <track>. Everywhere else the track stays hidden and the overlay draws them,
+// element fullscreen included (Plyr takes the overlay's frame fullscreen, see
+// PLAYER_FRAME). The track's file is a blob: copy, so the cross-origin VTT
+// needs no `crossorigin` on the <video> (which would make the media itself need
+// CORS). Chromium's picture-in-picture draws no text tracks at all.
 const SYSTEM_PLAYER_EVENTS = [
   "webkitbeginfullscreen",
   "webkitendfullscreen",
@@ -47,8 +48,12 @@ const SYSTEM_PLAYER_EVENTS = [
 
 const systemPlayerShowing = (video: HTMLVideoElement): boolean =>
   (video as { webkitDisplayingFullscreen?: boolean }).webkitDisplayingFullscreen === true ||
-  (document.fullscreenElement?.contains(video) ?? false) ||
   document.pictureInPictureElement === video
+
+// The element Plyr takes fullscreen: the <video>'s own parent (the screen's
+// picture frame), so whatever the screen draws over the picture —
+// SubtitleOverlay, the up-next card — goes fullscreen with it.
+const PLAYER_FRAME = "data-player-frame"
 
 function useSystemPlayerSubtitles(
   elRef: React.RefObject<HTMLVideoElement | null>,
@@ -83,13 +88,9 @@ function useSystemPlayerSubtitles(
       })
       .catch(() => undefined)
     for (const name of SYSTEM_PLAYER_EVENTS) video.addEventListener(name, sync)
-    document.addEventListener("fullscreenchange", sync)
-    document.addEventListener("webkitfullscreenchange", sync)
     return () => {
       cancelled = true
       for (const name of SYSTEM_PLAYER_EVENTS) video.removeEventListener(name, sync)
-      document.removeEventListener("fullscreenchange", sync)
-      document.removeEventListener("webkitfullscreenchange", sync)
       trackEl.remove()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
@@ -200,6 +201,7 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     void import("plyr")
       .then((mod) => {
         if (destroyed) return
+        video.parentElement?.setAttribute(PLAYER_FRAME, "")
         const PlyrCtor = ((mod as { default?: unknown }).default ??
           mod) as new (
           el: unknown,
@@ -235,6 +237,7 @@ export function usePlayer(uri: string | null): UsePlayerResult {
               ("webkitFullscreenEnabled" in document &&
                 document.webkitFullscreenEnabled === true)
             ),
+            container: `[${PLAYER_FRAME}]`,
           },
           // Local sprite (bundled) — no CDN. blankVideo is what destroy()
           // loads to cancel the stream; Plyr's default is on its CDN, which
