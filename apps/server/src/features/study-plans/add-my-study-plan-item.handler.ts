@@ -80,6 +80,7 @@ export class AddMyStudyPlanItemHandler
                     title: payload.title,
                     note: payload.note || null,
                     nextPlanId: payload.nextPlanId,
+                    branch: payload.branch || null,
                 },
             })
         })

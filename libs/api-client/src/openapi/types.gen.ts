@@ -3477,6 +3477,7 @@ export type ExportMyDataOutputOutput = {
         description: string | null;
         createdAt: string;
         updatedAt: string;
+        counterPlan: string | null;
         items: Array<{
             position: number;
             video: {
@@ -3487,7 +3488,9 @@ export type ExportMyDataOutputOutput = {
             endSec: number | null;
             title: string;
             note: string | null;
+            branch: string | null;
             nextPlan: string | null;
+            practicedAt: string | null;
             createdAt: string;
         }>;
     }>;
@@ -3755,6 +3758,10 @@ export type CreateMyStudyPlanOutputOutput = {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
     items: Array<{
         id: string;
         position: number;
@@ -3763,6 +3770,8 @@ export type CreateMyStudyPlanOutputOutput = {
         endSec: number | null;
         title: string;
         note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
         createdAt: string;
         accessible: boolean;
         nextPlan: {
@@ -3784,6 +3793,10 @@ export type GetMyStudyPlanOutputOutput = {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
     items: Array<{
         id: string;
         position: number;
@@ -3792,6 +3805,8 @@ export type GetMyStudyPlanOutputOutput = {
         endSec: number | null;
         title: string;
         note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
         createdAt: string;
         accessible: boolean;
         nextPlan: {
@@ -3810,6 +3825,7 @@ export type GetMyStudyPlanOutputOutput = {
 export type UpdateMyStudyPlanInput = {
     title?: string;
     description?: string | null;
+    counterPlanId?: string | null;
 };
 
 export type UpdateMyStudyPlanOutputOutput = {
@@ -3818,6 +3834,10 @@ export type UpdateMyStudyPlanOutputOutput = {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
     items: Array<{
         id: string;
         position: number;
@@ -3826,6 +3846,8 @@ export type UpdateMyStudyPlanOutputOutput = {
         endSec: number | null;
         title: string;
         note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
         createdAt: string;
         accessible: boolean;
         nextPlan: {
@@ -3852,6 +3874,7 @@ export type AddMyStudyPlanItemInput = {
     title?: string;
     note?: string | null;
     nextPlanId?: string | null;
+    branch?: string | null;
 };
 
 export type AddMyStudyPlanItemOutputOutput = {
@@ -3860,6 +3883,10 @@ export type AddMyStudyPlanItemOutputOutput = {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
     items: Array<{
         id: string;
         position: number;
@@ -3868,6 +3895,8 @@ export type AddMyStudyPlanItemOutputOutput = {
         endSec: number | null;
         title: string;
         note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
         createdAt: string;
         accessible: boolean;
         nextPlan: {
@@ -3893,6 +3922,10 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
     items: Array<{
         id: string;
         position: number;
@@ -3901,6 +3934,8 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
         endSec: number | null;
         title: string;
         note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
         createdAt: string;
         accessible: boolean;
         nextPlan: {
@@ -3922,6 +3957,8 @@ export type UpdateMyStudyPlanItemInput = {
     startSec?: number;
     endSec?: number | null;
     nextPlanId?: string | null;
+    branch?: string | null;
+    practiced?: boolean;
 };
 
 export type UpdateMyStudyPlanItemOutputOutput = {
@@ -3930,6 +3967,10 @@ export type UpdateMyStudyPlanItemOutputOutput = {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
     items: Array<{
         id: string;
         position: number;
@@ -3938,6 +3979,8 @@ export type UpdateMyStudyPlanItemOutputOutput = {
         endSec: number | null;
         title: string;
         note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
         createdAt: string;
         accessible: boolean;
         nextPlan: {
@@ -3959,6 +4002,10 @@ export type DeleteMyStudyPlanItemOutputOutput = {
     description: string | null;
     createdAt: string;
     updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
     items: Array<{
         id: string;
         position: number;
@@ -3967,6 +4014,8 @@ export type DeleteMyStudyPlanItemOutputOutput = {
         endSec: number | null;
         title: string;
         note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
         createdAt: string;
         accessible: boolean;
         nextPlan: {

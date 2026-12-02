@@ -10,6 +10,8 @@ import {
 export const UpdateMyStudyPlanFeatureInputSchema = z.object({
     title: StudyPlanTitleSchema.optional(),
     description: StudyPlanDescriptionSchema.optional(),
+    // «Если это делают со мной → …»: another own plan; null drops the link.
+    counterPlanId: z.string().uuid().nullable().optional(),
 })
 
 export const UpdateMyStudyPlanFeatureOutputSchema = StudyPlanDetailSchema

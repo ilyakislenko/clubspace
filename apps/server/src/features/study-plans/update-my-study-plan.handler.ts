@@ -2,7 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { CourseAccessService } from '../../domains/playlist/services/course-access.service'
 import { PrismaService } from '../../infrastructure/prisma'
-import { loadOwnPlan, loadPlanDetail } from './schemas'
+import { assertLinkablePlan, loadOwnPlan, loadPlanDetail } from './schemas'
 import {
     UpdateMyStudyPlanFeature,
     UpdateMyStudyPlanFeatureResponse,
@@ -20,12 +20,14 @@ export class UpdateMyStudyPlanHandler
 
     async execute(f: UpdateMyStudyPlanFeature): Promise<UpdateMyStudyPlanFeatureResponse> {
         const plan = await loadOwnPlan(this.prisma, f)
-        const { title, description } = f.payload
+        const { title, description, counterPlanId } = f.payload
+        if (counterPlanId) await assertLinkablePlan(this.prisma, plan, counterPlanId)
         const updated = await this.prisma.studyPlan.update({
             where: { id: plan.id },
             data: {
                 ...(title !== undefined && { title }),
                 ...(description !== undefined && { description: description || null }),
+                ...(counterPlanId !== undefined && { counterPlanId }),
             },
         })
         return await loadPlanDetail(this.prisma, this.courseAccess, updated)

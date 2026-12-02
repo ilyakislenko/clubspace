@@ -7,6 +7,10 @@ import { BadRequestError, NotFoundError } from '../../shared/errors/shared.error
 
 export const StudyPlanTitleSchema = z.string().trim().min(1).max(120)
 export const StudyPlanDescriptionSchema = z.string().trim().max(2000).nullable()
+// The situation an item answers («Колено стоит»); empty = none.
+export const StudyPlanBranchSchema = z.string().trim().max(80).nullable()
+
+const PlanRefSchema = z.object({ id: z.string().uuid(), title: z.string() })
 
 export const StudyPlanItemSchema = z.object({
     id: z.string().uuid(),
@@ -17,12 +21,16 @@ export const StudyPlanItemSchema = z.object({
     endSec: z.number().int().nullable(),
     title: z.string(),
     note: z.string().nullable(),
+    // The situation it answers; the plan screen groups items by it.
+    branch: z.string().nullable(),
+    // Last marked «получилось» in training; null = not yet.
+    practicedAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     // Whether the member may watch the video now (published course they can
     // open, unlocked). When not, the lesson's own details stay hidden.
     accessible: z.boolean(),
     // Another plan of the member this moment leads to («Дальше → …»).
-    nextPlan: z.object({ id: z.string().uuid(), title: z.string() }).nullable(),
+    nextPlan: PlanRefSchema.nullable(),
     video: z
         .object({
             id: z.string().uuid(),
@@ -39,6 +47,8 @@ export const StudyPlanDetailSchema = z.object({
     description: z.string().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
+    // The plan for when this is done to the member («Если это делают со мной»).
+    counterPlan: PlanRefSchema.nullable(),
     // Play order.
     items: z.array(StudyPlanItemSchema),
 })
@@ -53,6 +63,7 @@ type PlanRow = {
     description: string | null
     createdAt: Date
     updatedAt: Date
+    counterPlanId: string | null
 }
 
 /**
@@ -83,19 +94,20 @@ export const touchPlan = (prisma: PrismaService, planId: string) =>
     })
 
 /**
- * The plan an item may lead to: another plan of the same member in the same
- * club. Someone else's plan is indistinguishable from a missing one.
+ * A plan another one may point to (an item's «Дальше», a plan's «Если это
+ * делают со мной»): another plan of the same member in the same club. Someone
+ * else's plan is indistinguishable from a missing one.
  */
 export async function assertLinkablePlan(
     prisma: PrismaService,
     plan: PlanRow,
-    nextPlanId: string,
+    targetPlanId: string,
 ): Promise<void> {
-    if (nextPlanId === plan.id) {
-        throw new BadRequestError({ message: 'Фрагмент не может вести в свой же план' })
+    if (targetPlanId === plan.id) {
+        throw new BadRequestError({ message: 'Нельзя сослаться на этот же план' })
     }
     const next = await prisma.studyPlan.findUnique({
-        where: { id: nextPlanId },
+        where: { id: targetPlanId },
         select: { userId: true, workspaceId: true },
     })
     if (!next || next.userId !== plan.userId || next.workspaceId !== plan.workspaceId) {
@@ -109,6 +121,12 @@ export async function loadPlanDetail(
     courseAccess: CourseAccessService,
     plan: PlanRow,
 ): Promise<StudyPlanDetail> {
+    const counterPlan = plan.counterPlanId
+        ? await prisma.studyPlan.findUnique({
+              where: { id: plan.counterPlanId },
+              select: { id: true, title: true },
+          })
+        : null
     const items = await prisma.studyPlanItem.findMany({
         where: { planId: plan.id },
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
@@ -130,6 +148,7 @@ export async function loadPlanDetail(
         description: plan.description,
         createdAt: plan.createdAt.toISOString(),
         updatedAt: plan.updatedAt.toISOString(),
+        counterPlan,
         items: items.map((item) => {
             const accessible = watchable.has(item.videoId)
             return {
@@ -140,6 +159,8 @@ export async function loadPlanDetail(
                 endSec: item.endSec,
                 title: item.title,
                 note: item.note,
+                branch: item.branch,
+                practicedAt: item.practicedAt?.toISOString() ?? null,
                 createdAt: item.createdAt.toISOString(),
                 accessible,
                 nextPlan: item.nextPlan,

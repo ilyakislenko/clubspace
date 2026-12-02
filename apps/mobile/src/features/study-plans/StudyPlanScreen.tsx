@@ -45,15 +45,25 @@ import {
   type BulkDownloadCopy,
 } from "../offline/use-bulk-download"
 import { formatBookmarkTime } from "../video/format-position"
-import { type NextPlan, NextPlanField } from "./NextPlanField"
+import { BranchField } from "./BranchField"
+import { type PlanLink, PlanLinkField } from "./PlanLinkField"
 import { adjacentPlayableIndex } from "./plan-playback"
 import { moveId } from "./plan-order"
 import { planCacheKey, planChanged, planEditErrorMessage } from "./plan-store"
+import { groupPlanItems, TODAY_COUNT, todayItems } from "./plan-tree"
 import { PlanTextModal } from "./PlanTextModal"
 
 type Props = NativeStackScreenProps<RootStackParamList, "StudyPlan">
 
 type Editing = { kind: "plan" } | { kind: "item"; item: StudyPlanItem }
+
+// A row of the list: a situation's header (when the plan has situations) or a
+// moment.
+type Row =
+  | { kind: "group"; key: string; branch: string | null; count: number; open: boolean }
+  | { kind: "item"; item: StudyPlanItem; index: number }
+
+const NO_BRANCH = "\u0000none"
 
 const PLAN_BULK_COPY: BulkDownloadCopy = {
   confirmTitle: "Скачать план?",
@@ -67,8 +77,10 @@ const DESCRIPTION_LINES = 4
 
 // One study plan: its items in play order (reorder with ↑/↓), «Играть план»
 // from the first item or from any item tapped; an item's «Дальше» opens the
-// plan it leads to. Cached for offline viewing and playing; edits need the
-// network.
+// plan it leads to. Items filed under situations show as a tree: each
+// situation unfolds to its answers. «На сегодня» offers the next few to drill
+// (Jozef Chen's three a session) with a «получилось» mark. Cached for offline
+// viewing and playing; edits need the network.
 export function StudyPlanScreen({ route, navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
@@ -106,14 +118,26 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     copy: PLAN_BULK_COPY,
   })
   const [editing, setEditing] = useState<Editing | null>(null)
-  // The «Дальше» picked in the item editor, saved with the title and note.
-  const [nextPlan, setNextPlan] = useState<NextPlan | null>(null)
+  // The links and situation picked in the editor, saved with the texts.
+  const [nextPlan, setNextPlan] = useState<PlanLink | null>(null)
+  const [branch, setBranch] = useState("")
+  const [counterPlan, setCounterPlan] = useState<PlanLink | null>(null)
+  const [openBranches, setOpenBranches] = useState<ReadonlySet<string>>(new Set())
+  // Today's picks, fixed when the plan first shows: marking one «получилось»
+  // ticks it instead of swapping it for the next.
+  const [todayIds, setTodayIds] = useState<string[] | null>(null)
   const [descriptionOpen, setDescriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (plan) navigation.setOptions({ title: plan.title })
   }, [navigation, plan])
+
+  useEffect(() => {
+    if (plan && todayIds === null) {
+      setTodayIds(todayItems(plan.items).map((i) => plan.items[i].id))
+    }
+  }, [plan, todayIds])
 
   // Runs an edit; the server's answer replaces the plan on screen.
   const edit = async (
@@ -151,12 +175,44 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     })
   }
 
-  const openNext = (next: NextPlan) =>
-    navigation.push("StudyPlan", { planId: next.id })
+  const openPlan = (link: PlanLink) => navigation.push("StudyPlan", { planId: link.id })
 
   const editItem = (item: StudyPlanItem) => {
     setNextPlan(item.nextPlan)
+    setBranch(item.branch ?? "")
     setEditing({ kind: "item", item })
+  }
+
+  const editPlan = () => {
+    if (!plan) return
+    setCounterPlan(plan.counterPlan)
+    setEditing({ kind: "plan" })
+  }
+
+  const toggleBranch = (key: string) =>
+    setOpenBranches((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+
+  const togglePracticed = (item: StudyPlanItem) => {
+    if (!plan || !workspaceId) return
+    const practiced = !item.practicedAt
+    void edit(
+      () =>
+        updateMyStudyPlanItem({ workspaceId, planId, itemId: item.id, data: { practiced } }),
+      "Не удалось отметить.",
+      {
+        ...plan,
+        items: plan.items.map((i) =>
+          i.id === item.id
+            ? { ...i, practicedAt: practiced ? new Date().toISOString() : null }
+            : i,
+        ),
+      },
+    )
   }
 
   const move = (index: number, delta: number) => {
@@ -216,13 +272,22 @@ export function StudyPlanScreen({ route, navigation }: Props) {
         ? await updateMyStudyPlan({
             workspaceId,
             planId,
-            data: { title, description: text || null },
+            data: {
+              title,
+              description: text || null,
+              counterPlanId: counterPlan?.id ?? null,
+            },
           })
         : await updateMyStudyPlanItem({
             workspaceId,
             planId,
             itemId: editing.item.id,
-            data: { title, note: text || null, nextPlanId: nextPlan?.id ?? null },
+            data: {
+              title,
+              note: text || null,
+              nextPlanId: nextPlan?.id ?? null,
+              branch: branch.trim() || null,
+            },
           })
     resource.mutate(updated)
     await planChanged(workspaceId, updated)
@@ -245,8 +310,50 @@ export function StudyPlanScreen({ route, navigation }: Props) {
 
   const firstPlayable = adjacentPlayableIndex(plan.items, -1, 1)
   const last = plan.items.length - 1
+  const groups = groupPlanItems(plan.items)
+  const rows: Row[] = groups
+    ? groups.flatMap((g): Row[] => {
+        const key = g.branch ?? NO_BRANCH
+        const open = openBranches.has(key)
+        return [
+          { kind: "group", key, branch: g.branch, count: g.items.length, open },
+          ...(open ? g.items.map(({ item, index }): Row => ({ kind: "item", item, index })) : []),
+        ]
+      })
+    : plan.items.map((item, index): Row => ({ kind: "item", item, index }))
+  const branches = groups?.flatMap((g) => (g.branch ? [g.branch] : [])) ?? []
+  const today =
+    plan.items.length > TODAY_COUNT && todayIds
+      ? todayIds.flatMap((id) => {
+          const index = plan.items.findIndex((i) => i.id === id)
+          return index === -1 ? [] : [{ item: plan.items[index], index }]
+        })
+      : []
+  const counter = plan.counterPlan
 
-  const renderItem = ({ item, index }: { item: StudyPlanItem; index: number }) => {
+  const renderRow = ({ item: row }: { item: Row }) => {
+    if (row.kind === "group") {
+      const label = row.branch ?? "Без ситуации"
+      return (
+        <Pressable
+          onPress={() => toggleBranch(row.key)}
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${row.count} ${pluralRu(row.count, "ответ", "ответа", "ответов")}`}
+          accessibilityState={{ expanded: row.open }}
+          style={({ pressed }) => [styles.group, pressed && styles.pressed]}
+        >
+          <Text style={styles.groupChevron}>{row.open ? "▾" : "▸"}</Text>
+          <Text style={styles.groupTitle} numberOfLines={2}>
+            {label}
+          </Text>
+          <Text style={styles.groupCount}>{row.count}</Text>
+        </Pressable>
+      )
+    }
+    return renderItem(row.item, row.index)
+  }
+
+  const renderItem = (item: StudyPlanItem, index: number) => {
     const time = formatBookmarkTime({ positionSec: item.startSec, endSec: item.endSec })
     const name = item.title || item.video?.title || "Без названия"
     const next = item.nextPlan
@@ -295,7 +402,7 @@ export function StudyPlanScreen({ route, navigation }: Props) {
         {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
         {next ? (
           <Pressable
-            onPress={() => openNext(next)}
+            onPress={() => openPlan(next)}
             accessibilityRole="button"
             accessibilityLabel={`Дальше: план «${next.title}»`}
             style={({ pressed }) => [styles.next, pressed && styles.pressed]}
@@ -321,7 +428,7 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           <View style={styles.spacer} />
           <SmallButton
             label="Изменить"
-            accessibilityLabel="Изменить название, заметку и «Дальше»"
+            accessibilityLabel="Изменить название, заметку, ситуацию и «Дальше»"
             disabled={busy}
             onPress={() => editItem(item)}
           />
@@ -340,9 +447,9 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     <SafeAreaView style={styles.root} edges={["bottom"]}>
       <CenteredColumn maxWidth={READABLE_WIDTH}>
         <FlatList
-          data={plan.items}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
+          data={rows}
+          keyExtractor={(row) => (row.kind === "group" ? `g:${row.key}` : row.item.id)}
+          renderItem={renderRow}
           refreshControl={
             <RefreshControl
               refreshing={resource.refreshing}
@@ -362,6 +469,18 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                   open={descriptionOpen}
                   onToggle={() => setDescriptionOpen((o) => !o)}
                 />
+              ) : null}
+              {counter ? (
+                <Pressable
+                  onPress={() => openPlan(counter)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Если это делают со мной: план «${counter.title}»`}
+                  style={({ pressed }) => [styles.next, pressed && styles.pressed]}
+                >
+                  <Text style={styles.nextText} numberOfLines={2}>
+                    Если это делают со мной → {counter.title}
+                  </Text>
+                </Pressable>
               ) : null}
               <Text style={styles.muted}>
                 {plan.items.length}{" "}
@@ -383,8 +502,8 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                 </Pressable>
                 <SmallButton
                   label="Изменить"
-                  accessibilityLabel="Переименовать план"
-                  onPress={() => setEditing({ kind: "plan" })}
+                  accessibilityLabel="Изменить план"
+                  onPress={editPlan}
                 />
                 <SmallButton
                   label="Удалить"
@@ -392,6 +511,40 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                   onPress={removePlan}
                 />
               </View>
+              {today.length > 0 && (
+                <View style={styles.today}>
+                  <Text style={styles.todayTitle}>На сегодня</Text>
+                  {today.map(({ item, index }) => (
+                    <View key={item.id} style={styles.todayRow}>
+                      <Pressable
+                        onPress={() => play(index)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Играть с фрагмента ${index + 1}: ${item.title || item.video?.title || ""}`}
+                        style={({ pressed }) => [styles.todayMain, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.timeText}>
+                          {formatBookmarkTime({ positionSec: item.startSec, endSec: item.endSec })}
+                        </Text>
+                        <Text style={styles.todayText} numberOfLines={2}>
+                          {item.title || item.video?.title || "Без названия"}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => togglePracticed(item)}
+                        disabled={busy}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel="Получилось"
+                        accessibilityState={{ checked: !!item.practicedAt, disabled: busy }}
+                        style={({ pressed }) => [styles.check, pressed && styles.pressed]}
+                      >
+                        <View style={[styles.checkCircle, item.practicedAt && styles.checkOn]}>
+                          {item.practicedAt ? <Text style={styles.checkMark}>✓</Text> : null}
+                        </View>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              )}
               {offlineDownloads && bulk.total > 0 && (
                 <BulkDownloadPanel
                   bulk={bulk}
@@ -432,11 +585,26 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           onClose={() => setEditing(null)}
         >
           {editing.kind === "item" && workspaceId ? (
-            <NextPlanField
+            <>
+              <BranchField value={branch} onChange={setBranch} existing={branches} />
+              <PlanLinkField
+                workspaceId={workspaceId}
+                planId={plan.id}
+                label="Дальше"
+                hint="Выбрать план, в который ведёт этот момент"
+                value={nextPlan}
+                onChange={setNextPlan}
+              />
+            </>
+          ) : null}
+          {editing.kind === "plan" && workspaceId ? (
+            <PlanLinkField
               workspaceId={workspaceId}
               planId={plan.id}
-              value={nextPlan}
-              onChange={setNextPlan}
+              label="Если это делают со мной"
+              hint="Выбрать план выходов, когда эту позицию делают с тобой"
+              value={counterPlan}
+              onChange={setCounterPlan}
             />
           ) : null}
         </PlanTextModal>
@@ -603,6 +771,43 @@ const makeStyles = (theme: Theme) =>
     note: { ...theme.typography.body, color: theme.colors.text },
     next: { minHeight: 44, justifyContent: "center" },
     nextText: { fontSize: 14, fontWeight: "600", color: theme.colors.accent },
+    // A situation of the tree: tap to unfold its answers.
+    group: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing(2),
+      minHeight: 48,
+      paddingHorizontal: theme.spacing(1),
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.colors.border,
+    },
+    groupChevron: { width: 16, fontSize: 14, color: theme.colors.muted },
+    groupTitle: { flex: 1, fontSize: 16, fontWeight: "600", color: theme.colors.text },
+    groupCount: { fontSize: 13, color: theme.colors.muted, fontVariant: ["tabular-nums"] },
+    today: {
+      gap: theme.spacing(1),
+      padding: theme.spacing(3),
+      borderRadius: theme.radius.lg,
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    todayTitle: { ...theme.typography.label },
+    todayRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing(2) },
+    todayMain: { flex: 1, gap: 2, paddingVertical: theme.spacing(1) },
+    todayText: { fontSize: 15, color: theme.colors.text },
+    check: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+    checkCircle: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      borderColor: theme.colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    checkOn: { backgroundColor: theme.colors.accent, borderColor: theme.colors.accent },
+    checkMark: { color: theme.colors.accentText, fontSize: 14, fontWeight: "700" },
     actions: { flexDirection: "row", alignItems: "center", gap: theme.spacing(2) },
     spacer: { flex: 1 },
     smallButton: {

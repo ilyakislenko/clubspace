@@ -340,6 +340,7 @@ describe('ExportMyDataHandler', () => {
                     description: null,
                     createdAt: d('2026-05-01T10:00:00Z'),
                     updatedAt: d('2026-05-03T10:00:00Z'),
+                    counterPlan: { title: 'Выходы' },
                     workspace: club,
                     items: [
                         {
@@ -348,7 +349,9 @@ describe('ExportMyDataHandler', () => {
                             endSec: null,
                             title: 'старт',
                             note: null,
+                            branch: 'Колено стоит',
                             nextPlan: { title: 'Защита' },
+                            practicedAt: d('2026-05-02T10:00:00Z'),
                             createdAt: d('2026-05-01T11:00:00Z'),
                             video,
                         },
@@ -431,6 +434,7 @@ describe('ExportMyDataHandler', () => {
                 description: null,
                 createdAt: '2026-05-01T10:00:00.000Z',
                 updatedAt: '2026-05-03T10:00:00.000Z',
+                counterPlan: 'Выходы',
                 items: [
                     {
                         position: 0,
@@ -439,7 +443,9 @@ describe('ExportMyDataHandler', () => {
                         endSec: null,
                         title: 'старт',
                         note: null,
+                        branch: 'Колено стоит',
                         nextPlan: 'Защита',
+                        practicedAt: '2026-05-02T10:00:00.000Z',
                         createdAt: '2026-05-01T11:00:00.000Z',
                     },
                 ],

@@ -1491,38 +1491,49 @@ model BookmarkReview {
 // «Мои планы»: a member's personal study plan — moments and segments picked
 // from different videos, played back to back. Online-only (server ids).
 model StudyPlan {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @db.Uuid
-  workspaceId String   @db.Uuid
-  title       String   @db.VarChar(120)
-  description String?  @db.Text
-  createdAt   DateTime @default(now())
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  workspaceId   String   @db.Uuid
+  title         String   @db.VarChar(120)
+  description   String?  @db.Text
+  createdAt     DateTime @default(now())
   // Touched by item edits too, so the list shows recently worked-on first.
-  updatedAt   DateTime @updatedAt
+  updatedAt     DateTime @updatedAt
+  // The plan to open when this situation is done *to* the member («Если это
+  // делают со мной → …»): its escapes and counters. Deleting it drops the link.
+  counterPlanId String?  @db.Uuid
 
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  items      StudyPlanItem[] @relation("StudyPlanItems")
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items       StudyPlanItem[] @relation("StudyPlanItems")
   // Items of other plans that lead here («Дальше → этот план»).
-  linkedFrom StudyPlanItem[] @relation("StudyPlanItemNext")
+  linkedFrom  StudyPlanItem[] @relation("StudyPlanItemNext")
+  counterPlan StudyPlan?      @relation("StudyPlanCounter", fields: [counterPlanId], references: [id], onDelete: SetNull)
+  counterOf   StudyPlan[]     @relation("StudyPlanCounter")
 
   @@index([userId, workspaceId, updatedAt])
+  @@index([counterPlanId])
 }
 
 // One moment (endSec null) or segment (endSec > startSec) of a plan. An item
 // may lead to another plan of the same member («Дальше → …»), so plans link
-// up into a map; deleting that plan only drops the link.
+// up into a map; deleting that plan only drops the link. `branch` is the
+// situation it answers («Колено стоит»): the plan screen groups its items by
+// it, a tree of situations and answers. `practicedAt`: marked «получилось» in
+// training — the plan's «На сегодня» offers the ones not marked yet first.
 model StudyPlanItem {
-  id         String   @id @default(uuid()) @db.Uuid
-  planId     String   @db.Uuid
-  position   Int
-  videoId    String   @db.Uuid
-  startSec   Int
-  endSec     Int?
-  title      String   @default("") @db.VarChar(255)
-  note       String?  @db.Text
-  nextPlanId String?  @db.Uuid
-  createdAt  DateTime @default(now())
+  id          String    @id @default(uuid()) @db.Uuid
+  planId      String    @db.Uuid
+  position    Int
+  videoId     String    @db.Uuid
+  startSec    Int
+  endSec      Int?
+  title       String    @default("") @db.VarChar(255)
+  note        String?   @db.Text
+  branch      String?   @db.VarChar(80)
+  nextPlanId  String?   @db.Uuid
+  practicedAt DateTime?
+  createdAt   DateTime  @default(now())
 
   plan     StudyPlan  @relation("StudyPlanItems", fields: [planId], references: [id], onDelete: Cascade)
   nextPlan StudyPlan? @relation("StudyPlanItemNext", fields: [nextPlanId], references: [id], onDelete: SetNull)

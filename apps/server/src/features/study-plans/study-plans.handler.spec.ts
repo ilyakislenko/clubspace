@@ -37,6 +37,7 @@ type Plan = {
     description: string | null
     createdAt: Date
     updatedAt: Date
+    counterPlanId: string | null
 }
 type Item = {
     id: string
@@ -47,7 +48,9 @@ type Item = {
     endSec: number | null
     title: string
     note: string | null
+    branch: string | null
     nextPlanId: string | null
+    practicedAt: Date | null
     createdAt: Date
 }
 type Video = {
@@ -66,6 +69,7 @@ const plan = (id: string, over: Partial<Plan> = {}): Plan => ({
     description: null,
     createdAt: day(1),
     updatedAt: day(1),
+    counterPlanId: null,
     ...over,
 })
 
@@ -78,7 +82,9 @@ const item = (id: string, over: Partial<Item> = {}): Item => ({
     endSec: null,
     title: `Item ${id}`,
     note: null,
+    branch: null,
     nextPlanId: null,
+    practicedAt: null,
     createdAt: day(1),
     ...over,
 })
@@ -133,9 +139,16 @@ const build = (
                 ),
         },
         studyPlan: {
+            // Honours `select`, like Prisma (a link check reads two fields, the
+            // detail reads a linked plan's id and title).
             findUnique: jest.fn(
-                async ({ where }: { where: { id: string } }) =>
-                    plans.find((p) => p.id === where.id) ?? null,
+                async ({ where, select }: { where: { id: string }; select?: object }) => {
+                    const row = plans.find((p) => p.id === where.id)
+                    if (!row || !select) return row ?? null
+                    return Object.fromEntries(
+                        Object.keys(select).map((k) => [k, row[k as keyof Plan]]),
+                    )
+                },
             ),
             findMany: jest.fn(
                 async ({ where }: { where: { userId: string; workspaceId: string } }) =>
@@ -291,6 +304,10 @@ const updateItem = (deps: Deps, itemId: string, payload: Record<string, unknown>
     new UpdateMyStudyPlanItemHandler(p(deps), c(deps)).execute(
         new UpdateMyStudyPlanItemFeature('u1', 'w1', 'p1', itemId, payload as never),
     )
+const updatePlan = (deps: Deps, payload: Record<string, unknown>) =>
+    new UpdateMyStudyPlanHandler(p(deps), c(deps)).execute(
+        new UpdateMyStudyPlanFeature('u1', 'w1', 'p1', payload as never),
+    )
 const deleteItem = (deps: Deps, itemId: string) =>
     new DeleteMyStudyPlanItemHandler(p(deps), c(deps)).execute(
         new DeleteMyStudyPlanItemFeature('u1', 'w1', 'p1', itemId),
@@ -444,6 +461,8 @@ describe('GetMyStudyPlanHandler', () => {
             endSec: 40,
             title: 'Item first',
             note: null,
+            branch: null,
+            practicedAt: null,
             createdAt: day(1).toISOString(),
             accessible: true,
             nextPlan: null,
@@ -643,9 +662,10 @@ describe('links between plans', () => {
         plan('theirs', { userId: 'u2' }),
         plan('away', { workspaceId: 'w2' }),
     ]
-    const ROUTES: [string, (deps: Deps, nextPlanId: string) => Promise<unknown>][] = [
-        ['add', (deps, nextPlanId) => add(deps, { nextPlanId })],
-        ['update', (deps, nextPlanId) => updateItem(deps, 'i1', { nextPlanId })],
+    const ROUTES: [string, (deps: Deps, target: string) => Promise<unknown>][] = [
+        ['add', (deps, target) => add(deps, { nextPlanId: target })],
+        ['update', (deps, target) => updateItem(deps, 'i1', { nextPlanId: target })],
+        ['counter plan', (deps, target) => updatePlan(deps, { counterPlanId: target })],
     ]
 
     it('stores a link given when adding the moment', async () => {
@@ -665,6 +685,7 @@ describe('links between plans', () => {
             await expect(run(deps, nextPlanId)).rejects.toBeInstanceOf(NotFoundError)
             expect(deps.prisma.studyPlanItem.create).not.toHaveBeenCalled()
             expect(deps.prisma.studyPlanItem.update).not.toHaveBeenCalled()
+            expect(deps.prisma.studyPlan.update).not.toHaveBeenCalled()
         })
 
         it('refuses a link to the plan itself', async () => {
@@ -672,7 +693,45 @@ describe('links between plans', () => {
             await expect(run(deps, 'p1')).rejects.toBeInstanceOf(BadRequestError)
             expect(deps.prisma.studyPlanItem.create).not.toHaveBeenCalled()
             expect(deps.prisma.studyPlanItem.update).not.toHaveBeenCalled()
+            expect(deps.prisma.studyPlan.update).not.toHaveBeenCalled()
         })
+    })
+
+    it("sets a plan's «Если это делают со мной» and drops it with null", async () => {
+        const deps = build({ plans: [plan('p1'), plan('p2', { title: 'Выходы' })] })
+        const linked = await updatePlan(deps, { counterPlanId: 'p2' })
+        expect(linked.counterPlan).toEqual({ id: 'p2', title: 'Выходы' })
+        const dropped = await updatePlan(deps, { counterPlanId: null })
+        expect(dropped.counterPlan).toBeNull()
+        expect(deps.plans[0].counterPlanId).toBeNull()
+    })
+})
+
+describe('situations and training marks', () => {
+    it('stores the situation of a new moment and changes or clears it', async () => {
+        const deps = build()
+        await add(deps, { branch: 'Колено стоит' })
+        expect(deps.items[0].branch).toBe('Колено стоит')
+        const moved = await updateItem(deps, deps.items[0].id, { branch: 'Давит вперёд' })
+        expect(moved.items[0].branch).toBe('Давит вперёд')
+        const cleared = await updateItem(deps, deps.items[0].id, { branch: '' })
+        expect(cleared.items[0].branch).toBeNull()
+    })
+
+    it('stamps «получилось» without moving the plan up the list, and unmarks it', async () => {
+        const deps = build({ items: [item('i1')] })
+        const marked = await updateItem(deps, 'i1', { practiced: true })
+        expect(marked.items[0].practicedAt).not.toBeNull()
+        expect(deps.plans[0].updatedAt).toEqual(day(1))
+        expect(deps.prisma.studyPlan.update).not.toHaveBeenCalled()
+        const unmarked = await updateItem(deps, 'i1', { practiced: false })
+        expect(unmarked.items[0].practicedAt).toBeNull()
+    })
+
+    it('still moves the plan up when the mark comes with another change', async () => {
+        const deps = build({ items: [item('i1')] })
+        await updateItem(deps, 'i1', { practiced: true, note: 'держать локоть' })
+        expect(deps.plans[0].updatedAt).not.toEqual(day(1))
     })
 })
 

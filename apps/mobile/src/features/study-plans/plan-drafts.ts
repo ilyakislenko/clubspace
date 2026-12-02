@@ -1,10 +1,10 @@
 import type { StudyPlanItemInput } from "../../shared/api/study-plans"
 
 // What «Добавить в план» sends, built from what the member tapped. Times are
-// whole seconds (the server keeps integers). «Дальше» is set in the plan
-// itself, never from the player.
+// whole seconds (the server keeps integers). «Дальше» and the situation are
+// set in the plan itself, never from the player.
 
-export type PlanItemDraft = Required<Omit<StudyPlanItemInput, "nextPlanId">>
+export type PlanItemDraft = Required<Omit<StudyPlanItemInput, "nextPlanId" | "branch">>
 
 /** A bookmark keeps its moment or A–B segment, name and note. */
 export const draftFromBookmark = (

@@ -159,6 +159,8 @@ export const ExportMyDataFeatureOutputSchema = z.object({
             description: z.string().nullable(),
             createdAt: z.iso.datetime(),
             updatedAt: z.iso.datetime(),
+            // Title of the plan for when this is done to the member.
+            counterPlan: z.string().nullable(),
             items: z.array(
                 z.object({
                     position: z.number().int(),
@@ -167,8 +169,12 @@ export const ExportMyDataFeatureOutputSchema = z.object({
                     endSec: z.number().int().nullable(),
                     title: z.string(),
                     note: z.string().nullable(),
+                    // The situation it answers («Колено стоит»).
+                    branch: z.string().nullable(),
                     // Title of the plan this moment leads to («Дальше → …»).
                     nextPlan: z.string().nullable(),
+                    // Last marked «получилось» in training.
+                    practicedAt: z.iso.datetime().nullable(),
                     createdAt: z.iso.datetime(),
                 }),
             ),
