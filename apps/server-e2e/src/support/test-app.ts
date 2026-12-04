@@ -1,9 +1,10 @@
 import { MailerService } from '@nestjs-modules/mailer'
-import { WorkerHost } from '@nestjs/bullmq'
+import { getQueueToken, WorkerHost } from '@nestjs/bullmq'
 import type { INestApplication } from '@nestjs/common'
 import { DiscoveryService } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 import { ThrottlerStorage } from '@nestjs/throttler'
+import type { Queue } from 'bullmq'
 import type Redis from 'ioredis'
 // Default import, not `import * as`: supertest's export is the callable itself,
 // and under swc's commonjs output a namespace import hands back the module
@@ -292,8 +293,17 @@ export const createTestApp = async (
 // onApplicationShutdown with a graceful `worker.close()`, which waits for the
 // worker's blocking Redis call to come back and intermittently ran past the 30s
 // hook timeout — the suite then reported a teardown failure in whichever file
-// happened to close last. Nothing a spec does is in flight by teardown, so the
-// workers are force-closed first; the later graceful close returns at once.
+// happened to close last. So the workers are force-closed first and the later
+// graceful close returns at once.
+//
+// A force-close abandons a job its processor is still running, though: the
+// push delivery for a notification the spec's last request wrote (a freeze or
+// purchase request) was still looking up the recipient's devices after
+// app.close() had disconnected Prisma, reconnected it, and left a pool that
+// dialled Postgres after jest tore the file down («Cannot read properties of
+// undefined (reading 'Socket')», reported against whichever spec ran next). So
+// each queue is first let run dry — nothing waiting or active — and only then
+// is its worker force-closed.
 const closeWorkers = async (app: INestApplication) => {
     const discovery = app.get(DiscoveryService, { strict: false })
     const hosts = discovery
@@ -309,9 +319,24 @@ const closeWorkers = async (app: INestApplication) => {
             } catch {
                 return
             }
+            await whenQueueIdle(app, worker.name)
             await worker.close(true)
         }),
     )
+}
+
+// Jobs a spec's requests enqueued finish within a few hundred milliseconds;
+// the bound only keeps a stuck job from hanging the hook.
+const QUEUE_IDLE_TIMEOUT_MS = 10_000
+
+const whenQueueIdle = async (app: INestApplication, name: string) => {
+    const queue = app.get<Queue>(getQueueToken(name), { strict: false })
+    const deadline = Date.now() + QUEUE_IDLE_TIMEOUT_MS
+    while (Date.now() < deadline) {
+        const counts = await queue.getJobCounts('waiting', 'active', 'prioritized')
+        if (counts.waiting + counts.active + counts.prioritized === 0) return
+        await sleep(50)
+    }
 }
 
 // Tables the seed owns. Truncating them and re-seeding on every test would
