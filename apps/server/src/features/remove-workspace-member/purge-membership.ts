@@ -15,6 +15,9 @@ export const purgeMembership = async (
     p: { memberId: string; userId: string; workspaceId: string; now: Date },
 ): Promise<{ freedEventIds: string[] }> => {
     const { userId, workspaceId } = p
+    // Purchase requests first: approval locks the request, then the
+    // membership — the same order here avoids a deadlock with it.
+    await tx.subscriptionPurchaseRequest.deleteMany({ where: { workspaceId, userId } })
     await tx.workspaceMember.delete({ where: { id: p.memberId } })
     // Guest bookings are a member's privilege: they go with the membership.
     await tx.dropInBooking.deleteMany({ where: { workspaceId, userId } })
@@ -47,9 +50,8 @@ export const purgeMembership = async (
     await tx.rankGradingCandidate.deleteMany({
         where: { workspaceId, userId, result: 'PENDING' },
     })
-    // Their freeze and purchase requests (any status) go with the membership.
+    // Their freeze requests (any status) go with the membership.
     await tx.subscriptionFreezeRequest.deleteMany({ where: { workspaceId, userId } })
-    await tx.subscriptionPurchaseRequest.deleteMany({ where: { workspaceId, userId } })
     // Personal training goes too: offers, open requests, comments.
     await purgePersonalTraining(tx, { userId, workspaceId, now: p.now })
     return { freedEventIds: freed.map((r) => r.eventId) }
