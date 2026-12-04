@@ -711,7 +711,9 @@ const makeStyles = (theme: Theme) => StyleSheet.create({
   swatch: {
     width: 40,
     height: 40,
-    borderRadius: theme.radius.full,
+    // Fixed circle: the active theme's radius.full (0 in Carbon) must not
+    // reshape every other theme's preview.
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
