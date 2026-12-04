@@ -62,6 +62,8 @@ export type RootStackParamList = {
   Notifications: undefined
   OfflineLibrary: undefined
   Settings: undefined
+  // «Что нового»: every app update, newest first.
+  WhatsNew: undefined
   ContinueWatching: undefined
   Favorites: undefined
   // The member's lesson notes and bookmarks across the club, searchable.

@@ -72,7 +72,7 @@ const SWATCH_RADIUS: Record<string, number> = {
 
 type Props = NativeStackScreenProps<RootStackParamList, "Settings">
 
-export function SettingsScreen(_props: Props) {
+export function SettingsScreen({ navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const { signOut, workspace, actingAs } = useAuth()
@@ -503,6 +503,10 @@ export function SettingsScreen(_props: Props) {
                 версия {appVersion}
               </Text>
             }
+          />
+          <LinkRow
+            label="Что нового"
+            onPress={() => navigation.navigate("WhatsNew")}
           />
           <LinkRow
             label="Поддержка"
