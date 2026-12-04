@@ -1907,6 +1907,34 @@ export const StartWorkspaceBillingCheckoutInputDtoSchema = {
     ]
 } as const;
 
+export const DeclineSubscriptionPurchaseRequestInputSchema = {
+    type: 'object',
+    properties: {
+        comment: {
+            type: 'string',
+            maxLength: 500
+        }
+    }
+} as const;
+
+export const RequestSubscriptionPurchaseInputSchema = {
+    type: 'object',
+    properties: {
+        planId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+        },
+        comment: {
+            type: 'string',
+            maxLength: 200
+        }
+    },
+    required: [
+        'planId'
+    ]
+} as const;
+
 export const DeclineSubscriptionFreezeRequestInputSchema = {
     type: 'object',
     properties: {

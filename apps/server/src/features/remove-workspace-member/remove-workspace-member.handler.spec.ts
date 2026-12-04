@@ -30,6 +30,9 @@ const build = (
         subscriptionFreezeRequest: {
             deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
+        subscriptionPurchaseRequest: {
+            deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         groupMember: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
         groupCoach: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
         directionManager: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
@@ -113,10 +116,11 @@ describe('RemoveWorkspaceMemberHandler', () => {
         const { handler, realtime } = build()
         await run(handler)
         expect(realtime.leaveWorkspaceRoom).toHaveBeenCalledWith(['u1'], 'w1')
-        // Their pending freeze request leaves the queue and «Заявки».
+        // Their pending freeze and purchase requests leave the queues and «Заявки».
         expect(realtime.invalidate).toHaveBeenCalledWith('w1', [
             'members',
             'freeze-requests',
+            'purchase-requests',
             'requests',
         ])
     })
@@ -142,10 +146,13 @@ describe('RemoveWorkspaceMemberHandler', () => {
         })
     })
 
-    it('drops the freeze requests of this club', async () => {
+    it('drops the freeze and purchase requests of this club', async () => {
         const { handler, prisma } = build()
         await run(handler)
         expect(prisma.subscriptionFreezeRequest.deleteMany).toHaveBeenCalledWith({
+            where: { workspaceId: 'w1', userId: 'u1' },
+        })
+        expect(prisma.subscriptionPurchaseRequest.deleteMany).toHaveBeenCalledWith({
             where: { workspaceId: 'w1', userId: 'u1' },
         })
     })

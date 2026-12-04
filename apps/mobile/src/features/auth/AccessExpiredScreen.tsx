@@ -27,6 +27,7 @@ import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import type { Theme } from "../../shared/theme"
 import { ProfileSwitcher } from "../children/ProfileSwitcher"
 import { OnlinePurchaseSection } from "../payments/OnlinePurchaseSection"
+import { PurchaseRequestSection } from "../subscription/PurchaseRequestSection"
 import { AutopayCard } from "../subscription/AutopayCard"
 import { paymentIdFromUrl } from "../payments/payment-helpers"
 import { displayName, switchableWorkspaces } from "./switchable-workspaces"
@@ -167,6 +168,13 @@ export function AccessExpiredScreen() {
             reloadKey={paymentsReload}
             initialPaymentId={launchPaymentId}
             onPaid={handlePaid}
+          />
+        )}
+        {workspace && (
+          <PurchaseRequestSection
+            key={`purchase:${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
+            workspaceId={workspace.workspaceId}
+            reloadKey={paymentsReload}
           />
         )}
 

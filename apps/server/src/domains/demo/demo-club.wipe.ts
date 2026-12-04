@@ -19,6 +19,7 @@ export const wipeDemoWorkspace = async (
     await tx.refund.deleteMany(byClub)
     await tx.attendanceRecord.deleteMany(byClub)
     await tx.subscriptionFreezeRequest.deleteMany(byClub)
+    await tx.subscriptionPurchaseRequest.deleteMany(byClub)
     await tx.subscriptionFreeze.deleteMany(byClub)
     await tx.payment.deleteMany(byClub)
     await tx.subscription.deleteMany(byClub)

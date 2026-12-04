@@ -212,7 +212,7 @@ export default function WorkspaceSubscriptionsPage() {
               p.isFreeTrial && "пробное",
               p.startsOnFirstVisit &&
                 `с 1-${agree(vocabulary.session, "й", "го")} ${vocabulary.session.gen}`,
-              p.purchasableOnline && "продаётся онлайн",
+              p.purchasableOnline && "продаётся в приложении",
             ].filter(Boolean)
             return (
               <li key={p.id} className="flex items-center gap-1 pr-2">

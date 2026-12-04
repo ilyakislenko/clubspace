@@ -394,6 +394,14 @@ import { CancelSubscriptionFreezeRequestHandler } from '../features/subscription
 import { ListPendingFreezeRequestsHandler } from '../features/subscription-freeze-requests/list-pending-freeze-requests.handler'
 import { ApproveSubscriptionFreezeRequestHandler } from '../features/subscription-freeze-requests/approve-subscription-freeze-request.handler'
 import { DeclineSubscriptionFreezeRequestHandler } from '../features/subscription-freeze-requests/decline-subscription-freeze-request.handler'
+import { MyPurchaseRequestsController } from '../features/subscription-purchase-requests/my-purchase-requests.controller'
+import { PurchaseRequestsController } from '../features/subscription-purchase-requests/purchase-requests.controller'
+import { GetMyPurchaseRequestOptionsHandler } from '../features/subscription-purchase-requests/get-my-purchase-request-options.handler'
+import { RequestSubscriptionPurchaseHandler } from '../features/subscription-purchase-requests/request-subscription-purchase.handler'
+import { CancelSubscriptionPurchaseRequestHandler } from '../features/subscription-purchase-requests/cancel-subscription-purchase-request.handler'
+import { ListPendingPurchaseRequestsHandler } from '../features/subscription-purchase-requests/list-pending-purchase-requests.handler'
+import { ApproveSubscriptionPurchaseRequestHandler } from '../features/subscription-purchase-requests/approve-subscription-purchase-request.handler'
+import { DeclineSubscriptionPurchaseRequestHandler } from '../features/subscription-purchase-requests/decline-subscription-purchase-request.handler'
 import { AnnouncementsController } from '../features/manage-announcements/announcements.controller'
 import { CreateAnnouncementHandler } from '../features/manage-announcements/create-announcement.handler'
 import { ListAnnouncementsHandler } from '../features/manage-announcements/list-announcements.handler'
@@ -1045,6 +1053,8 @@ const controllers: ModuleMetadata['controllers'] = [
     MemberAutopaysController,
     MyFreezeRequestsController,
     FreezeRequestsController,
+    MyPurchaseRequestsController,
+    PurchaseRequestsController,
     WorkspaceBillingController,
     WorkspaceLegalController,
     PublicLegalController,
@@ -1418,6 +1428,12 @@ const handlers: ModuleMetadata['providers'] = [
     ListPendingFreezeRequestsHandler,
     ApproveSubscriptionFreezeRequestHandler,
     DeclineSubscriptionFreezeRequestHandler,
+    GetMyPurchaseRequestOptionsHandler,
+    RequestSubscriptionPurchaseHandler,
+    CancelSubscriptionPurchaseRequestHandler,
+    ListPendingPurchaseRequestsHandler,
+    ApproveSubscriptionPurchaseRequestHandler,
+    DeclineSubscriptionPurchaseRequestHandler,
     CreateAnnouncementHandler,
     ListAnnouncementsHandler,
     UpdateAnnouncementHandler,

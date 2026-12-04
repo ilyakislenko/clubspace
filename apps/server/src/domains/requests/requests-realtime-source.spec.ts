@@ -21,6 +21,11 @@ const WRITERS = [
     'features/my-memberships/leave-workspace.handler.ts',
     'features/member-subscriptions/cancel-subscription.handler.ts',
     'features/platform/reset-platform-demo-club.handler.ts',
+    // purchase
+    'features/subscription-purchase-requests/request-subscription-purchase.handler.ts',
+    'features/subscription-purchase-requests/approve-subscription-purchase-request.handler.ts',
+    'features/subscription-purchase-requests/decline-subscription-purchase-request.handler.ts',
+    'features/subscription-purchase-requests/cancel-subscription-purchase-request.handler.ts',
     // personal training
     'features/personal-trainings/request-personal-training.handler.ts',
     'features/personal-trainings/accept-personal-training.handler.ts',
@@ -48,14 +53,17 @@ describe('requests realtime key', () => {
         expect(src).toMatch(/realtime\.invalidate\(/)
     })
 
-    it("every write that refreshes 'freeze-requests' refreshes 'requests' too", () => {
-        const missing = walk(SRC)
-            .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))
-            .filter((f) => {
-                const src = readFileSync(f, 'utf8')
-                return src.includes("'freeze-requests'") && !src.includes("'requests'")
-            })
-            .map((f) => relative(SRC, f))
-        expect(missing).toEqual([])
-    })
+    it.each(["'freeze-requests'", "'purchase-requests'"])(
+        "every write that refreshes %s refreshes 'requests' too",
+        (key) => {
+            const missing = walk(SRC)
+                .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))
+                .filter((f) => {
+                    const src = readFileSync(f, 'utf8')
+                    return src.includes(key) && !src.includes("'requests'")
+                })
+                .map((f) => relative(SRC, f))
+            expect(missing).toEqual([])
+        },
+    )
 })

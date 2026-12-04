@@ -23,6 +23,13 @@ export type ApproveFreezeRequestResult =
 export type DeclineFreezeRequestInput =
   ApiTypes.DeclineSubscriptionFreezeRequestInput
 export type DeclineFreezeRequestResult = ApiTypes.DecidedFreezeRequestOutputOutput
+export type PendingPurchaseRequests = ApiTypes.PendingPurchaseRequestsOutputOutput
+export type PendingPurchaseRequest = PendingPurchaseRequests["data"][number]
+export type ApprovePurchaseRequestResult =
+  ApiTypes.ApproveSubscriptionPurchaseRequestOutputOutput
+export type DeclinePurchaseRequestInput =
+  ApiTypes.DeclineSubscriptionPurchaseRequestInput
+export type DeclinePurchaseRequestResult = ApiTypes.DecidedPurchaseRequestOutputOutput
 export type MarkPaidInput = ApiTypes.MarkSubscriptionPaidInput
 export type MarkPaidResult = ApiTypes.MarkSubscriptionPaidOutputOutput
 export type UnmarkPaidResult = ApiTypes.UnmarkSubscriptionPaidOutputOutput
@@ -207,6 +214,39 @@ export const declineSubscriptionFreezeRequest = async (params: {
   >({
     method: "post",
     url: `${ws(params.workspaceId)}/freeze-requests/${params.requestId}/decline`,
+    data: params.data,
+  })
+
+// ---- «Заявка на покупку абонемента» (cash clubs), staff side ----
+
+export const listPendingPurchaseRequests = async (params: {
+  workspaceId: string
+}): Promise<PendingPurchaseRequests> =>
+  await getApiClient().request<PendingPurchaseRequests>({
+    method: "get",
+    url: `${ws(params.workspaceId)}/purchase-requests`,
+  })
+
+export const approveSubscriptionPurchaseRequest = async (params: {
+  workspaceId: string
+  requestId: string
+}): Promise<ApprovePurchaseRequestResult> =>
+  await getApiClient().request<ApprovePurchaseRequestResult>({
+    method: "post",
+    url: `${ws(params.workspaceId)}/purchase-requests/${params.requestId}/approve`,
+  })
+
+export const declineSubscriptionPurchaseRequest = async (params: {
+  workspaceId: string
+  requestId: string
+  data: DeclinePurchaseRequestInput
+}): Promise<DeclinePurchaseRequestResult> =>
+  await getApiClient().request<
+    DeclinePurchaseRequestResult,
+    DeclinePurchaseRequestInput
+  >({
+    method: "post",
+    url: `${ws(params.workspaceId)}/purchase-requests/${params.requestId}/decline`,
     data: params.data,
   })
 

@@ -51,6 +51,7 @@ const build = (
             a.where.status === 'INVITED' ? 1 : 0,
         ),
         subscriptionFreezeRequest: jest.fn().mockResolvedValue(2),
+        subscriptionPurchaseRequest: jest.fn().mockResolvedValue(5),
         personalTrainingRequest: jest.fn().mockResolvedValue(3),
         videoReviewRequest: jest.fn().mockResolvedValue(4),
         lead: jest.fn().mockResolvedValue(5),
@@ -124,7 +125,7 @@ const joinWhere = (fn: jest.Mock) =>
 describe('club_overview requests', () => {
     it('the owner: every kind, staff applicants included', async () => {
         const { requests, counts, groupMember } = await run(OWNER)
-        expect(requests).toEqual({ join: 1, freeze: 2, personal: 3, video: 4 })
+        expect(requests).toEqual({ join: 1, freeze: 2, purchase: 5, personal: 3, video: 4 })
         expect(joinWhere(counts.workspaceMember)).toEqual({ workspaceId: 'w1', status: 'INVITED' })
         expect(whereOf(counts.personalTrainingRequest)).not.toHaveProperty('coachId')
         expect(groupMember.findMany).not.toHaveBeenCalled()
@@ -139,12 +140,13 @@ describe('club_overview requests', () => {
 
     it('a direction manager: no joins, their personal requests, their groups', async () => {
         const { requests, counts, groupMember } = await run(DIRECTION_MANAGER)
-        expect(requests).toEqual({ join: 0, freeze: 2, personal: 3, video: 4 })
+        expect(requests).toEqual({ join: 0, freeze: 2, purchase: 5, personal: 3, video: 4 })
         expect(counts.workspaceMember).not.toHaveBeenCalledWith(
             expect.objectContaining({ where: expect.objectContaining({ status: 'INVITED' }) }),
         )
         expect(whereOf(counts.personalTrainingRequest).coachId).toBe('u1')
         expect(whereOf(counts.subscriptionFreezeRequest).userId).toEqual({ not: 'u1' })
+        expect(whereOf(counts.subscriptionPurchaseRequest).userId).toEqual({ not: 'u1' })
         expect(whereOf(counts.videoReviewRequest).OR[0]).toEqual({
             memberUserId: { in: ['s1'] },
         })
@@ -157,13 +159,14 @@ describe('club_overview requests', () => {
         })
     })
 
-    it('sections off: no freeze, no video', async () => {
+    it('sections off: no freeze, no purchase, no video', async () => {
         const { requests, counts } = await run(
             OWNER,
             workspace({ subscriptionEnabled: false, videosEnabled: false }),
         )
-        expect(requests).toEqual({ join: 1, freeze: 0, personal: 3, video: 0 })
+        expect(requests).toEqual({ join: 1, freeze: 0, purchase: 0, personal: 3, video: 0 })
         expect(counts.subscriptionFreezeRequest).not.toHaveBeenCalled()
+        expect(counts.subscriptionPurchaseRequest).not.toHaveBeenCalled()
         expect(counts.videoReviewRequest).not.toHaveBeenCalled()
     })
 })

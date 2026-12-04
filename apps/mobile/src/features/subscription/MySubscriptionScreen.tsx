@@ -40,6 +40,7 @@ import { AbonementScopeChips, hasScoped } from "./AbonementScopeChips"
 import { hasLiveAutopay } from "./autopay-text"
 import { AutopayCard } from "./AutopayCard"
 import { FreezeRequestSection } from "./FreezeRequestSection"
+import { PurchaseRequestSection } from "./PurchaseRequestSection"
 import {
   currentAbonements,
   freezeExtendsText,
@@ -209,6 +210,12 @@ export function MySubscriptionScreen() {
           active={focused}
           reloadKey={paymentsReload}
           onPaid={handleRefresh}
+        />
+        <PurchaseRequestSection
+          key={`purchase:${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
+          workspaceId={workspace.workspaceId}
+          reloadKey={paymentsReload}
+          onChanged={refetch}
         />
 
         {data?.coach ? (

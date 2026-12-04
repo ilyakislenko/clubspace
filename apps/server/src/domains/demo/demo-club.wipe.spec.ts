@@ -10,6 +10,7 @@ const MODELS = [
     'refund',
     'attendanceRecord',
     'subscriptionFreezeRequest',
+    'subscriptionPurchaseRequest',
     'subscriptionFreeze',
     'payment',
     'subscription',
@@ -61,6 +62,9 @@ describe('wipeDemoWorkspace', () => {
         // Refunds hold their sale, holder and author (Restrict): before all of them.
         expect(order[0]).toBe('refund')
         expect(order.indexOf('subscription')).toBeLessThan(order.indexOf('workspace'))
+        expect(order.indexOf('subscriptionPurchaseRequest')).toBeLessThan(
+            order.indexOf('subscription'),
+        )
         expect(order.indexOf('rankPromotion')).toBeLessThan(order.indexOf('workspace'))
         // A used discount is Restrict-referenced by its sales: after them.
         expect(order.indexOf('discount')).toBeGreaterThan(order.indexOf('subscription'))

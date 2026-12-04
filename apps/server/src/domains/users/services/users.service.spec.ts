@@ -144,6 +144,10 @@ const buildDelete = (o: {
             deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
             updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        subscriptionPurchaseRequest: {
+            deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+            updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
         memberRetentionContact: {
             deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
             updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -294,14 +298,17 @@ describe('UsersService.deleteAccount (soft-delete / anonymize)', () => {
             where: { contactedById: 'u1' },
             data: { note: null },
         })
-        // Their freeze requests go; the comments they wrote as staff are wiped.
-        expect(tx.subscriptionFreezeRequest.deleteMany).toHaveBeenCalledWith({
-            where: { userId: 'u1' },
-        })
-        expect(tx.subscriptionFreezeRequest.updateMany).toHaveBeenCalledWith({
-            where: { decidedById: 'u1' },
-            data: { decisionComment: null },
-        })
+        // Their freeze and purchase requests go; the comments they wrote as
+        // staff are wiped.
+        for (const model of [tx.subscriptionFreezeRequest, tx.subscriptionPurchaseRequest]) {
+            expect(model.deleteMany).toHaveBeenCalledWith({
+                where: { userId: 'u1' },
+            })
+            expect(model.updateMany).toHaveBeenCalledWith({
+                where: { decidedById: 'u1' },
+                data: { decisionComment: null },
+            })
+        }
         // Deletion = consent withdrawal: records stay, stamped and stripped
         // of where they were given from — the user's own, and any a guardian
         // gave for this user as a dependent.

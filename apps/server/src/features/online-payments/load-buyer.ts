@@ -3,7 +3,10 @@ import {
     moduleEntitlementSelect,
 } from '../../domains/billing/module-entitlement'
 import { onlineGrantAbonementSelect } from '../../domains/payments/online-grant-start'
-import { currentSubscriptionWhere } from '../../domains/subscriptions/current-subscriptions'
+import {
+    currentSubscriptionWhere,
+    scopeMatchesAny,
+} from '../../domains/subscriptions/current-subscriptions'
 import type { PrismaService } from '../../infrastructure/prisma'
 import {
     ForbiddenError,
@@ -65,6 +68,23 @@ export const purchasablePlanWhere = (workspaceId: string) => ({
     isFreeTrial: false,
     price: { gt: 0 },
 })
+
+// Tariffs of the member's directions plus club-wide ones; a member without
+// directions (or a club without them) is offered everything.
+export const plansOfferedTo = <
+    T extends { directions: ReadonlyArray<{ directionId: string }> },
+>(
+    plans: T[],
+    memberDirections: ReadonlySet<string>,
+): T[] =>
+    memberDirections.size === 0
+        ? plans
+        : plans.filter((p) =>
+              scopeMatchesAny(
+                  p.directions.map((d) => d.directionId),
+                  memberDirections,
+              ),
+          )
 
 // The club takes payments online at all: a provider is connected and the
 // ONLINE_PAYMENTS module is on. (Tariffs also need the abonement section and

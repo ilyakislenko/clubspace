@@ -173,7 +173,7 @@ describe("PlanFormSheet — «Можно продлевать автоплате
     club(true)
     await renderForm(plan())
     expect(autopayBox().disabled).toBe(true)
-    expect(screen.getByText("Сначала отметьте «Можно купить онлайн»")).toBeTruthy()
+    expect(screen.getByText("Сначала отметьте «Можно купить в приложении»")).toBeTruthy()
   })
 
   it("needs a term of a week or more to tick", async () => {

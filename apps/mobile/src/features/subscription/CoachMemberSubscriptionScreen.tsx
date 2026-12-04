@@ -21,17 +21,21 @@ import type { RootStackParamList } from "../../app/navigation"
 import { showAlert } from "../../shared/alert"
 import {
   approveSubscriptionFreezeRequest,
+  approveSubscriptionPurchaseRequest,
   assignSubscription,
   declineSubscriptionFreezeRequest,
+  declineSubscriptionPurchaseRequest,
   endSubscriptionFreeze,
   freezeSubscription,
   listMemberSubscriptions,
+  listPendingPurchaseRequests,
   listPlans,
   markSubscriptionPaid,
   type MemberAbonement,
   type MemberSubscription,
   type MemberSubscriptions,
   type Plan,
+  type PendingPurchaseRequest,
 } from "../../shared/api/member-subscriptions"
 import {
   listSaleDiscounts,
@@ -98,7 +102,14 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, "MemberSubscription">
 
-type Mode = "pay" | "assign" | "freeze" | "approve" | "decline" | null
+type Mode =
+  | "pay"
+  | "assign"
+  | "freeze"
+  | "approve"
+  | "decline"
+  | "purchaseDecline"
+  | null
 
 // A club discount priced for the sale in an open form.
 type SaleChoice = {
@@ -164,6 +175,8 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
   // A renewal of that abonement starts here; null = a new (parallel) sale.
   const [renewFromYmd, setRenewFromYmd] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // The student's pending cash purchase request (clubs without online payments).
+  const [purchase, setPurchase] = useState<PendingPurchaseRequest | null>(null)
 
   const [payText, setPayText] = useState("")
   const [planId, setPlanId] = useState<string | null>(null)
@@ -186,16 +199,24 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
     try {
       const subs = await listMemberSubscriptions({ workspaceId, userId })
       // Tariffs and discounts are only needed to sell or mark a payment,
-      // which only a manager may do.
-      const [tariffs, discounts] = subs.permissions.canManage
+      // which only a manager may do; so is deciding a purchase request.
+      const [tariffs, discounts, pendingPurchase] = subs.permissions.canManage
         ? await Promise.all([
             listPlans({ workspaceId }).then((r) => r.data),
             listSaleDiscounts({ workspaceId, userId }).then((r) => r.options),
+            listPendingPurchaseRequests({ workspaceId }).then(
+              (r) => r.data.find((p) => p.userId === userId) ?? null,
+            ),
           ])
-        : [[], []]
+        : ([[], [], null] as [
+            Plan[],
+            SaleDiscountOption[],
+            PendingPurchaseRequest | null,
+          ])
       setData(subs)
       setPlans(tariffs)
       setSaleOptions(discounts)
+      setPurchase(pendingPurchase)
       setError(null)
       setForbidden(false)
     } catch (e) {
@@ -217,9 +238,12 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     if (!workspaceId) return
-    return subscribeInvalidation(`subscription:${workspaceId}`, () => {
-      void load()
-    })
+    const refetch = () => void load()
+    const offs = [
+      subscribeInvalidation(`subscription:${workspaceId}`, refetch),
+      subscribeInvalidation(`purchase-requests:${workspaceId}`, refetch),
+    ]
+    return () => offs.forEach((off) => off())
   }, [workspaceId, load])
 
   // «Написать»: the students the caller may manage here are the ones they may
@@ -374,7 +398,8 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
   // cancelled, another coach decided): fall back to the buttons, not a blank panel.
   const shownMode =
     ((mode === "approve" || mode === "decline") && !request) ||
-    (mode === "freeze" && !target)
+    (mode === "freeze" && !target) ||
+    (mode === "purchaseDecline" && !purchase)
       ? null
       : mode
   const approveDays = parseWholeNumber(approveDaysText, {
@@ -406,6 +431,52 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
         declineSubscriptionFreezeRequest({
           workspaceId: workspace.workspaceId,
           requestId: request.id,
+          data: note ? { comment: note } : {},
+        }),
+      "Заявка отклонена",
+      "Не удалось отклонить заявку",
+    )
+  }
+
+  // Approving sells the requested tariff as a paid cash abonement at its price.
+  const confirmApprovePurchase = () => {
+    if (!purchase) return
+    const requestId = purchase.id
+    showAlert(
+      "Одобрить заявку?",
+      `Оформит «${purchase.planName}» как оплаченный наличными: ${formatMoney(purchase.price, purchase.currency)}.`,
+      [
+        { text: "Отмена", style: "cancel" },
+        {
+          text: "Одобрить",
+          onPress: () =>
+            void run(
+              () =>
+                approveSubscriptionPurchaseRequest({
+                  workspaceId: workspace.workspaceId,
+                  requestId,
+                }),
+              "Абонемент оформлен",
+              "Не удалось одобрить заявку",
+            ),
+        },
+      ],
+    )
+  }
+
+  const openPurchaseDecline = () => {
+    setDeclineComment("")
+    setMode("purchaseDecline")
+  }
+
+  const submitPurchaseDecline = () => {
+    if (!purchase) return
+    const note = declineComment.trim()
+    void run(
+      () =>
+        declineSubscriptionPurchaseRequest({
+          workspaceId: workspace.workspaceId,
+          requestId: purchase.id,
           data: note ? { comment: note } : {},
         }),
       "Заявка отклонена",
@@ -572,6 +643,21 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
     ) : (
       abonements.flatMap((a) => [abonementCard(a), requestCard(a)])
     )
+
+  const purchaseCard = purchase && (
+    <View style={styles.card}>
+      <Text style={styles.planName}>Заявка на покупку абонемента</Text>
+      <Text style={styles.freeze}>
+        {purchase.planName} · {formatMoney(purchase.price, purchase.currency)}
+      </Text>
+      {purchase.comment ? (
+        <Text style={styles.meta}>Комментарий: {purchase.comment}</Text>
+      ) : null}
+      <Text style={styles.meta}>
+        Отправлена {formatRuDay(localYmd(new Date(purchase.createdAt)))}
+      </Text>
+    </View>
+  )
 
   const button = (
     label: string,
@@ -757,6 +843,18 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
           )}
         </>
       )}
+      {shownMode === null && purchase && (
+        <View style={styles.form}>
+          <Text style={styles.label}>Заявка: {purchase.planName}</Text>
+          <View style={styles.row}>
+            {button("Одобрить", confirmApprovePurchase, "primary")}
+            {button("Отклонить", openPurchaseDecline)}
+          </View>
+          <Text style={styles.hint}>
+            Одобрение оформит абонемент как оплаченный наличными
+          </Text>
+        </View>
+      )}
 
       {shownMode === "pay" && payFor && (
         <View style={styles.form}>
@@ -932,6 +1030,30 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
         </View>
       )}
 
+      {shownMode === "purchaseDecline" && purchase && (
+        <View style={styles.form}>
+          <Text style={styles.label}>Заявка: {purchase.planName}</Text>
+          <Text style={styles.label}>Комментарий (виден ученику)</Text>
+          <TextInput
+            value={declineComment}
+            onChangeText={setDeclineComment}
+            placeholder={`Например: приходите на ${vocabulary.session.nomPl}, обсудим`}
+            placeholderTextColor={theme.colors.muted}
+            maxLength={DECLINE_COMMENT_MAX}
+            accessibilityLabel="Комментарий к отказу"
+            style={styles.input}
+          />
+          <View style={styles.row}>
+            {button(
+              busy ? "Отклоняю…" : "Отклонить",
+              submitPurchaseDecline,
+              "primary",
+            )}
+            {closeButton}
+          </View>
+        </View>
+      )}
+
       {shownMode === "freeze" && target && (
         <View style={styles.form}>
           {formTitle(target.planName)}
@@ -1010,6 +1132,7 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
                 side={
                   <View style={styles.sideStack}>
                     {currentCards}
+                    {purchaseCard}
                     {debtsCard}
                   </View>
                 }

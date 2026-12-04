@@ -8357,6 +8357,157 @@ export type DecidedFreezeRequestOutputOutput = {
     createdAt: string;
 };
 
+export type MyPurchaseRequestOptionsOutputOutput = {
+    available: boolean;
+    plans: Array<{
+        id: string;
+        name: string;
+        description: string | null;
+        price: number;
+        currency: string;
+        durationDays: number;
+        classCount: number | null;
+        directions: Array<{
+            id: string;
+            name: string;
+            color: string | null;
+            icon: string | null;
+        }>;
+        blockedReason: string | null;
+    }>;
+    request: {
+        id: string;
+        userId: string;
+        status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED';
+        planId: string;
+        planName: string;
+        price: number;
+        currency: string;
+        comment: string | null;
+        decisionComment: string | null;
+        decidedByName: string | null;
+        decidedAt: string | null;
+        subscriptionId: string | null;
+        createdAt: string;
+    } | null;
+};
+
+export type RequestSubscriptionPurchaseInput = {
+    planId: string;
+    comment?: string;
+};
+
+export type SubscriptionPurchaseRequestOutputOutput = {
+    id: string;
+    userId: string;
+    status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED';
+    planId: string;
+    planName: string;
+    price: number;
+    currency: string;
+    comment: string | null;
+    decisionComment: string | null;
+    decidedByName: string | null;
+    decidedAt: string | null;
+    subscriptionId: string | null;
+    createdAt: string;
+};
+
+export type PendingPurchaseRequestsOutputOutput = {
+    data: Array<{
+        id: string;
+        userId: string;
+        status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED';
+        planId: string;
+        planName: string;
+        price: number;
+        currency: string;
+        comment: string | null;
+        decisionComment: string | null;
+        decidedByName: string | null;
+        decidedAt: string | null;
+        subscriptionId: string | null;
+        createdAt: string;
+        memberName: string;
+    }>;
+    total: number;
+};
+
+export type ApproveSubscriptionPurchaseRequestOutputOutput = {
+    request: {
+        id: string;
+        userId: string;
+        status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED';
+        planId: string;
+        planName: string;
+        price: number;
+        currency: string;
+        comment: string | null;
+        decisionComment: string | null;
+        decidedByName: string | null;
+        decidedAt: string | null;
+        subscriptionId: string | null;
+        createdAt: string;
+    };
+    subscription: {
+        id: string;
+        planId: string;
+        planName: string;
+        status: string;
+        startDate: string | null;
+        endDate: string | null;
+        durationDays: number | null;
+        startsOnFirstVisit: boolean;
+        amountPaid: number;
+        currency: string;
+        refundedAmount: number;
+        listPrice: number | null;
+        discountId: string | null;
+        discountName: string | null;
+        discountAmount: number;
+        oneOffDiscount: number;
+        pricedBy: {
+            userId: string;
+            name: string;
+        } | null;
+        isPaid: boolean;
+        paidAt: string | null;
+        paymentMethod: 'CASH' | 'TRANSFER' | 'CARD' | 'ONLINE' | null;
+        paidByAutopay: boolean;
+        classesTotal: number | null;
+        classesRemaining: number | null;
+        source: string;
+        createdAt: string;
+        directions: Array<{
+            id: string;
+            name: string;
+            color: string | null;
+            icon: string | null;
+        }>;
+    };
+    accessUntil: string | null;
+};
+
+export type DeclineSubscriptionPurchaseRequestInput = {
+    comment?: string;
+};
+
+export type DecidedPurchaseRequestOutputOutput = {
+    id: string;
+    userId: string;
+    status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED';
+    planId: string;
+    planName: string;
+    price: number;
+    currency: string;
+    comment: string | null;
+    decisionComment: string | null;
+    decidedByName: string | null;
+    decidedAt: string | null;
+    subscriptionId: string | null;
+    createdAt: string;
+};
+
 export type GetWorkspaceBillingOutputOutput = {
     enabled: boolean;
     billing: {
@@ -9114,7 +9265,7 @@ export type PaymentJournalEntryDetailOutputOutput = {
 export type ListOpenRequestsOutputOutput = {
     data: Array<{
         id: string;
-        kind: 'join' | 'freeze' | 'personal' | 'video';
+        kind: 'join' | 'freeze' | 'purchase' | 'personal' | 'video';
         requestId: string;
         createdAt: string;
         member: {
@@ -9144,6 +9295,13 @@ export type ListOpenRequestsOutputOutput = {
             subscriptionId: string;
             subscriptionEndDate: string | null;
         } | null;
+        purchase: {
+            planId: string;
+            planName: string;
+            price: number;
+            currency: string;
+            comment: string | null;
+        } | null;
         personal: {
             coach: {
                 userId: string;
@@ -9172,11 +9330,12 @@ export type ListOpenRequestsOutputOutput = {
     counts: {
         join: number;
         freeze: number;
+        purchase: number;
         personal: number;
         video: number;
         total: number;
     };
-    kinds: Array<'join' | 'freeze' | 'personal' | 'video'>;
+    kinds: Array<'join' | 'freeze' | 'purchase' | 'personal' | 'video'>;
 };
 
 export type CreateRefundInput = {
@@ -17757,6 +17916,99 @@ export type DeclineSubscriptionFreezeRequestResponses = {
 
 export type DeclineSubscriptionFreezeRequestResponse = DeclineSubscriptionFreezeRequestResponses[keyof DeclineSubscriptionFreezeRequestResponses];
 
+export type GetMyPurchaseRequestOptionsData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/purchase-requests';
+};
+
+export type GetMyPurchaseRequestOptionsResponses = {
+    default: MyPurchaseRequestOptionsOutputOutput;
+};
+
+export type GetMyPurchaseRequestOptionsResponse = GetMyPurchaseRequestOptionsResponses[keyof GetMyPurchaseRequestOptionsResponses];
+
+export type RequestSubscriptionPurchaseData = {
+    body: RequestSubscriptionPurchaseInput;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/purchase-requests';
+};
+
+export type RequestSubscriptionPurchaseResponses = {
+    default: SubscriptionPurchaseRequestOutputOutput;
+};
+
+export type RequestSubscriptionPurchaseResponse = RequestSubscriptionPurchaseResponses[keyof RequestSubscriptionPurchaseResponses];
+
+export type CancelSubscriptionPurchaseRequestData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        requestId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/purchase-requests/{requestId}/cancel';
+};
+
+export type CancelSubscriptionPurchaseRequestResponses = {
+    default: SubscriptionPurchaseRequestOutputOutput;
+};
+
+export type CancelSubscriptionPurchaseRequestResponse = CancelSubscriptionPurchaseRequestResponses[keyof CancelSubscriptionPurchaseRequestResponses];
+
+export type ListPendingPurchaseRequestsData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/purchase-requests';
+};
+
+export type ListPendingPurchaseRequestsResponses = {
+    default: PendingPurchaseRequestsOutputOutput;
+};
+
+export type ListPendingPurchaseRequestsResponse = ListPendingPurchaseRequestsResponses[keyof ListPendingPurchaseRequestsResponses];
+
+export type ApproveSubscriptionPurchaseRequestData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        requestId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/purchase-requests/{requestId}/approve';
+};
+
+export type ApproveSubscriptionPurchaseRequestResponses = {
+    default: ApproveSubscriptionPurchaseRequestOutputOutput;
+};
+
+export type ApproveSubscriptionPurchaseRequestResponse = ApproveSubscriptionPurchaseRequestResponses[keyof ApproveSubscriptionPurchaseRequestResponses];
+
+export type DeclineSubscriptionPurchaseRequestData = {
+    body: DeclineSubscriptionPurchaseRequestInput;
+    path: {
+        workspaceId: string;
+        requestId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/purchase-requests/{requestId}/decline';
+};
+
+export type DeclineSubscriptionPurchaseRequestResponses = {
+    default: DecidedPurchaseRequestOutputOutput;
+};
+
+export type DeclineSubscriptionPurchaseRequestResponse = DeclineSubscriptionPurchaseRequestResponses[keyof DeclineSubscriptionPurchaseRequestResponses];
+
 export type GetWorkspaceBillingData = {
     body?: never;
     path: {
@@ -18105,7 +18357,7 @@ export type ListOpenRequestsData = {
         workspaceId: string;
     };
     query?: {
-        kind?: 'join' | 'freeze' | 'personal' | 'video';
+        kind?: 'join' | 'freeze' | 'purchase' | 'personal' | 'video';
         curPage?: number;
         perPage?: number;
     };

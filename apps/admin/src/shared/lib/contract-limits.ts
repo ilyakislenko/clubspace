@@ -38,6 +38,7 @@ import {
   CreateRefundInputSchema,
   ClosePersonalTrainingInputSchema,
   DeclineSubscriptionFreezeRequestInputSchema,
+  DeclineSubscriptionPurchaseRequestInputSchema,
   FreezeSubscriptionInputSchema,
   LogAtRiskContactInputSchema,
   PreviewClubMessageInputSchema,
@@ -277,6 +278,9 @@ export const FORM_LIMITS = {
     days: int(FREEZE, "days"),
     reason: text(FREEZE, "reason"),
     declineComment: text([DeclineSubscriptionFreezeRequestInputSchema] as const, "comment"),
+  },
+  purchase: {
+    declineComment: text([DeclineSubscriptionPurchaseRequestInputSchema] as const, "comment"),
   },
   payment: {
     // Paid at the sale of an abonement.

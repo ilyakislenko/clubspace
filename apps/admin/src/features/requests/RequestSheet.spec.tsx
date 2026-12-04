@@ -8,6 +8,8 @@ jest.mock("../../shared/api/members", () => ({
 jest.mock("../../shared/api/subscriptions", () => ({
   approveSubscriptionFreezeRequest: jest.fn(),
   declineSubscriptionFreezeRequest: jest.fn(),
+  approveSubscriptionPurchaseRequest: jest.fn(),
+  declineSubscriptionPurchaseRequest: jest.fn(),
 }))
 jest.mock("../../shared/api/personal-trainings", () => ({
   acceptPersonalTraining: jest.fn(),
@@ -29,13 +31,19 @@ jest.mock("../../shared/api/requests", () => ({
 import { rejectPendingMember } from "../../shared/api/members"
 import { acceptPersonalTraining } from "../../shared/api/personal-trainings"
 import { listOpenRequests, type OpenRequest } from "../../shared/api/requests"
-import { approveSubscriptionFreezeRequest } from "../../shared/api/subscriptions"
+import {
+  approveSubscriptionFreezeRequest,
+  approveSubscriptionPurchaseRequest,
+  declineSubscriptionPurchaseRequest,
+} from "../../shared/api/subscriptions"
 import { getVideoReview } from "../../shared/api/video-reviews"
 import { ConfirmDialogHost } from "../../shared/ui/confirm-dialog"
 import { RequestSheet } from "./RequestSheet"
 
 const reject = rejectPendingMember as jest.Mock
 const approveFreeze = approveSubscriptionFreezeRequest as jest.Mock
+const approvePurchase = approveSubscriptionPurchaseRequest as jest.Mock
+const declinePurchase = declineSubscriptionPurchaseRequest as jest.Mock
 const acceptPersonal = acceptPersonalTraining as jest.Mock
 const getReview = getVideoReview as jest.Mock
 const listRequests = listOpenRequests as jest.Mock
@@ -56,6 +64,7 @@ const base = (over: Partial<OpenRequest>): OpenRequest => ({
   member,
   join: { roleName: "user" },
   freeze: null,
+  purchase: null,
   personal: null,
   video: null,
   ...over,
@@ -76,6 +85,14 @@ const freeze = base({
     subscriptionId: "s1",
     subscriptionEndDate: "2099-06-30T00:00:00.000Z",
   },
+})
+
+const purchase = base({
+  id: "purchase:b1",
+  kind: "purchase",
+  requestId: "b1",
+  join: null,
+  purchase: { planId: "p1", planName: "Безлимит 30 дней", price: 5500, currency: "RUB", comment: "Оплачу в среду" },
 })
 
 const personal = base({
@@ -158,6 +175,35 @@ describe("RequestSheet", () => {
       workspaceId: "w1",
       requestId: "f1",
       data: { days: 10, fromDate: "2099-01-10", reason: "Отпуск" },
+    })
+  })
+
+  it("purchase: «Одобрить» sells the tariff as paid cash", async () => {
+    approvePurchase.mockResolvedValue({})
+    const { onClose, onChanged } = renderSheet(purchase)
+    expect(screen.getByText("Покупка абонемента · Анна Петрова")).toBeTruthy()
+    expect(screen.getByText("Безлимит 30 дней")).toBeTruthy()
+    expect(screen.getByText("Оплачу в среду")).toBeTruthy()
+    expect(screen.getByText("Абонемент будет оформлен как оплаченный наличными")).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Одобрить" }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(approvePurchase).toHaveBeenCalledWith({ workspaceId: "w1", requestId: "b1" })
+    expect(onChanged).toHaveBeenCalled()
+  })
+
+  it("purchase: «Отклонить» sends the trimmed comment", async () => {
+    declinePurchase.mockResolvedValue({})
+    const { onClose } = renderSheet(purchase)
+    fireEvent.click(screen.getByRole("button", { name: "Отклонить" }))
+    fireEvent.change(screen.getByLabelText("Комментарий (увидит ученик)"), {
+      target: { value: "  Тариф закрыт  " },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Отклонить заявку" }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(declinePurchase).toHaveBeenCalledWith({
+      workspaceId: "w1",
+      requestId: "b1",
+      data: { comment: "Тариф закрыт" },
     })
   })
 

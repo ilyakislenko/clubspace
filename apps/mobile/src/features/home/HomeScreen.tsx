@@ -12,7 +12,10 @@ import { getMyDropIns } from "../../shared/api/drop-ins"
 import { getMyGroups, listEvents } from "../../shared/api/groups"
 import { fetchMe } from "../../shared/api/me"
 import { fetchMyMembership } from "../../shared/api/memberships"
-import { listPendingFreezeRequests } from "../../shared/api/member-subscriptions"
+import {
+  listPendingFreezeRequests,
+  listPendingPurchaseRequests,
+} from "../../shared/api/member-subscriptions"
 import { listPersonalTrainings } from "../../shared/api/personal-trainings"
 import { listAtRiskMembers } from "../../shared/api/retention"
 import { getMySubscription } from "../../shared/api/subscriptions"
@@ -51,6 +54,7 @@ import {
   CoachTodayCard,
   ContinueRow,
   FreezeRequestsCard,
+  PurchaseRequestsCard,
   HomeFallback,
   NextClassCard,
   NextEventCard,
@@ -221,6 +225,18 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
       [workspaceId],
     ),
   )
+  // Same staff, the members' cash purchase requests (clubs without online
+  // payments): approving sells the tariff.
+  const purchaseRequests = useCachedResource(
+    workspaceId && subscriptionOn && isStaffWorkspace(workspace)
+      ? `purchase-requests:${workspaceId}`
+      : null,
+    useCallback(
+      async () =>
+        await listPendingPurchaseRequests({ workspaceId: workspaceId! }),
+      [workspaceId],
+    ),
+  )
 
   // A member of several clubs: today across all of them. Read per render —
   // Home stays mounted past midnight — and the date is part of the key.
@@ -278,6 +294,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
     events,
     atRisk,
     freezeRequests,
+    purchaseRequests,
     agenda,
     substitutions,
     birthdays,
@@ -294,6 +311,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
       r !== personal &&
       r !== atRisk &&
       r !== freezeRequests &&
+      r !== purchaseRequests &&
       r !== agenda &&
       r !== events &&
       r !== substitutions &&
@@ -390,6 +408,13 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
   const freezeRequestsCard = pendingFreezes.length > 0 && (
     <FreezeRequestsCard
       requests={pendingFreezes}
+      onOpen={(userId) => navigation.navigate("MemberSubscription", { userId })}
+    />
+  )
+  const pendingPurchases = purchaseRequests.data?.data ?? []
+  const purchaseRequestsCard = pendingPurchases.length > 0 && (
+    <PurchaseRequestsCard
+      requests={pendingPurchases}
       onOpen={(userId) => navigation.navigate("MemberSubscription", { userId })}
     />
   )
@@ -543,6 +568,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
     staffSide && callList,
     staffSide && coachRequests,
     staffSide && freezeRequestsCard,
+    staffSide && purchaseRequestsCard,
     announcementCard,
   ].some(Boolean)
   const expandedMain = (
@@ -555,6 +581,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
       {checkIn}
       {!staffSide && coachRequests}
       {!staffSide && freezeRequestsCard}
+      {!staffSide && purchaseRequestsCard}
       {!staffSide && callList}
       {nextEventCard}
       {reviewsCard}
@@ -649,6 +676,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
               {checkIn}
               {coachRequests}
               {freezeRequestsCard}
+              {purchaseRequestsCard}
               {callList}
               {nextEventCard}
               {subscriptionCard}
@@ -665,6 +693,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
               <ResponsiveGrid fill>
                 {coachRequests}
                 {freezeRequestsCard}
+                {purchaseRequestsCard}
               </ResponsiveGrid>
               {/* A coach's call list pairs with the next class instead of
                   stretching alone across the tablet. */}
@@ -693,6 +722,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
                   {staffSide && callList}
                   {staffSide && coachRequests}
                   {staffSide && freezeRequestsCard}
+                  {staffSide && purchaseRequestsCard}
                   {announcementCard}
                 </>
               }

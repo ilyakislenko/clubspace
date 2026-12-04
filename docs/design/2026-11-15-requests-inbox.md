@@ -161,9 +161,13 @@ Scope terms:
 
 Order = waited longest first (`createdAt asc, id asc`), as the freeze and video staff lists already do.
 
-**Money:** none of the four kinds carries an amount. A personal session's price is off-app
-(`schema.prisma:2365`), and a freeze row names the tariff but not its price. So the DTO has nothing to
-strip. A future kind that carries money must strip it with `isClubAdmin` (conventions §1 tier rule).
+**Money:** none of the original four kinds carries an amount. A personal session's price is off-app
+(`schema.prisma:2365`), and a freeze row names the tariff but not its price. A future kind that carries
+money must strip it with `isClubAdmin` (conventions §1 tier rule). The fifth kind, `purchase` (a cash
+«Заявка на покупку абонемента», `SubscriptionPurchaseRequest`), carries the tariff's list price: every
+staff member already sees it in the tariff list (`GET plans`, `STAFF_ROLES`) and the coach collects it
+in cash, so it is not club revenue and stays unstripped. Its queue rule is `purchaseRequestScopeWhere`
+(pending request of an active member; a coach: own groups / run directions, never their own).
 
 ## 2. Data model (Prisma, additive; `db push` without `--accept-data-loss`)
 

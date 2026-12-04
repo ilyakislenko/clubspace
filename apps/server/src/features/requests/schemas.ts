@@ -15,13 +15,16 @@ export const RequestKindSchema = z.enum(REQUEST_KINDS)
 export const RequestCountsSchema = z.object({
     join: z.number().int(),
     freeze: z.number().int(),
+    purchase: z.number().int(),
     personal: z.number().int(),
     video: z.number().int(),
     total: z.number().int(),
 })
 
 // One open request. Flat with one nullable detail per kind (no union in a
-// DTO); exactly the detail of `kind` is set. No kind carries money.
+// DTO); exactly the detail of `kind` is set. The only amount is a purchase's
+// tariff price: the list price every staff member sees in the tariff list and
+// the coach collects in cash — not club revenue, so nothing to strip.
 export const OpenRequestSchema = z.object({
     // `<kind>:<uuid>` (join: the membership id); the deep-link key.
     id: z.string(),
@@ -56,6 +59,16 @@ export const OpenRequestSchema = z.object({
             subscriptionId: z.string().uuid(),
             // The approve form's bound; null = open-ended abonement.
             subscriptionEndDate: z.iso.datetime().nullable(),
+        })
+        .nullable(),
+    purchase: z
+        .object({
+            planId: z.string().uuid(),
+            planName: z.string(),
+            price: z.number().int(),
+            currency: z.string(),
+            // The member's note.
+            comment: z.string().nullable(),
         })
         .nullable(),
     personal: z
@@ -95,7 +108,7 @@ const serializeMember = (u: RequestMemberRow): OpenRequestOutput['member'] => ({
     guardians: serializeMemberGuardians(u.dependentOf),
 })
 
-const NO_DETAILS = { join: null, freeze: null, personal: null, video: null }
+const NO_DETAILS = { join: null, freeze: null, purchase: null, personal: null, video: null }
 
 export const serializeOpenRequest = (r: OpenRequestRow): OpenRequestOutput => {
     const base = {
@@ -129,6 +142,19 @@ export const serializeOpenRequest = (r: OpenRequestRow): OpenRequestOutput => {
                 },
             }
         }
+        case 'purchase':
+            return {
+                ...base,
+                requestId: r.row.id,
+                member: serializeMember(r.row.user),
+                purchase: {
+                    planId: r.row.planId,
+                    planName: r.row.plan.name,
+                    price: r.row.plan.price,
+                    currency: r.row.plan.currency,
+                    comment: r.row.comment,
+                },
+            }
         case 'personal':
             return {
                 ...base,

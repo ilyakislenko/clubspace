@@ -4,7 +4,7 @@ import { getApiClient } from "./client"
 import { cachedRead } from "./read-cache"
 
 // «Ученики → Заявки»: what members asked the club for and the viewer may
-// decide — join, freeze, personal session, video review — oldest first, with
+// decide — join, freeze, abonement purchase, personal session, video review — oldest first, with
 // the per-kind counts of the viewer's whole scope (the filter never narrows
 // them). The «Сегодня» row, the tab badge and the list read this one route.
 export type OpenRequestsPage = ApiTypes.ListOpenRequestsOutputOutput

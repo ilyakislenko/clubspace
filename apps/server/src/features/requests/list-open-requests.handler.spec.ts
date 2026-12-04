@@ -73,11 +73,28 @@ const VIDEO = {
     clip: { status: 'processing', duration: 95 },
     _count: { comments: 2 },
 }
+const PURCHASE = {
+    id: 'b1',
+    workspaceId: 'w1',
+    userId: 'u-buy',
+    status: 'PENDING',
+    planId: 'plan-1',
+    comment: 'Оплачу в среду',
+    createdAt: T('2026-11-14T09:00:00Z'),
+    user: person('u-buy', 'Лев', 'lev@b.com'),
+    plan: { name: 'Безлимит 30 дней', price: 5500, currency: 'RUB' },
+}
 
 const build = (
     opts: {
         sections?: { subscriptionEnabled?: boolean; videosEnabled?: boolean }
-        rows?: { join?: unknown[]; freeze?: unknown[]; personal?: unknown[]; video?: unknown[] }
+        rows?: {
+            join?: unknown[]
+            freeze?: unknown[]
+            purchase?: unknown[]
+            personal?: unknown[]
+            video?: unknown[]
+        }
     } = {},
 ) => {
     const rows = {
@@ -85,6 +102,7 @@ const build = (
         freeze: [FREEZE],
         personal: [PERSONAL],
         video: [VIDEO],
+        purchase: [PURCHASE],
         ...opts.rows,
     }
     const model = (list: unknown[]) => ({
@@ -105,6 +123,7 @@ const build = (
         },
         workspaceMember: model(rows.join),
         subscriptionFreezeRequest: model(rows.freeze),
+        subscriptionPurchaseRequest: model(rows.purchase),
         personalTrainingRequest: model(rows.personal),
         videoReviewRequest: model(rows.video),
         groupMember: { findMany: jest.fn().mockResolvedValue([{ userId: 'u-video' }]) },
@@ -113,7 +132,11 @@ const build = (
     const run = (
         userId: string,
         roleName: string | null,
-        payload: { kind?: 'join' | 'freeze' | 'personal' | 'video'; curPage?: number; perPage?: number } = {},
+        payload: {
+            kind?: 'join' | 'freeze' | 'purchase' | 'personal' | 'video'
+            curPage?: number
+            perPage?: number
+        } = {},
     ) => handler.execute(new ListOpenRequestsFeature(payload, 'w1', userId, roleName, false))
     return { prisma, run }
 }
@@ -130,10 +153,23 @@ describe('ListOpenRequestsHandler', () => {
     it('the owner without a member row sees every kind, oldest first', async () => {
         const { prisma, run } = build()
         const out = await run(OWNER, null)
-        expect(out.kinds).toEqual(['join', 'freeze', 'personal', 'video'])
-        expect(out.counts).toEqual({ join: 1, freeze: 1, personal: 1, video: 1, total: 4 })
-        expect(out.data.map((r) => r.id)).toEqual(['join:m1', 'freeze:f1', 'personal:p1', 'video:v1'])
-        expect(out).toMatchObject({ total: 4, curPage: 1, perPage: 50 })
+        expect(out.kinds).toEqual(['join', 'freeze', 'purchase', 'personal', 'video'])
+        expect(out.counts).toEqual({
+            join: 1,
+            freeze: 1,
+            purchase: 1,
+            personal: 1,
+            video: 1,
+            total: 5,
+        })
+        expect(out.data.map((r) => r.id)).toEqual([
+            'join:m1',
+            'freeze:f1',
+            'personal:p1',
+            'video:v1',
+            'purchase:b1',
+        ])
+        expect(out).toMatchObject({ total: 5, curPage: 1, perPage: 50 })
         // A club admin also decides staff applicants.
         expect(whereOf(prisma.workspaceMember.findMany)).toEqual({ workspaceId: 'w1', status: 'INVITED' })
         expect(whereOf(prisma.personalTrainingRequest.findMany)).not.toHaveProperty('coachId')
@@ -142,9 +178,12 @@ describe('ListOpenRequestsHandler', () => {
     it('a plain coach: no join, personal requests to them, own-group freezes and videos', async () => {
         const { prisma, run } = build()
         const out = await run('coach', 'coach')
-        expect(out.kinds).toEqual(['freeze', 'personal', 'video'])
+        expect(out.kinds).toEqual(['freeze', 'purchase', 'personal', 'video'])
         expect(out.counts.join).toBe(0)
-        expect(out.data.map((r) => r.kind)).toEqual(['freeze', 'personal', 'video'])
+        expect(out.data.map((r) => r.kind)).toEqual(['freeze', 'personal', 'video', 'purchase'])
+        expect(whereOf(prisma.subscriptionPurchaseRequest.findMany)).toMatchObject({
+            userId: { not: 'coach' },
+        })
         expect(prisma.workspaceMember.count).not.toHaveBeenCalled()
         expect(prisma.workspaceMember.findMany).not.toHaveBeenCalled()
         expect(whereOf(prisma.personalTrainingRequest.findMany)).toMatchObject({
@@ -175,7 +214,8 @@ describe('ListOpenRequestsHandler', () => {
         })
         const out = await run(OWNER, null)
         expect(out.kinds).toEqual(['join', 'personal'])
-        expect(out.counts).toMatchObject({ freeze: 0, video: 0, total: 2 })
+        expect(out.counts).toMatchObject({ freeze: 0, purchase: 0, video: 0, total: 2 })
+        expect(prisma.subscriptionPurchaseRequest.findMany).not.toHaveBeenCalled()
         expect(prisma.subscriptionFreezeRequest.findMany).not.toHaveBeenCalled()
         expect(prisma.videoReviewRequest.count).not.toHaveBeenCalled()
     })
@@ -185,7 +225,7 @@ describe('ListOpenRequestsHandler', () => {
         const out = await run(OWNER, null, { kind: 'freeze', perPage: 1 })
         expect(out.data.map((r) => r.kind)).toEqual(['freeze'])
         expect(out.total).toBe(1)
-        expect(out.counts.total).toBe(4)
+        expect(out.counts.total).toBe(5)
         expect(out.perPage).toBe(1)
     })
 
@@ -207,6 +247,7 @@ describe('ListOpenRequestsHandler', () => {
                 },
                 join: { roleName: 'user' },
                 freeze: null,
+                purchase: null,
                 personal: null,
                 video: null,
             },
@@ -242,6 +283,7 @@ describe('ListOpenRequestsHandler', () => {
                     subscriptionId: 's1',
                     subscriptionEndDate: '2026-12-20T00:00:00.000Z',
                 },
+                purchase: null,
                 personal: null,
                 video: null,
             },
@@ -259,6 +301,7 @@ describe('ListOpenRequestsHandler', () => {
                 },
                 join: null,
                 freeze: null,
+                purchase: null,
                 personal: {
                     coach: { userId: 'coach', name: 'Пётр Иванов' },
                     gymName: 'Зал на Ленина',
@@ -282,6 +325,7 @@ describe('ListOpenRequestsHandler', () => {
                 },
                 join: null,
                 freeze: null,
+                purchase: null,
                 personal: null,
                 video: {
                     title: 'Спарринг',
@@ -290,6 +334,30 @@ describe('ListOpenRequestsHandler', () => {
                     durationSec: 95,
                     commentCount: 2,
                 },
+            },
+            {
+                id: 'purchase:b1',
+                kind: 'purchase',
+                requestId: 'b1',
+                createdAt: '2026-11-14T09:00:00.000Z',
+                member: {
+                    userId: 'u-buy',
+                    name: 'Лев Петрова',
+                    email: 'lev@b.com',
+                    isDependent: false,
+                    guardians: [],
+                },
+                join: null,
+                freeze: null,
+                purchase: {
+                    planId: 'plan-1',
+                    planName: 'Безлимит 30 дней',
+                    price: 5500,
+                    currency: 'RUB',
+                    comment: 'Оплачу в среду',
+                },
+                personal: null,
+                video: null,
             },
         ])
     })

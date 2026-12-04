@@ -96,6 +96,8 @@ export const routeForNotification = (
     case "subscription.payment_due":
     case "freeze.approved":
     case "freeze.declined":
+    case "purchase.approved":
+    case "purchase.declined":
     case "subscription.autopay_reminder":
     case "subscription.autopay_failed":
     case "subscription.autopay_terms_changed":
@@ -138,7 +140,9 @@ export const routeForNotification = (
     // Staff: a member asked to freeze their abonement; the decision lives on
     // that member's abonement screen. (`freezeRequestId`, not `requestId`: the
     // latter is already read for personal.*.)
+    // Same for a cash purchase request (the approve / decline is there too).
     case "freeze.requested":
+    case "purchase.requested":
       return str(m.memberUserId)
         ? { name: "MemberSubscription", params: { userId: str(m.memberUserId) } }
         : null

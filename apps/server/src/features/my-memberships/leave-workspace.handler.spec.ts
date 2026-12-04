@@ -21,6 +21,7 @@ const build = (
         directionManager: { deleteMany: jest.fn().mockResolvedValue({}) },
         rankGradingCandidate: { deleteMany: jest.fn().mockResolvedValue({}) },
         subscriptionFreezeRequest: { deleteMany: jest.fn().mockResolvedValue({}) },
+        subscriptionPurchaseRequest: { deleteMany: jest.fn().mockResolvedValue({}) },
         personalTrainingCoach: { deleteMany: jest.fn().mockResolvedValue({}) },
         personalTrainingRequest: { updateMany: jest.fn().mockResolvedValue({}) },
         attendanceSession: { deleteMany: jest.fn().mockResolvedValue({}) },
@@ -119,6 +120,7 @@ describe('leaveWorkspace', () => {
         expect(realtime.invalidate).toHaveBeenCalledWith('w1', [
             'members',
             'freeze-requests',
+            'purchase-requests',
             'requests',
         ])
         expect(realtime.leaveWorkspaceRoom).toHaveBeenCalledWith(['u1'], 'w1')

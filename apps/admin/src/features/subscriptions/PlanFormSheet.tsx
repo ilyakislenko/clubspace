@@ -416,7 +416,7 @@ export function PlanFormSheet({
               disabled={freeOrTrial}
               onChange={(e) => set("purchasableOnline", e.target.checked)}
             />
-            Можно купить онлайн
+            Можно купить в приложении
           </label>
           <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
             Участник сможет оплатить тариф в приложении, если в разделе{" "}
@@ -426,7 +426,8 @@ export function PlanFormSheet({
             >
               «Настройки → Оплата»
             </Link>{" "}
-            подключена касса. Бесплатные и пробные тарифы онлайн не продаются.
+            подключена касса, иначе — оставить заявку и оплатить наличными в
+            клубе. Бесплатные и пробные тарифы не продаются.
           </p>
           {clubAutopay?.offered && (
             <>
@@ -451,7 +452,7 @@ export function PlanFormSheet({
                     </Link>
                   </>
                 ) : !onlineOn ? (
-                  "Сначала отметьте «Можно купить онлайн»"
+                  "Сначала отметьте «Можно купить в приложении»"
                 ) : !longEnough ? (
                   AUTOPAY_TERM_TEXT
                 ) : (

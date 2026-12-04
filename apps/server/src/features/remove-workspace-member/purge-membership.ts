@@ -47,8 +47,9 @@ export const purgeMembership = async (
     await tx.rankGradingCandidate.deleteMany({
         where: { workspaceId, userId, result: 'PENDING' },
     })
-    // Their freeze requests (any status) go with the membership.
+    // Their freeze and purchase requests (any status) go with the membership.
     await tx.subscriptionFreezeRequest.deleteMany({ where: { workspaceId, userId } })
+    await tx.subscriptionPurchaseRequest.deleteMany({ where: { workspaceId, userId } })
     // Personal training goes too: offers, open requests, comments.
     await purgePersonalTraining(tx, { userId, workspaceId, now: p.now })
     return { freedEventIds: freed.map((r) => r.eventId) }
