@@ -506,6 +506,17 @@ import { AddMyStudyPlanItemHandler } from '../features/study-plans/add-my-study-
 import { UpdateMyStudyPlanItemHandler } from '../features/study-plans/update-my-study-plan-item.handler'
 import { DeleteMyStudyPlanItemHandler } from '../features/study-plans/delete-my-study-plan-item.handler'
 import { ReorderMyStudyPlanItemsHandler } from '../features/study-plans/reorder-my-study-plan-items.handler'
+import { PlanTemplatesController } from '../features/plan-templates/plan-templates.controller'
+import { ListPlanTemplatesHandler } from '../features/plan-templates/list-plan-templates.handler'
+import { GetPlanTemplateHandler } from '../features/plan-templates/get-plan-template.handler'
+import { CreatePlanTemplateHandler } from '../features/plan-templates/create-plan-template.handler'
+import { UpdatePlanTemplateHandler } from '../features/plan-templates/update-plan-template.handler'
+import { ReplacePlanTemplateItemsHandler } from '../features/plan-templates/replace-plan-template-items.handler'
+import { DeletePlanTemplateHandler } from '../features/plan-templates/delete-plan-template.handler'
+import { ReorderPlanTemplatesHandler } from '../features/plan-templates/reorder-plan-templates.handler'
+import { PublishStudyPlanTemplateHandler } from '../features/plan-templates/publish-study-plan-template.handler'
+import { AssignPlanTemplatesHandler } from '../features/plan-templates/assign-plan-templates.handler'
+import { AddPlanTemplateToMyPlansHandler } from '../features/plan-templates/add-plan-template-to-my-plans.handler'
 import { GroupScheduleController } from '../features/manage-group-schedule/group-schedule.controller'
 import { CreateGroupSlotHandler } from '../features/manage-group-schedule/create-group-slot.handler'
 import { UpdateGroupSlotHandler } from '../features/manage-group-schedule/update-group-slot.handler'
@@ -996,6 +1007,7 @@ const controllers: ModuleMetadata['controllers'] = [
     ListMyReviewsController,
     ReviewMyBookmarkController,
     StudyPlansController,
+    PlanTemplatesController,
     VideoTimestampsController,
     VideoSubtitlesController,
     GroupScheduleController,
@@ -1252,6 +1264,16 @@ const handlers: ModuleMetadata['providers'] = [
     UpdateMyStudyPlanItemHandler,
     DeleteMyStudyPlanItemHandler,
     ReorderMyStudyPlanItemsHandler,
+    ListPlanTemplatesHandler,
+    GetPlanTemplateHandler,
+    CreatePlanTemplateHandler,
+    UpdatePlanTemplateHandler,
+    ReplacePlanTemplateItemsHandler,
+    DeletePlanTemplateHandler,
+    ReorderPlanTemplatesHandler,
+    PublishStudyPlanTemplateHandler,
+    AssignPlanTemplatesHandler,
+    AddPlanTemplateToMyPlansHandler,
     CreateVideoTimestampHandler,
     UpdateVideoTimestampHandler,
     DeleteVideoTimestampHandler,

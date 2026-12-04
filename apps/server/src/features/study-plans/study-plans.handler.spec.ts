@@ -38,6 +38,7 @@ type Plan = {
     createdAt: Date
     updatedAt: Date
     counterPlanId: string | null
+    templateId: string | null
 }
 type Item = {
     id: string
@@ -70,6 +71,7 @@ const plan = (id: string, over: Partial<Plan> = {}): Plan => ({
     createdAt: day(1),
     updatedAt: day(1),
     counterPlanId: null,
+    templateId: null,
     ...over,
 })
 
@@ -225,6 +227,10 @@ const build = (
                     return { count: 1 }
                 },
             ),
+        },
+        // No plan here is published as a club template.
+        studyPlanTemplate: {
+            findUnique: jest.fn().mockResolvedValue(null),
         },
         video: {
             findUnique: jest.fn(

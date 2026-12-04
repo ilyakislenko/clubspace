@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import type { RootStackParamList } from "../../app/navigation"
 import { showAlert } from "../../shared/alert"
+import type { PlanTemplateSummary } from "../../shared/api/plan-templates"
 import {
   createMyStudyPlan,
   deleteMyStudyPlan,
@@ -36,14 +37,17 @@ import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { planChanged, planEditErrorMessage, plansCacheKey } from "./plan-store"
 import { PlanTextModal } from "./PlanTextModal"
+import { groupTemplatesByCategory } from "./template-groups"
+import { usePlanTemplates } from "./use-plan-templates"
 
 type Props = NativeStackScreenProps<RootStackParamList, "StudyPlans">
 
 type Editing = { kind: "create" } | { kind: "rename"; plan: StudyPlanSummary }
 
 // «Мои планы»: the member's study plans in this club — moments and segments
-// from different lessons to play back to back. Cached for offline viewing;
-// creating, renaming and deleting need the network.
+// from different lessons to play back to back — and, under them, «Планы
+// клуба»: the club's ready-made plans by category, to open and copy. Cached
+// for offline viewing; creating, renaming and deleting need the network.
 export function StudyPlansScreen({ navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
@@ -57,6 +61,7 @@ export function StudyPlansScreen({ navigation }: Props) {
       [workspaceId],
     ),
   )
+  const templates = usePlanTemplates(workspaceId)
   const [editing, setEditing] = useState<Editing | null>(null)
 
   const openPlan = (plan: { id: string; title: string }) =>
@@ -154,7 +159,54 @@ export function StudyPlansScreen({ navigation }: Props) {
     </Pressable>
   )
 
+  const renderTemplate = (t: PlanTemplateSummary) => (
+    <Pressable
+      key={t.id}
+      onPress={() =>
+        navigation.navigate("PlanTemplate", { templateId: t.id, title: t.title })
+      }
+      accessibilityRole="button"
+      accessibilityLabel={`План клуба ${t.title}, ${t.itemCount} ${pluralRu(t.itemCount, "фрагмент", "фрагмента", "фрагментов")}${t.myPlanId ? ", уже в моих планах" : ""}`}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
+      {t.coverUrl ? (
+        <Image source={{ uri: t.coverUrl }} style={styles.thumb} />
+      ) : (
+        <View style={[styles.thumb, styles.thumbPlaceholder]}>
+          <PlayGlyph />
+        </View>
+      )}
+      <View style={styles.cardText}>
+        <Text style={styles.title} numberOfLines={2}>
+          {t.title}
+        </Text>
+        <Text style={styles.muted}>
+          {t.itemCount} {pluralRu(t.itemCount, "фрагмент", "фрагмента", "фрагментов")}
+          {t.myPlanId ? " · в моих планах" : ""}
+        </Text>
+        {t.description ? (
+          <Text style={styles.description} numberOfLines={2}>
+            {t.description}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  )
+
   const items = plans.data?.items ?? []
+  const templateGroups = groupTemplatesByCategory(templates.data?.items ?? [])
+  const clubPlans =
+    templateGroups.length > 0 ? (
+      <View style={styles.club}>
+        <Text style={styles.sectionTitle}>Планы клуба</Text>
+        {templateGroups.map((g) => (
+          <View key={g.category} style={styles.category}>
+            <Text style={styles.categoryTitle}>{g.category}</Text>
+            {g.items.map(renderTemplate)}
+          </View>
+        ))}
+      </View>
+    ) : undefined
 
   return (
     <SafeAreaView style={styles.root} edges={["bottom"]}>
@@ -186,11 +238,17 @@ export function StudyPlansScreen({ navigation }: Props) {
             refreshControl={
               <RefreshControl
                 refreshing={plans.refreshing}
-                onRefresh={plans.refetch}
+                onRefresh={() => {
+                  plans.refetch()
+                  templates.refetch()
+                }}
                 tintColor={theme.colors.accent}
               />
             }
-            contentContainerStyle={items.length === 0 ? styles.emptyWrap : styles.list}
+            contentContainerStyle={
+              items.length === 0 && !clubPlans ? styles.emptyWrap : styles.list
+            }
+            ListFooterComponent={clubPlans}
             ListEmptyComponent={
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle}>Пока нет планов</Text>
@@ -280,4 +338,8 @@ const makeStyles = (theme: Theme) =>
       color: theme.colors.muted,
       textAlign: "center",
     },
+    club: { gap: theme.spacing(3), marginTop: theme.spacing(3) },
+    sectionTitle: { ...theme.typography.heading, color: theme.colors.text },
+    category: { gap: theme.spacing(2) },
+    categoryTitle: { ...theme.typography.label },
   })

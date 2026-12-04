@@ -99,7 +99,8 @@ export const ROLE_MATRIX: readonly RoleCase[] = [
   },
   {
     // Sidebar: Сегодня, Расписание, Ученики (Список · Заявки · Сообщения),
-    // Удержание (no «Отчёты»: every report is a lead's).
+    // Удержание (no «Отчёты»: every report is a lead's), Шаблоны планов
+    // (`plan-templates`, every coach; «Ритм» has videos on).
     role: 'coach',
     email: 'pedagog@ritm.demo',
     blocked: [

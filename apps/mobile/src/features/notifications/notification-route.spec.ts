@@ -240,6 +240,18 @@ describe("routeForNotification", () => {
     expect(routeForNotification({ kind: "review.due" }, off)).toBeNull()
   })
 
+  it("opens the handed-out plan, or «Мои планы» without an id, while videos are on", () => {
+    expect(
+      routeForNotification({ kind: "studyPlan.assigned", planId: "p1" }, on),
+    ).toEqual({ name: "StudyPlan", params: { planId: "p1" } })
+    expect(routeForNotification({ kind: "studyPlan.assigned" }, on)).toEqual({
+      name: "StudyPlans",
+    })
+    expect(
+      routeForNotification({ kind: "studyPlan.assigned", planId: "p1" }, off),
+    ).toBeNull()
+  })
+
   it("opens a video by id", () => {
     expect(
       routeForNotification({ kind: "video.published", videoId: "v1" }, on),

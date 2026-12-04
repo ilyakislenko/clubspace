@@ -59,6 +59,7 @@ import { SplitLayout } from "../../shared/components/SplitLayout"
 import { TextInput } from "../../shared/components/TextInput"
 import { useToast } from "../../shared/components/Toast"
 import { Switch } from "../../shared/components/Switch"
+import { isFeatureEnabled } from "../../shared/feature-flags"
 import { errorMessage } from "../../shared/error-message"
 import { formatMoney, formatRuDay } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
@@ -70,6 +71,7 @@ import {
   saleOptionLabel,
   saleOptionsForPlan,
 } from "../payments/payment-helpers"
+import { AssignTemplatesModal } from "../study-plans/AssignTemplatesModal"
 import { AbonementScopeChips, hasScoped } from "./AbonementScopeChips"
 import {
   canSellAbonement,
@@ -191,6 +193,8 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
   const [reason, setReason] = useState("")
   const [approveDaysText, setApproveDaysText] = useState("")
   const [declineComment, setDeclineComment] = useState("")
+  // «Выдать план» to this student (club plans live with the videos).
+  const [assigning, setAssigning] = useState(false)
 
   const workspaceId = workspace?.workspaceId
 
@@ -1121,9 +1125,21 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
             )}
 
             {data?.memberName ? (
-              <Text style={styles.name} numberOfLines={2}>
-                {data.memberName}
-              </Text>
+              <View style={styles.nameRow}>
+                <Text style={[styles.name, styles.flex]} numberOfLines={2}>
+                  {data.memberName}
+                </Text>
+                {canManage && isFeatureEnabled(workspace, "videos") && (
+                  <Pressable
+                    onPress={() => setAssigning(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Выдать план: ${data.memberName}`}
+                    style={({ pressed }) => [styles.assignButton, pressed && styles.assignPressed]}
+                  >
+                    <Text style={styles.assignText}>Выдать план</Text>
+                  </Pressable>
+                )}
+              </View>
             ) : null}
 
             {data && (
@@ -1142,6 +1158,14 @@ export function CoachMemberSubscriptionScreen({ navigation, route }: Props) {
           </ScrollView>
         </KeyboardAvoidingContainer>
       </CenteredColumn>
+      {assigning && workspaceId && (
+        <AssignTemplatesModal
+          workspaceId={workspaceId}
+          audienceLabel={data?.memberName ?? "Ученик"}
+          userIds={[userId]}
+          onClose={() => setAssigning(false)}
+        />
+      )}
     </SafeAreaView>
   )
 }
@@ -1164,6 +1188,21 @@ const makeStyles = (theme: Theme) =>
     },
     body: { padding: theme.spacing(5), gap: theme.spacing(3) },
     name: { ...theme.typography.bodyStrong, color: theme.colors.text },
+    nameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing(2),
+    },
+    assignButton: {
+      paddingHorizontal: theme.spacing(3),
+      paddingVertical: theme.spacing(1) + 2,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+    },
+    assignPressed: { opacity: 0.85 },
+    assignText: { fontSize: 13, fontWeight: "600", color: theme.colors.text },
     card: {
       padding: theme.spacing(4),
       borderRadius: theme.radius.md,

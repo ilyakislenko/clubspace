@@ -4311,6 +4311,269 @@ export const CreateVideoTimestampInputSchema = {
     ]
 } as const;
 
+export const ReplacePlanTemplateItemsInputSchema = {
+    type: 'object',
+    properties: {
+        items: {
+            maxItems: 200,
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    videoId: {
+                        type: 'string',
+                        format: 'uuid',
+                        pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+                    },
+                    startSec: {
+                        type: 'integer',
+                        minimum: 0,
+                        maximum: 9007199254740991
+                    },
+                    endSec: {
+                        type: 'integer',
+                        minimum: -9007199254740991,
+                        maximum: 9007199254740991,
+                        default: null,
+                        nullable: true
+                    },
+                    title: {
+                        default: '',
+                        type: 'string',
+                        maxLength: 255
+                    },
+                    note: {
+                        type: 'string',
+                        maxLength: 5000,
+                        default: null,
+                        nullable: true
+                    },
+                    branch: {
+                        type: 'string',
+                        maxLength: 80,
+                        default: null,
+                        nullable: true
+                    },
+                    nextTemplateId: {
+                        type: 'string',
+                        format: 'uuid',
+                        pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+                        default: null,
+                        nullable: true
+                    }
+                },
+                required: [
+                    'videoId',
+                    'startSec'
+                ]
+            }
+        },
+        expectedUpdatedAt: {
+            description: 'The updatedAt the client last read; a newer row refuses the save with 409 STALE_UPDATE',
+            type: 'string',
+            format: 'date-time',
+            pattern: '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$'
+        }
+    },
+    required: [
+        'items'
+    ]
+} as const;
+
+export const UpdatePlanTemplateInputSchema = {
+    type: 'object',
+    properties: {
+        title: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 120
+        },
+        description: {
+            type: 'string',
+            maxLength: 2000,
+            nullable: true
+        },
+        category: {
+            type: 'string',
+            maxLength: 60,
+            nullable: true
+        },
+        counterTemplateId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        },
+        expectedUpdatedAt: {
+            description: 'The updatedAt the client last read; a newer row refuses the save with 409 STALE_UPDATE',
+            type: 'string',
+            format: 'date-time',
+            pattern: '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$'
+        }
+    }
+} as const;
+
+export const PublishStudyPlanTemplateInputSchema = {
+    type: 'object',
+    properties: {
+        category: {
+            type: 'string',
+            maxLength: 60,
+            nullable: true
+        }
+    }
+} as const;
+
+export const AssignPlanTemplatesInputSchema = {
+    type: 'object',
+    properties: {
+        templateIds: {
+            minItems: 1,
+            maxItems: 20,
+            type: 'array',
+            items: {
+                type: 'string',
+                format: 'uuid',
+                pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            }
+        },
+        userIds: {
+            default: [],
+            maxItems: 500,
+            type: 'array',
+            items: {
+                type: 'string',
+                format: 'uuid',
+                pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            }
+        },
+        groupIds: {
+            default: [],
+            maxItems: 50,
+            type: 'array',
+            items: {
+                type: 'string',
+                format: 'uuid',
+                pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            }
+        },
+        operationId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+        }
+    },
+    required: [
+        'templateIds'
+    ]
+} as const;
+
+export const ReorderPlanTemplatesInputSchema = {
+    type: 'object',
+    properties: {
+        templateIds: {
+            maxItems: 500,
+            type: 'array',
+            items: {
+                type: 'string',
+                format: 'uuid',
+                pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            }
+        }
+    },
+    required: [
+        'templateIds'
+    ]
+} as const;
+
+export const CreatePlanTemplateInputSchema = {
+    type: 'object',
+    properties: {
+        title: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 120
+        },
+        description: {
+            type: 'string',
+            maxLength: 2000,
+            default: null,
+            nullable: true
+        },
+        category: {
+            type: 'string',
+            maxLength: 60,
+            default: null,
+            nullable: true
+        },
+        counterTemplateId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            default: null,
+            nullable: true
+        },
+        items: {
+            default: [],
+            maxItems: 200,
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    videoId: {
+                        type: 'string',
+                        format: 'uuid',
+                        pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+                    },
+                    startSec: {
+                        type: 'integer',
+                        minimum: 0,
+                        maximum: 9007199254740991
+                    },
+                    endSec: {
+                        type: 'integer',
+                        minimum: -9007199254740991,
+                        maximum: 9007199254740991,
+                        default: null,
+                        nullable: true
+                    },
+                    title: {
+                        default: '',
+                        type: 'string',
+                        maxLength: 255
+                    },
+                    note: {
+                        type: 'string',
+                        maxLength: 5000,
+                        default: null,
+                        nullable: true
+                    },
+                    branch: {
+                        type: 'string',
+                        maxLength: 80,
+                        default: null,
+                        nullable: true
+                    },
+                    nextTemplateId: {
+                        type: 'string',
+                        format: 'uuid',
+                        pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+                        default: null,
+                        nullable: true
+                    }
+                },
+                required: [
+                    'videoId',
+                    'startSec'
+                ]
+            }
+        }
+    },
+    required: [
+        'title'
+    ]
+} as const;
+
 export const UpdateMyStudyPlanItemInputSchema = {
     type: 'object',
     properties: {

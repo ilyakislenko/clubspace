@@ -18,7 +18,9 @@ const m = (
 ): CurrentMembership => ({ role, isOwner, managedDirectionIds })
 
 const DAILY = ["dashboard", "schedule", "users", "retention"]
-const SPORT = [...DAILY, "reports", "groups", "belts", "content", "news"]
+// Every coach, plain ones included: «Шаблоны планов».
+const STAFF = [...DAILY, "planTemplates"]
+const SPORT = [...DAILY, "reports", "groups", "belts", "content", "planTemplates", "news"]
 
 describe("workspace sidebar", () => {
   it("shows the owner and admin every item, at most 12", () => {
@@ -58,9 +60,9 @@ describe("workspace sidebar", () => {
     )
   })
 
-  it("shows a plain coach only the daily items", () => {
-    expect(visibleKeys(m("coach"))).toEqual(DAILY)
-    expect(visibleKeys(null)).toEqual(DAILY)
+  it("shows a plain coach the daily items and the plan templates", () => {
+    expect(visibleKeys(m("coach"))).toEqual(STAFF)
+    expect(visibleKeys(null)).toEqual(STAFF)
   })
 
   it("hides a section the club switched off", () => {
@@ -68,5 +70,6 @@ describe("workspace sidebar", () => {
     const keys = resolve(m("admin"), features).map((item) => item.key)
     expect(keys).not.toContain("belts")
     expect(keys).not.toContain("content")
+    expect(keys).not.toContain("planTemplates")
   })
 })

@@ -49,6 +49,10 @@ export const StudyPlanDetailSchema = z.object({
     updatedAt: z.iso.datetime(),
     // The plan for when this is done to the member («Если это делают со мной»).
     counterPlan: PlanRefSchema.nullable(),
+    // The club template this is the member's copy of («Планы клуба»).
+    templateId: z.string().uuid().nullable(),
+    // The club template published from this plan (staff: «Обновить шаблон»).
+    publishedTemplateId: z.string().uuid().nullable(),
     // Play order.
     items: z.array(StudyPlanItemSchema),
 })
@@ -64,6 +68,7 @@ type PlanRow = {
     createdAt: Date
     updatedAt: Date
     counterPlanId: string | null
+    templateId: string | null
 }
 
 /**
@@ -121,12 +126,18 @@ export async function loadPlanDetail(
     courseAccess: CourseAccessService,
     plan: PlanRow,
 ): Promise<StudyPlanDetail> {
-    const counterPlan = plan.counterPlanId
-        ? await prisma.studyPlan.findUnique({
-              where: { id: plan.counterPlanId },
-              select: { id: true, title: true },
-          })
-        : null
+    const [counterPlan, published] = await Promise.all([
+        plan.counterPlanId
+            ? prisma.studyPlan.findUnique({
+                  where: { id: plan.counterPlanId },
+                  select: { id: true, title: true },
+              })
+            : null,
+        prisma.studyPlanTemplate.findUnique({
+            where: { sourcePlanId: plan.id },
+            select: { id: true },
+        }),
+    ])
     const items = await prisma.studyPlanItem.findMany({
         where: { planId: plan.id },
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
@@ -148,6 +159,8 @@ export async function loadPlanDetail(
         description: plan.description,
         createdAt: plan.createdAt.toISOString(),
         updatedAt: plan.updatedAt.toISOString(),
+        templateId: plan.templateId,
+        publishedTemplateId: published?.id ?? null,
         counterPlan,
         items: items.map((item) => {
             const accessible = watchable.has(item.videoId)
