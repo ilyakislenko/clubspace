@@ -312,6 +312,9 @@ Reference wrapper: `src/shared/api/groups.ts`.
   app's lifetime, so never memoize "now"/today in a tab (derive dates per render and put the
   date in the cache key). Plain `async` fetch + `useState`; render `<ErrorRetry>` on failure.
   Coach-of-a-group detection: `getMyGroups()` entries where `role === 'coach'`.
+- **«Что нового»:** every user-visible release (web deploy or OTA) adds an entry on top of
+  `src/features/whats-new/releases.ts` — short member/coach-facing bullets, class/coach words
+  via the `(words) => …` form.
 - Verify: `npx tsc -p apps/mobile/tsconfig.app.json --noEmit`. Metro strips types,
   so a type error is a runtime crash — never skip the tsc. Behavioral QA needs Expo running.
 

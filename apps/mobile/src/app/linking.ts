@@ -29,6 +29,7 @@ export const STACK_PATHS = {
   Notifications: "notifications",
   OfflineLibrary: "downloads",
   Settings: "settings",
+  WhatsNew: "whats-new",
   ContinueWatching: "continue-watching",
   Favorites: "favorites",
   MyVideoNotes: "my-notes",
