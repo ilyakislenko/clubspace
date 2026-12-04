@@ -55,7 +55,7 @@ export function PurchaseRequestSection({
 }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { coach } = useVocabulary()
+  const { coach, session } = useVocabulary()
   const { showToast } = useToast()
 
   const [options, setOptions] = useState<MyPurchaseRequestOptions | null>(null)
@@ -158,7 +158,7 @@ export function PurchaseRequestSection({
         <View style={styles.card}>
           <Text style={styles.title}>Заявка на абонемент</Text>
           <Text style={styles.status}>
-            Заявка отправлена {coach.dat} — оплатите наличными на тренировке
+            Заявка отправлена {coach.dat} — оплатите наличными на {session.prep}
           </Text>
           <Text style={styles.line}>
             {pending.planName} · {formatMoney(pending.price, pending.currency)}
@@ -264,7 +264,7 @@ export function PurchaseRequestSection({
               })}
               <Text style={styles.hint}>
                 {cap(coach.nom)} оформит абонемент, когда вы оплатите его
-                наличными на тренировке.
+                наличными на {session.prep}.
               </Text>
             </>
           )}

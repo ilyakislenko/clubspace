@@ -258,8 +258,15 @@ describe('requests inbox', () => {
             k.video,
             k.staffApplicant,
         ])
-        expect(body.kinds).toEqual(['join', 'freeze', 'personal', 'video'])
-        expect(body.counts).toEqual({ join: 2, freeze: 1, personal: 2, video: 1, total: 6 })
+        expect(body.kinds).toEqual(['join', 'freeze', 'purchase', 'personal', 'video'])
+        expect(body.counts).toEqual({
+            join: 2,
+            freeze: 1,
+            purchase: 0,
+            personal: 2,
+            video: 1,
+            total: 6,
+        })
         expect(body).toMatchObject({ total: 6, curPage: 1, perPage: 50 })
         const byKind = Object.fromEntries(body.data.map((r) => [r.requestId, r]))
         expect(byKind[s.staffApplicant.id].join).toEqual({ roleName: 'coach' })
@@ -271,8 +278,15 @@ describe('requests inbox', () => {
     it('head coach sees all kinds but a pending staff applicant', async () => {
         const s = await setup()
         const body = await inbox(s.workspace.id, s.headCoachActor)
-        expect(body.kinds).toEqual(['join', 'freeze', 'personal', 'video'])
-        expect(body.counts).toEqual({ join: 1, freeze: 1, personal: 2, video: 1, total: 5 })
+        expect(body.kinds).toEqual(['join', 'freeze', 'purchase', 'personal', 'video'])
+        expect(body.counts).toEqual({
+            join: 1,
+            freeze: 1,
+            purchase: 0,
+            personal: 2,
+            video: 1,
+            total: 5,
+        })
         expect(keys(body)).not.toContain(ids(s).staffApplicant)
         // Rejecting that applicant is not theirs either (approve's rule).
         const res = await ctx
@@ -292,9 +306,16 @@ describe('requests inbox', () => {
         const s = await setup()
         const body = await inbox(s.workspace.id, s.coachActor)
         const k = ids(s)
-        expect(body.kinds).toEqual(['freeze', 'personal', 'video'])
+        expect(body.kinds).toEqual(['freeze', 'purchase', 'personal', 'video'])
         expect(keys(body)).toEqual([k.freeze, k.personal, k.video])
-        expect(body.counts).toEqual({ join: 0, freeze: 1, personal: 1, video: 1, total: 3 })
+        expect(body.counts).toEqual({
+            join: 0,
+            freeze: 1,
+            purchase: 0,
+            personal: 1,
+            video: 1,
+            total: 3,
+        })
     })
 
     it('a student is refused', async () => {
@@ -342,7 +363,14 @@ describe('requests inbox', () => {
             .expect(200)
         const after = await inbox(ws, s.ownerActor)
         expect(keys(after)).toEqual([ids(s).otherPersonal, ids(s).staffApplicant])
-        expect(after.counts).toEqual({ join: 1, freeze: 0, personal: 1, video: 0, total: 2 })
+        expect(after.counts).toEqual({
+            join: 1,
+            freeze: 0,
+            purchase: 0,
+            personal: 1,
+            video: 0,
+            total: 2,
+        })
 
         // A second decision on the same freeze request is a race, not a repeat.
         const again = await ctx
