@@ -62,6 +62,7 @@ import { AtRiskMembersScreen } from '../features/retention/AtRiskMembersScreen';
 import { FavoritesScreen } from '../features/profile/FavoritesScreen';
 import { MyVideoNotesScreen } from '../features/video/MyVideoNotesScreen';
 import { ReviewsScreen } from '../features/reviews/ReviewsScreen';
+import { PlanTemplateScreen } from '../features/study-plans/PlanTemplateScreen';
 import { StudyPlanScreen } from '../features/study-plans/StudyPlanScreen';
 import { StudyPlansScreen } from '../features/study-plans/StudyPlansScreen';
 import { VideoSearchScreen } from '../features/video-search/VideoSearchScreen';
@@ -319,6 +320,13 @@ function RootStack({ activeRoute }: { activeRoute?: string }) {
                   component={StudyPlanScreen}
                   options={({ route }) => ({
                     title: route.params.title ?? 'План',
+                  })}
+                />
+                <Stack.Screen
+                  name="PlanTemplate"
+                  component={PlanTemplateScreen}
+                  options={({ route }) => ({
+                    title: route.params.title ?? 'План клуба',
                   })}
                 />
                 <Stack.Screen

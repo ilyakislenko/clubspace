@@ -1,6 +1,6 @@
 import { cap } from "@clubspace/ui-kit/brand"
 import { useNavigation } from "@react-navigation/native"
-import React, { useCallback } from "react"
+import React, { useCallback, useState } from "react"
 import {
   ActivityIndicator,
   ScrollView,
@@ -29,6 +29,8 @@ import { GroupScheduleWidget } from "../schedule/GroupScheduleWidget"
 import { findTodaySlot, foreignTzSuffix } from "../schedule/schedule-helpers"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import type { Theme } from "../../shared/theme"
+import { isFeatureEnabled } from "../../shared/feature-flags"
+import { AssignTemplatesModal } from "../study-plans/AssignTemplatesModal"
 import type { AppNavigation } from "../../app/navigation"
 
 const formatCoach = (c: MyGroup["coach"]): string => {
@@ -46,6 +48,9 @@ export function MyGroupsScreen({ asTab = false }: { asTab?: boolean }) {
   const { workspace } = useAuth()
   const vocabulary = useVocabulary()
   const coachTitle = cap(vocabulary.coach.nom)
+  // «Выдать план»: club plans live with the videos.
+  const plansOn = isFeatureEnabled(workspace, "videos")
+  const [assignTo, setAssignTo] = useState<MyGroup | null>(null)
 
   const { data, error, loading, stale, refetch } = useCachedResource<MyGroup[]>(
     workspace ? `groups:${workspace.workspaceId}` : null,
@@ -157,6 +162,16 @@ export function MyGroupsScreen({ asTab = false }: { asTab?: boolean }) {
                     }
                   />
                 )}
+                {g.role === "coach" && plansOn && (
+                  <Pressable
+                    style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}
+                    onPress={() => setAssignTo(g)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Выдать план группе ${g.name}`}
+                  >
+                    <Text style={styles.secondaryActionText}>Выдать план</Text>
+                  </Pressable>
+                )}
               </View>
             ))}
             </ResponsiveGrid>
@@ -164,6 +179,14 @@ export function MyGroupsScreen({ asTab = false }: { asTab?: boolean }) {
         )}
       </ScrollView>
       </CenteredColumn>
+      {assignTo && (
+        <AssignTemplatesModal
+          workspaceId={workspace.workspaceId}
+          audienceLabel={`Группа: ${assignTo.name}`}
+          groupIds={[assignTo.id]}
+          onClose={() => setAssignTo(null)}
+        />
+      )}
     </SafeAreaView>
   )
 }
@@ -285,6 +308,21 @@ const makeStyles = (theme: Theme) => StyleSheet.create({
   attendanceText: {
     color: theme.colors.accentText,
     fontWeight: "700",
+    fontSize: 14,
+  },
+  secondaryAction: {
+    alignSelf: "flex-start",
+    marginTop: theme.spacing(2),
+    paddingHorizontal: theme.spacing(4),
+    paddingVertical: theme.spacing(2),
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  secondaryActionText: {
+    color: theme.colors.text,
+    fontWeight: "600",
     fontSize: 14,
   },
   pressed: { opacity: 0.7 },

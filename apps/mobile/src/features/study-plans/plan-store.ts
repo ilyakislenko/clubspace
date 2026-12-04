@@ -15,6 +15,18 @@ export const plansCacheKey = (workspaceId: string) => `${RESOURCE}:${workspaceId
 export const planCacheKey = (workspaceId: string, planId: string) =>
   `${RESOURCE}:${workspaceId}:${planId}`
 
+// «Планы клуба»: the club's templates (with the caller's `canManage` and their
+// copy's id) and one template, cached the same way.
+const TEMPLATES_RESOURCE = "plan-templates"
+export const templatesCacheKey = (workspaceId: string) =>
+  `${TEMPLATES_RESOURCE}:${workspaceId}`
+export const templateCacheKey = (workspaceId: string, templateId: string) =>
+  `${TEMPLATES_RESOURCE}:${workspaceId}:${templateId}`
+
+/** After publishing or copying a template: refresh the open template screens. */
+export const templatesChanged = (workspaceId: string) =>
+  invalidateResource(TEMPLATES_RESOURCE, workspaceId)
+
 /** The plan from the server (cached on the way), or the cached copy offline. */
 export const loadStudyPlan = async (
   workspaceId: string,

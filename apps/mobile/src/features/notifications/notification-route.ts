@@ -212,6 +212,13 @@ export const routeForNotification = (
     // «Пора повторить»: due bookmark cards, opens «Повторение».
     case "review.due":
       return isFeatureOn("videos") ? { name: "Reviews" } : null
+    // A coach handed out a club plan: the member's copy in «Мои планы».
+    case "studyPlan.assigned": {
+      const planId = str(m.planId)
+      return planId && isFeatureOn("videos")
+        ? { name: "StudyPlan", params: { planId } }
+        : gated("StudyPlans")
+    }
     // «Сообщения клуба»: opening the message itself stamps it read (the
     // inbox's `seen` is not «открыли»). A child's message carries the child's
     // `dependentId`, so it opens in the child's profile, on the child's row.

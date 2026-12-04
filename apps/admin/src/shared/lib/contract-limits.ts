@@ -19,6 +19,7 @@ import {
   AskAiChatInputSchema,
   AddPayrollAdjustmentInputSchema,
   AddVideoReviewCommentInputSchema,
+  AssignPlanTemplatesInputSchema,
   AssignSubscriptionInputSchema,
   CancelMemberAutopayInputSchema,
   CreateAiTokenInputSchema,
@@ -68,6 +69,7 @@ import {
   UpdateMeInputSchema,
   UpdateMemberProfileBodySchema,
   UpdatePlanInputSchema,
+  UpdatePlanTemplateInputSchema,
   UpdateRankGradingInputSchema,
   UpdateSlotInputSchema,
   UpdateWorkspaceSettingsBodySchema,
@@ -213,6 +215,18 @@ export const FORM_LIMITS = {
   announcement: {
     title: text(ANNOUNCEMENT, "title"),
     body: text(ANNOUNCEMENT, "body"),
+  },
+  // «Шаблоны планов»: the admin only edits a template (it is made in the app).
+  planTemplate: {
+    title: text([UpdatePlanTemplateInputSchema] as const, "title"),
+    description: text([UpdatePlanTemplateInputSchema] as const, "description"),
+    category: text([UpdatePlanTemplateInputSchema] as const, "category"),
+  },
+  // «Выдать»: templates and recipients of one hand-out.
+  planTemplateAssign: {
+    templateIds: items([AssignPlanTemplatesInputSchema] as const, "templateIds"),
+    userIds: items([AssignPlanTemplatesInputSchema] as const, "userIds"),
+    groupIds: items([AssignPlanTemplatesInputSchema] as const, "groupIds"),
   },
   direction: {
     name: text(DIRECTION, "name"),

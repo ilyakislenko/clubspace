@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import type { RootStackParamList } from "../../app/navigation"
 import { showAlert } from "../../shared/alert"
+import { publishStudyPlanTemplate } from "../../shared/api/plan-templates"
 import {
   deleteMyStudyPlan,
   deleteMyStudyPlanItem,
@@ -49,9 +50,16 @@ import { BranchField } from "./BranchField"
 import { type PlanLink, PlanLinkField } from "./PlanLinkField"
 import { adjacentPlayableIndex } from "./plan-playback"
 import { swapIds } from "./plan-order"
-import { planCacheKey, planChanged, planEditErrorMessage } from "./plan-store"
+import {
+  planCacheKey,
+  planChanged,
+  planEditErrorMessage,
+  templatesChanged,
+} from "./plan-store"
 import { groupPlanItems, todayItems } from "./plan-tree"
 import { PlanTextModal } from "./PlanTextModal"
+import { TemplateCategoryModal } from "./TemplateCategoryModal"
+import { usePlanTemplates } from "./use-plan-templates"
 
 type Props = NativeStackScreenProps<RootStackParamList, "StudyPlan">
 
@@ -129,6 +137,11 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const [todayIds, setTodayIds] = useState<string[] | null>(null)
   const [descriptionOpen, setDescriptionOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Staff (every coach: the templates list's `canManage`) may publish their
+  // plan as one of «Планы клуба».
+  const templates = usePlanTemplates(workspaceId)
+  const canPublish = templates.data?.canManage === true
+  const [publishing, setPublishing] = useState(false)
 
   useEffect(() => {
     if (plan) navigation.setOptions({ title: plan.title })
@@ -293,6 +306,21 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     resource.mutate(updated)
     await planChanged(workspaceId, updated)
     setEditing(null)
+  }
+
+  const publish = async (category: string | null) => {
+    if (!workspaceId || !plan) return
+    const { created, template } = await publishStudyPlanTemplate({
+      workspaceId,
+      planId,
+      category,
+    })
+    const updated = { ...plan, publishedTemplateId: template.id }
+    resource.mutate(updated)
+    await planChanged(workspaceId, updated)
+    templatesChanged(workspaceId)
+    setPublishing(false)
+    showToast(created ? "План стал шаблоном клуба" : "Шаблон клуба обновлён", "success")
   }
 
   if (!plan) {
@@ -515,6 +543,17 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                   accessibilityLabel="Удалить план"
                   onPress={removePlan}
                 />
+                {canPublish && (
+                  <SmallButton
+                    label={plan.publishedTemplateId ? "Обновить шаблон" : "Сделать шаблоном клуба"}
+                    accessibilityLabel={
+                      plan.publishedTemplateId
+                        ? "Обновить шаблон клуба из этого плана"
+                        : "Сделать этот план шаблоном клуба"
+                    }
+                    onPress={() => setPublishing(true)}
+                  />
+                )}
               </View>
               {today.length > 0 && (
                 <View style={styles.today}>
@@ -613,6 +652,24 @@ export function StudyPlanScreen({ route, navigation }: Props) {
             />
           ) : null}
         </PlanTextModal>
+      )}
+      {publishing && (
+        <TemplateCategoryModal
+          heading={plan.publishedTemplateId ? "Обновить шаблон" : "Сделать шаблоном клуба"}
+          hint={
+            plan.publishedTemplateId
+              ? "Шаблон в «Планах клуба» станет таким же, как этот план сейчас."
+              : "Копия плана появится в «Планах клуба»: участники смогут добавить её себе, а вы — выдать участнику или группе."
+          }
+          initial={
+            templates.data?.items.find((t) => t.id === plan.publishedTemplateId)
+              ?.category ?? null
+          }
+          suggestions={templates.data?.categorySuggestions ?? []}
+          submitLabel={plan.publishedTemplateId ? "Обновить" : "Опубликовать"}
+          onSubmit={publish}
+          onClose={() => setPublishing(false)}
+        />
       )}
     </SafeAreaView>
   )

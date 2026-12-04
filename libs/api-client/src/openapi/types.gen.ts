@@ -3762,6 +3762,8 @@ export type CreateMyStudyPlanOutputOutput = {
         id: string;
         title: string;
     } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
     items: Array<{
         id: string;
         position: number;
@@ -3797,6 +3799,8 @@ export type GetMyStudyPlanOutputOutput = {
         id: string;
         title: string;
     } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
     items: Array<{
         id: string;
         position: number;
@@ -3838,6 +3842,8 @@ export type UpdateMyStudyPlanOutputOutput = {
         id: string;
         title: string;
     } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
     items: Array<{
         id: string;
         position: number;
@@ -3887,6 +3893,8 @@ export type AddMyStudyPlanItemOutputOutput = {
         id: string;
         title: string;
     } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
     items: Array<{
         id: string;
         position: number;
@@ -3926,6 +3934,8 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
         id: string;
         title: string;
     } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
     items: Array<{
         id: string;
         position: number;
@@ -3971,6 +3981,8 @@ export type UpdateMyStudyPlanItemOutputOutput = {
         id: string;
         title: string;
     } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
     items: Array<{
         id: string;
         position: number;
@@ -4006,6 +4018,317 @@ export type DeleteMyStudyPlanItemOutputOutput = {
         id: string;
         title: string;
     } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
+    items: Array<{
+        id: string;
+        position: number;
+        videoId: string;
+        startSec: number;
+        endSec: number | null;
+        title: string;
+        note: string | null;
+        branch: string | null;
+        practicedAt: string | null;
+        createdAt: string;
+        accessible: boolean;
+        nextPlan: {
+            id: string;
+            title: string;
+        } | null;
+        video: {
+            id: string;
+            title: string;
+            thumbnailUrl: string | null;
+            duration: number | null;
+        } | null;
+    }>;
+};
+
+export type ListPlanTemplatesOutputOutput = {
+    canManage: boolean;
+    categorySuggestions: Array<string>;
+    items: Array<{
+        id: string;
+        title: string;
+        description: string | null;
+        category: string | null;
+        position: number;
+        itemCount: number;
+        coverUrl: string | null;
+        myPlanId: string | null;
+        createdAt: string;
+        updatedAt: string;
+    }>;
+};
+
+export type CreatePlanTemplateInput = {
+    title: string;
+    description?: string | null;
+    category?: string | null;
+    counterTemplateId?: string | null;
+    items?: Array<{
+        videoId: string;
+        startSec: number;
+        endSec?: number | null;
+        title?: string;
+        note?: string | null;
+        branch?: string | null;
+        nextTemplateId?: string | null;
+    }>;
+};
+
+export type CreatePlanTemplateOutputOutput = {
+    id: string;
+    title: string;
+    description: string | null;
+    category: string | null;
+    position: number;
+    counterTemplate: {
+        id: string;
+        title: string;
+    } | null;
+    sourcePlanId: string | null;
+    myPlanId: string | null;
+    createdAt: string;
+    updatedAt: string;
+    items: Array<{
+        id: string;
+        position: number;
+        videoId: string;
+        startSec: number;
+        endSec: number | null;
+        title: string;
+        note: string | null;
+        branch: string | null;
+        accessible: boolean;
+        nextTemplate: {
+            id: string;
+            title: string;
+        } | null;
+        video: {
+            id: string;
+            title: string;
+            thumbnailUrl: string | null;
+            duration: number | null;
+        } | null;
+    }>;
+};
+
+export type ReorderPlanTemplatesInput = {
+    templateIds: Array<string>;
+};
+
+export type ReorderPlanTemplatesOutputOutput = {
+    status: 'reordered';
+};
+
+export type AssignPlanTemplatesInput = {
+    templateIds: Array<string>;
+    userIds?: Array<string>;
+    groupIds?: Array<string>;
+};
+
+export type AssignPlanTemplatesOutputOutput = {
+    members: number;
+    created: number;
+    updated: number;
+};
+
+export type PublishStudyPlanTemplateInput = {
+    category?: string | null;
+};
+
+export type PublishStudyPlanTemplateOutputOutput = {
+    created: boolean;
+    template: {
+        id: string;
+        title: string;
+        description: string | null;
+        category: string | null;
+        position: number;
+        counterTemplate: {
+            id: string;
+            title: string;
+        } | null;
+        sourcePlanId: string | null;
+        myPlanId: string | null;
+        createdAt: string;
+        updatedAt: string;
+        items: Array<{
+            id: string;
+            position: number;
+            videoId: string;
+            startSec: number;
+            endSec: number | null;
+            title: string;
+            note: string | null;
+            branch: string | null;
+            accessible: boolean;
+            nextTemplate: {
+                id: string;
+                title: string;
+            } | null;
+            video: {
+                id: string;
+                title: string;
+                thumbnailUrl: string | null;
+                duration: number | null;
+            } | null;
+        }>;
+    };
+};
+
+export type GetPlanTemplateOutputOutput = {
+    id: string;
+    title: string;
+    description: string | null;
+    category: string | null;
+    position: number;
+    counterTemplate: {
+        id: string;
+        title: string;
+    } | null;
+    sourcePlanId: string | null;
+    myPlanId: string | null;
+    createdAt: string;
+    updatedAt: string;
+    items: Array<{
+        id: string;
+        position: number;
+        videoId: string;
+        startSec: number;
+        endSec: number | null;
+        title: string;
+        note: string | null;
+        branch: string | null;
+        accessible: boolean;
+        nextTemplate: {
+            id: string;
+            title: string;
+        } | null;
+        video: {
+            id: string;
+            title: string;
+            thumbnailUrl: string | null;
+            duration: number | null;
+        } | null;
+    }>;
+};
+
+export type UpdatePlanTemplateInput = {
+    title?: string;
+    description?: string | null;
+    category?: string | null;
+    counterTemplateId?: string | null;
+    /**
+     * The updatedAt the client last read; a newer row refuses the save with 409 STALE_UPDATE
+     */
+    expectedUpdatedAt?: string;
+};
+
+export type UpdatePlanTemplateOutputOutput = {
+    id: string;
+    title: string;
+    description: string | null;
+    category: string | null;
+    position: number;
+    counterTemplate: {
+        id: string;
+        title: string;
+    } | null;
+    sourcePlanId: string | null;
+    myPlanId: string | null;
+    createdAt: string;
+    updatedAt: string;
+    items: Array<{
+        id: string;
+        position: number;
+        videoId: string;
+        startSec: number;
+        endSec: number | null;
+        title: string;
+        note: string | null;
+        branch: string | null;
+        accessible: boolean;
+        nextTemplate: {
+            id: string;
+            title: string;
+        } | null;
+        video: {
+            id: string;
+            title: string;
+            thumbnailUrl: string | null;
+            duration: number | null;
+        } | null;
+    }>;
+};
+
+export type ReplacePlanTemplateItemsInput = {
+    items: Array<{
+        videoId: string;
+        startSec: number;
+        endSec?: number | null;
+        title?: string;
+        note?: string | null;
+        branch?: string | null;
+        nextTemplateId?: string | null;
+    }>;
+};
+
+export type ReplacePlanTemplateItemsOutputOutput = {
+    id: string;
+    title: string;
+    description: string | null;
+    category: string | null;
+    position: number;
+    counterTemplate: {
+        id: string;
+        title: string;
+    } | null;
+    sourcePlanId: string | null;
+    myPlanId: string | null;
+    createdAt: string;
+    updatedAt: string;
+    items: Array<{
+        id: string;
+        position: number;
+        videoId: string;
+        startSec: number;
+        endSec: number | null;
+        title: string;
+        note: string | null;
+        branch: string | null;
+        accessible: boolean;
+        nextTemplate: {
+            id: string;
+            title: string;
+        } | null;
+        video: {
+            id: string;
+            title: string;
+            thumbnailUrl: string | null;
+            duration: number | null;
+        } | null;
+    }>;
+};
+
+export type DeletePlanTemplateOutputOutput = {
+    status: 'deleted';
+};
+
+export type AddPlanTemplateToMyPlansOutputOutput = {
+    id: string;
+    title: string;
+    description: string | null;
+    createdAt: string;
+    updatedAt: string;
+    counterPlan: {
+        id: string;
+        title: string;
+    } | null;
+    templateId: string | null;
+    publishedTemplateId: string | null;
     items: Array<{
         id: string;
         position: number;
@@ -14931,6 +15254,162 @@ export type UpdateMyStudyPlanItemResponses = {
 };
 
 export type UpdateMyStudyPlanItemResponse = UpdateMyStudyPlanItemResponses[keyof UpdateMyStudyPlanItemResponses];
+
+export type ListPlanTemplatesData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates';
+};
+
+export type ListPlanTemplatesResponses = {
+    default: ListPlanTemplatesOutputOutput;
+};
+
+export type ListPlanTemplatesResponse = ListPlanTemplatesResponses[keyof ListPlanTemplatesResponses];
+
+export type CreatePlanTemplateData = {
+    body: CreatePlanTemplateInput;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates';
+};
+
+export type CreatePlanTemplateResponses = {
+    default: CreatePlanTemplateOutputOutput;
+};
+
+export type CreatePlanTemplateResponse = CreatePlanTemplateResponses[keyof CreatePlanTemplateResponses];
+
+export type ReorderPlanTemplatesData = {
+    body: ReorderPlanTemplatesInput;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/order';
+};
+
+export type ReorderPlanTemplatesResponses = {
+    default: ReorderPlanTemplatesOutputOutput;
+};
+
+export type ReorderPlanTemplatesResponse = ReorderPlanTemplatesResponses[keyof ReorderPlanTemplatesResponses];
+
+export type AssignPlanTemplatesData = {
+    body: AssignPlanTemplatesInput;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/assign';
+};
+
+export type AssignPlanTemplatesResponses = {
+    default: AssignPlanTemplatesOutputOutput;
+};
+
+export type AssignPlanTemplatesResponse = AssignPlanTemplatesResponses[keyof AssignPlanTemplatesResponses];
+
+export type PublishStudyPlanTemplateData = {
+    body: PublishStudyPlanTemplateInput;
+    path: {
+        workspaceId: string;
+        planId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/from-plan/{planId}';
+};
+
+export type PublishStudyPlanTemplateResponses = {
+    default: PublishStudyPlanTemplateOutputOutput;
+};
+
+export type PublishStudyPlanTemplateResponse = PublishStudyPlanTemplateResponses[keyof PublishStudyPlanTemplateResponses];
+
+export type DeletePlanTemplateData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        templateId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/{templateId}';
+};
+
+export type DeletePlanTemplateResponses = {
+    default: DeletePlanTemplateOutputOutput;
+};
+
+export type DeletePlanTemplateResponse = DeletePlanTemplateResponses[keyof DeletePlanTemplateResponses];
+
+export type GetPlanTemplateData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        templateId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/{templateId}';
+};
+
+export type GetPlanTemplateResponses = {
+    default: GetPlanTemplateOutputOutput;
+};
+
+export type GetPlanTemplateResponse = GetPlanTemplateResponses[keyof GetPlanTemplateResponses];
+
+export type UpdatePlanTemplateData = {
+    body: UpdatePlanTemplateInput;
+    path: {
+        workspaceId: string;
+        templateId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/{templateId}';
+};
+
+export type UpdatePlanTemplateResponses = {
+    default: UpdatePlanTemplateOutputOutput;
+};
+
+export type UpdatePlanTemplateResponse = UpdatePlanTemplateResponses[keyof UpdatePlanTemplateResponses];
+
+export type ReplacePlanTemplateItemsData = {
+    body: ReplacePlanTemplateItemsInput;
+    path: {
+        workspaceId: string;
+        templateId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/{templateId}/items';
+};
+
+export type ReplacePlanTemplateItemsResponses = {
+    default: ReplacePlanTemplateItemsOutputOutput;
+};
+
+export type ReplacePlanTemplateItemsResponse = ReplacePlanTemplateItemsResponses[keyof ReplacePlanTemplateItemsResponses];
+
+export type AddPlanTemplateToMyPlansData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        templateId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/plan-templates/{templateId}/add-to-my-plans';
+};
+
+export type AddPlanTemplateToMyPlansResponses = {
+    default: AddPlanTemplateToMyPlansOutputOutput;
+};
+
+export type AddPlanTemplateToMyPlansResponse = AddPlanTemplateToMyPlansResponses[keyof AddPlanTemplateToMyPlansResponses];
 
 export type Create4Data = {
     body: CreateVideoTimestampInput;

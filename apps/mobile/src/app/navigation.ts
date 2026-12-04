@@ -79,6 +79,8 @@ export type RootStackParamList = {
   // «Мои планы»: the member's study plans, and one plan's items.
   StudyPlans: undefined
   StudyPlan: { planId: string; title?: string }
+  // «Планы клуба»: one club template, read-only, to copy into «Мои планы».
+  PlanTemplate: { templateId: string; title?: string }
   // «Поиск по видео»: what's said, chapter and video titles; `q` prefilled.
   VideoSearch: { q?: string } | undefined
   // «Техники»: the club sport's techniques taught in lessons; one technique.

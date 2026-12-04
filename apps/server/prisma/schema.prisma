@@ -224,6 +224,7 @@ model Workspace {
   videoNotes     VideoNote[]
   bookmarkReviews BookmarkReview[]
   studyPlans      StudyPlan[]
+  studyPlanTemplates StudyPlanTemplate[]
   reviewClips     ReviewClip[]
   videoTechniqueMentions VideoTechniqueMention[]
   videoReviewRequests VideoReviewRequest[]
@@ -388,6 +389,7 @@ model User {
   videoNotes              VideoNote[]
   bookmarkReviews         BookmarkReview[]
   studyPlans              StudyPlan[]
+  studyPlanTemplatesCreated StudyPlanTemplate[] @relation("StudyPlanTemplateCreator")
   reviewClips             ReviewClip[]
   videoReviewRequests     VideoReviewRequest[]  @relation("VideoReviewMember")
   videoReviewComments     VideoReviewComment[]  @relation("VideoReviewAuthor")
@@ -1324,6 +1326,7 @@ model Video {
   transcript VideoTranscript?
   techniqueMentions VideoTechniqueMention[]
   studyPlanItems StudyPlanItem[]
+  studyPlanTemplateItems StudyPlanTemplateItem[]
 
   @@index([workspaceId])
   @@index([workspaceId, status])
@@ -1505,6 +1508,10 @@ model StudyPlan {
   // The plan to open when this situation is done *to* the member («Если это
   // делают со мной → …»): its escapes and counters. Deleting it drops the link.
   counterPlanId String?  @db.Uuid
+  // The club template this is the member's copy of (handed out by staff or
+  // added from «Планы клуба»). Handing it out again updates this copy in
+  // place; deleting the template keeps the copy.
+  templateId    String?  @db.Uuid
 
   user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -1513,9 +1520,13 @@ model StudyPlan {
   linkedFrom  StudyPlanItem[] @relation("StudyPlanItemNext")
   counterPlan StudyPlan?      @relation("StudyPlanCounter", fields: [counterPlanId], references: [id], onDelete: SetNull)
   counterOf   StudyPlan[]     @relation("StudyPlanCounter")
+  template    StudyPlanTemplate? @relation("StudyPlanTemplateCopies", fields: [templateId], references: [id], onDelete: SetNull)
+  // The club template published from this plan («Сделать шаблоном клуба»).
+  publishedAs StudyPlanTemplate? @relation("StudyPlanTemplateSource")
 
   @@index([userId, workspaceId, updatedAt])
   @@index([counterPlanId])
+  @@index([templateId])
 }
 
 // One moment (endSec null) or segment (endSec > startSec) of a plan. An item
@@ -1545,6 +1556,64 @@ model StudyPlanItem {
   @@index([planId, position])
   @@index([videoId])
   @@index([nextPlanId])
+}
+
+// «Планы клуба»: a ready-made study plan the club's staff hand out. Members
+// get a personal copy (StudyPlan.templateId), never the template itself, so
+// their marks and edits stay theirs. Same shape as a plan: items, links to
+// other templates («Дальше → …», «Если это делают со мной»), which map to the
+// member's copies of those templates. `category` is free text («Новичку»);
+// the list is grouped by it and ordered by `position` within the club.
+model StudyPlanTemplate {
+  id                String   @id @default(uuid()) @db.Uuid
+  workspaceId       String   @db.Uuid
+  title             String   @db.VarChar(120)
+  description       String?  @db.Text
+  category          String?  @db.VarChar(60)
+  position          Int      @default(0)
+  counterTemplateId String?  @db.Uuid
+  createdById       String?  @db.Uuid
+  // The staff member's own plan it was published from; publishing that plan
+  // again updates this template. Deleting the plan keeps the template.
+  sourcePlanId      String?  @unique @db.Uuid
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  workspace       Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy       User?                   @relation("StudyPlanTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  sourcePlan      StudyPlan?              @relation("StudyPlanTemplateSource", fields: [sourcePlanId], references: [id], onDelete: SetNull)
+  items           StudyPlanTemplateItem[] @relation("StudyPlanTemplateItems")
+  linkedFrom      StudyPlanTemplateItem[] @relation("StudyPlanTemplateItemNext")
+  counterTemplate StudyPlanTemplate?      @relation("StudyPlanTemplateCounter", fields: [counterTemplateId], references: [id], onDelete: SetNull)
+  counterOf       StudyPlanTemplate[]     @relation("StudyPlanTemplateCounter")
+  copies          StudyPlan[]             @relation("StudyPlanTemplateCopies")
+
+  @@index([workspaceId, position])
+  @@index([counterTemplateId])
+  @@index([createdById])
+}
+
+// One moment or segment of a club template (see StudyPlanItem).
+model StudyPlanTemplateItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  templateId     String   @db.Uuid
+  position       Int
+  videoId        String   @db.Uuid
+  startSec       Int
+  endSec         Int?
+  title          String   @default("") @db.VarChar(255)
+  note           String?  @db.Text
+  branch         String?  @db.VarChar(80)
+  nextTemplateId String?  @db.Uuid
+  createdAt      DateTime @default(now())
+
+  template     StudyPlanTemplate  @relation("StudyPlanTemplateItems", fields: [templateId], references: [id], onDelete: Cascade)
+  nextTemplate StudyPlanTemplate? @relation("StudyPlanTemplateItemNext", fields: [nextTemplateId], references: [id], onDelete: SetNull)
+  video        Video              @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([templateId, position])
+  @@index([videoId])
+  @@index([nextTemplateId])
 }
 
 // «Разбор видео»: a member's own clip (drilling, sparring) sent to the club's
