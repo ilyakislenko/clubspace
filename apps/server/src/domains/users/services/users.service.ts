@@ -166,6 +166,10 @@ export class UsersService {
         // scrubbed) and unattended sessions, in every club.
         await purgePersonalTraining(tx, { userId, now })
 
+        // Purchase requests before the memberships (below): approval locks
+        // the request, then the membership — same order, no deadlock.
+        await tx.subscriptionPurchaseRequest.deleteMany({ where: { userId } })
+
         // Purge personal data + sessions (the row is kept, so nothing
         // cascades — delete each explicitly).
         await Promise.all([
@@ -218,10 +222,14 @@ export class UsersService {
                 where: { contactedById: userId },
                 data: { note: null },
             }),
-            // Freeze requests this user made go; ones they decided as staff
-            // lose the comment but stay as records.
+            // Freeze requests this user made go; freeze and purchase requests
+            // they decided as staff lose the comment but stay as records.
             tx.subscriptionFreezeRequest.deleteMany({ where: { userId } }),
             tx.subscriptionFreezeRequest.updateMany({
+                where: { decidedById: userId },
+                data: { decisionComment: null },
+            }),
+            tx.subscriptionPurchaseRequest.updateMany({
                 where: { decidedById: userId },
                 data: { decisionComment: null },
             }),

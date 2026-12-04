@@ -52,7 +52,7 @@ const appendNew = (shown: OpenRequest[], next: OpenRequest[]) => {
 
 /**
  * «Ученики → Заявки»: every request waiting for this viewer's decision —
- * join, freeze, personal session, video review — oldest first. A row opens
+ * join, freeze, abonement purchase, personal session, video review — oldest first. A row opens
  * its side panel (`?request=`); a join row also accepts or declines in place.
  * The tab badge, the «Вид» counts and the list come from the same read, and
  * a `requests` signal (a decision here, in the app or by another admin)

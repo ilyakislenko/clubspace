@@ -20,6 +20,7 @@ const DEMO_RESOURCES = [
     'leaderboard',
     'members',
     'payments',
+    'purchase-requests',
     'ranks',
     'requests',
     'schedule',

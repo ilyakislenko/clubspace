@@ -110,7 +110,12 @@ export class RemoveWorkspaceMemberHandler
             actorId: invokerUserId,
         })
 
-        this.realtime.invalidate(workspaceId, ['members', 'freeze-requests', 'requests'])
+        this.realtime.invalidate(workspaceId, [
+            'members',
+            'freeze-requests',
+            'purchase-requests',
+            'requests',
+        ])
         // Their open sockets stop receiving this club's events right away.
         this.realtime.leaveWorkspaceRoom([userId], workspaceId)
 

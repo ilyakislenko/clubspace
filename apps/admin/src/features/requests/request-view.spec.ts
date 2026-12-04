@@ -37,6 +37,7 @@ const base = (over: Partial<OpenRequest>): OpenRequest => ({
   member: member(),
   join: null,
   freeze: null,
+  purchase: null,
   personal: null,
   video: null,
   ...over,
@@ -59,6 +60,14 @@ const freeze = base({
     subscriptionEndDate: "2026-12-31T00:00:00.000Z",
   },
 })
+
+const purchase = (comment: string | null) =>
+  base({
+    id: "purchase:b1",
+    kind: "purchase",
+    requestId: "b1",
+    purchase: { planId: "p1", planName: "Безлимит 30 дней", price: 5500, currency: "RUB", comment },
+  })
 
 const personal = (options: number, coachId = "c1") =>
   base({
@@ -88,8 +97,8 @@ const video = (clipStatus: "processing" | "ready") =>
   })
 
 const counts = (over: Partial<RequestCounts>): RequestCounts => {
-  const c = { join: 0, freeze: 0, personal: 0, video: 0, ...over }
-  return { ...c, total: c.join + c.freeze + c.personal + c.video }
+  const c = { join: 0, freeze: 0, purchase: 0, personal: 0, video: 0, ...over }
+  return { ...c, total: c.join + c.freeze + c.purchase + c.personal + c.video }
 }
 
 describe("request kinds", () => {
@@ -112,6 +121,16 @@ describe("row detail line", () => {
 
   it("freeze: days from the day, the tariff, the reason", () => {
     expect(detailLine(freeze, sport, null)).toBe("10 дней с 18 нояб. · Взрослые 12 · Отпуск")
+  })
+
+  it("purchase: the tariff with its price, the member's note", () => {
+    expect(detailLine(purchase(null), sport, null).replace(/\s/g, " ")).toBe(
+      "Безлимит 30 дней · 5 500 ₽",
+    )
+    expect(detailLine(purchase("Оплачу в среду"), sport, null).replace(/\s/g, " ")).toBe(
+      "Безлимит 30 дней · 5 500 ₽ · Оплачу в среду",
+    )
+    expect(kindLabel("purchase", sport)).toBe("Покупка абонемента")
   })
 
   it("personal: the first time in the request's zone, the rest counted, the coach for others", () => {
@@ -176,8 +195,10 @@ describe("personal times", () => {
 
 describe("«Сегодня» row", () => {
   it("breaks the count down by the kinds that wait, in the club's words", () => {
-    expect(requestsBreakdown(counts({ join: 2, freeze: 1, personal: 1, video: 1 }), sport)).toBe(
-      "2 на вступление · 1 на заморозку · 1 на персональную тренировку · 1 на разбор видео",
+    expect(
+      requestsBreakdown(counts({ join: 2, freeze: 1, purchase: 1, personal: 1, video: 1 }), sport),
+    ).toBe(
+      "2 на вступление · 1 на заморозку · 1 на покупку абонемента · 1 на персональную тренировку · 1 на разбор видео",
     )
     expect(requestsBreakdown(counts({ personal: 3 }), dance)).toBe("3 на индивидуальное занятие")
     expect(requestsBreakdown(counts({}), sport)).toBe("")

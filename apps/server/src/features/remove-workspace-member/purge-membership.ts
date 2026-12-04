@@ -15,6 +15,9 @@ export const purgeMembership = async (
     p: { memberId: string; userId: string; workspaceId: string; now: Date },
 ): Promise<{ freedEventIds: string[] }> => {
     const { userId, workspaceId } = p
+    // Purchase requests first: approval locks the request, then the
+    // membership — the same order here avoids a deadlock with it.
+    await tx.subscriptionPurchaseRequest.deleteMany({ where: { workspaceId, userId } })
     await tx.workspaceMember.delete({ where: { id: p.memberId } })
     // Guest bookings are a member's privilege: they go with the membership.
     await tx.dropInBooking.deleteMany({ where: { workspaceId, userId } })

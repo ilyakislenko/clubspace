@@ -1,8 +1,8 @@
 // «Заявки»: what members asked the club for that waits on a staff decision
 // (docs/design/2026-11-15-requests-inbox.md §1). The one definition of when
 // a request is open and who may decide it. The inbox, «Сегодня», the MCP
-// overview and the existing staff lists (freeze queue, pending applicants,
-// club video reviews) build their reads from here, so they can't count
+// overview and the existing staff lists (freeze and purchase queues, pending
+// applicants, club video reviews) build their reads from here, so they can't count
 // differently.
 import { Prisma, type PrismaService } from '../../infrastructure/prisma'
 import { STAFF_ROLES } from '../../shared/decorators/roles.decorator'
@@ -12,7 +12,7 @@ import { memberGuardiansSelect } from '../../features/dependents/schemas'
 import { reviewStaffMemberWhere } from '../../features/video-reviews/review-clip-access'
 import { currentSubscriptionWhere } from '../subscriptions/current-subscriptions'
 
-export const REQUEST_KINDS = ['join', 'freeze', 'personal', 'video'] as const
+export const REQUEST_KINDS = ['join', 'freeze', 'purchase', 'personal', 'video'] as const
 export type RequestKind = (typeof REQUEST_KINDS)[number]
 
 export type RequestViewer = {
@@ -92,6 +92,42 @@ export const pendingFreezeWhere = (
 ): Prisma.SubscriptionFreezeRequestWhereInput | null =>
     viewer.sections.subscription ? freezeRequestScopeWhere(viewer, now) : null
 
+// The staff queue of cash purchase requests («Заявка на покупку абонемента»),
+// whatever the club's sections say: a pending request of an active member.
+// A coach sees what they may decide (canWriteMember, like selling an
+// abonement): members of groups they coach or whose direction they run,
+// never their own request.
+export const purchaseRequestScopeWhere = (
+    viewer: Pick<RequestViewer, 'workspaceId' | 'userId' | 'clubWide'>,
+): Prisma.SubscriptionPurchaseRequestWhereInput => ({
+    workspaceId: viewer.workspaceId,
+    status: 'PENDING',
+    user: {
+        workspaceMemberships: {
+            some: { workspaceId: viewer.workspaceId, status: 'ACTIVE' },
+        },
+        ...(viewer.clubWide
+            ? {}
+            : {
+                  groupMemberships: {
+                      some: {
+                          group: {
+                              workspaceId: viewer.workspaceId,
+                              ...ownGroupsWhere(viewer.userId),
+                          },
+                      },
+                  },
+              }),
+    },
+    ...(viewer.clubWide ? {} : { userId: { not: viewer.userId } }),
+})
+
+// Purchase requests in the inbox: the queue above while «Абонемент» is on.
+export const pendingPurchaseWhere = (
+    viewer: RequestViewer,
+): Prisma.SubscriptionPurchaseRequestWhereInput | null =>
+    viewer.sections.subscription ? purchaseRequestScopeWhere(viewer) : null
+
 // A personal-training request waiting on the coach with at least one of the
 // member's times still ahead: the SQL twin of displayStatus ≠ EXPIRED. The
 // chosen coach decides; club-wide viewers act for the coach
@@ -129,6 +165,7 @@ export const openVideoReviewWhere = async (
 type RequestWheres = {
     join: Prisma.WorkspaceMemberWhereInput | null
     freeze: Prisma.SubscriptionFreezeRequestWhereInput | null
+    purchase: Prisma.SubscriptionPurchaseRequestWhereInput | null
     personal: Prisma.PersonalTrainingRequestWhereInput
     video: Prisma.VideoReviewRequestWhereInput | null
 }
@@ -136,6 +173,7 @@ type RequestWheres = {
 const resolveWheres = async (viewer: RequestViewer, now: Date): Promise<RequestWheres> => ({
     join: pendingJoinWhere(viewer),
     freeze: pendingFreezeWhere(viewer, now),
+    purchase: pendingPurchaseWhere(viewer),
     personal: openPersonalTrainingWhere(viewer, now),
     video: await openVideoReviewWhere(viewer),
 })
@@ -146,17 +184,26 @@ export const applicableRequestKinds = (viewer: RequestViewer): RequestKind[] =>
         (k) =>
             (k !== 'join' || viewer.clubWide) &&
             (k !== 'freeze' || viewer.sections.subscription) &&
+            (k !== 'purchase' || viewer.sections.subscription) &&
             (k !== 'video' || viewer.sections.videos),
     )
 
 const countWith = async (prisma: PrismaService, w: RequestWheres): Promise<RequestCounts> => {
-    const [join, freeze, personal, video] = await Promise.all([
+    const [join, freeze, purchase, personal, video] = await Promise.all([
         w.join ? prisma.workspaceMember.count({ where: w.join }) : 0,
         w.freeze ? prisma.subscriptionFreezeRequest.count({ where: w.freeze }) : 0,
+        w.purchase ? prisma.subscriptionPurchaseRequest.count({ where: w.purchase }) : 0,
         prisma.personalTrainingRequest.count({ where: w.personal }),
         w.video ? prisma.videoReviewRequest.count({ where: w.video }) : 0,
     ])
-    return { join, freeze, personal, video, total: join + freeze + personal + video }
+    return {
+        join,
+        freeze,
+        purchase,
+        personal,
+        video,
+        total: join + freeze + purchase + personal + video,
+    }
 }
 
 // Open requests per kind in the viewer's scope (0 for a kind that doesn't
@@ -195,6 +242,11 @@ export const freezeRequestInclude = {
     user: { select: memberSelect },
     subscription: { select: { endDate: true, plan: { select: { name: true } } } },
 } satisfies Prisma.SubscriptionFreezeRequestInclude
+
+export const purchaseRequestInclude = {
+    user: { select: memberSelect },
+    plan: { select: { name: true, price: true, currency: true } },
+} satisfies Prisma.SubscriptionPurchaseRequestInclude
 
 const personalOptionSelect = { id: true, startAt: true, durationMin: true } as const
 
@@ -236,12 +288,16 @@ export type PersonalRequestRow = Prisma.PersonalTrainingRequestGetPayload<{
 export type VideoRequestRow = Prisma.VideoReviewRequestGetPayload<{
     include: typeof videoRequestInclude
 }>
+export type PurchaseRequestRow = Prisma.SubscriptionPurchaseRequestGetPayload<{
+    include: typeof purchaseRequestInclude
+}>
 // Who asked, on every kind's row (the roster's fields: name, e-mail, guardians).
 export type RequestMemberRow = Prisma.UserGetPayload<{ select: typeof memberSelect }>
 
 export type OpenRequestRow =
     | { kind: 'join'; row: JoinRequestRow }
     | { kind: 'freeze'; row: FreezeRequestRow }
+    | { kind: 'purchase'; row: PurchaseRequestRow }
     | { kind: 'personal'; row: PersonalRequestRow }
     | { kind: 'video'; row: VideoRequestRow }
 
@@ -258,7 +314,7 @@ const readSources = async (
     now: Date,
 ): Promise<OpenRequestRow[]> => {
     const wants = (k: RequestKind) => kind === undefined || kind === k
-    const [joins, freezes, personals, videos] = await Promise.all([
+    const [joins, freezes, purchases, personals, videos] = await Promise.all([
         w.join && wants('join')
             ? prisma.workspaceMember.findMany({
                   where: w.join,
@@ -273,6 +329,14 @@ const readSources = async (
                   orderBy: [...oldestFirst],
                   take,
                   include: freezeRequestInclude,
+              })
+            : [],
+        w.purchase && wants('purchase')
+            ? prisma.subscriptionPurchaseRequest.findMany({
+                  where: w.purchase,
+                  orderBy: [...oldestFirst],
+                  take,
+                  include: purchaseRequestInclude,
               })
             : [],
         wants('personal')
@@ -295,6 +359,7 @@ const readSources = async (
     return [
         ...joins.map((row) => ({ kind: 'join' as const, row })),
         ...freezes.map((row) => ({ kind: 'freeze' as const, row })),
+        ...purchases.map((row) => ({ kind: 'purchase' as const, row })),
         ...personals.map((row) => ({ kind: 'personal' as const, row })),
         ...videos.map((row) => ({ kind: 'video' as const, row })),
     ]

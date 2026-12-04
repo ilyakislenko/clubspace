@@ -9,7 +9,6 @@ import {
     onlineGrantStart,
     sameScopeAbonements,
 } from '../../domains/payments/online-grant-start'
-import { scopeMatchesAny } from '../../domains/subscriptions/current-subscriptions'
 import { PrismaService } from '../../infrastructure/prisma'
 import { vocabularyForWorkspaceType } from '../../shared/utils/club-vocabulary'
 import { localDateInTz } from '../attendance/attendance-utils'
@@ -21,6 +20,7 @@ import {
     loadBuyer,
     payerOf,
     PENDING_VISIBLE_MS,
+    plansOfferedTo,
     purchasablePlanWhere,
 } from './load-buyer'
 import { priceOnlineItem } from './price-online-item'
@@ -108,17 +108,7 @@ export class GetOnlinePurchaseOptionsHandler
             }),
             loadMemberDirectionIds(this.prisma, f.workspaceId, f.userId),
         ])
-        // Tariffs of the member's directions plus club-wide ones; a member
-        // without directions (or a club without them) is offered everything.
-        const plans =
-            memberDirections.size === 0
-                ? allPlans
-                : allPlans.filter((p) =>
-                      scopeMatchesAny(
-                          p.directions.map((d) => d.directionId),
-                          memberDirections,
-                      ),
-                  )
+        const plans = plansOfferedTo(allPlans, memberDirections)
         if (!settings || plans.length === 0) {
             return {
                 ...NOTHING,

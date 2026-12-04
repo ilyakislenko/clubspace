@@ -11,6 +11,8 @@ import {
     openVideoReviewWhere,
     pendingFreezeWhere,
     pendingJoinWhere,
+    pendingPurchaseWhere,
+    purchaseRequestScopeWhere,
     type RequestViewer,
     REQUESTS_TOO_DEEP_MESSAGE,
 } from './open-requests'
@@ -87,6 +89,46 @@ describe('pendingFreezeWhere', () => {
         const off = viewer({ sections: { subscription: false, videos: true } })
         expect(pendingFreezeWhere(off, NOW)).toBeNull()
         expect(freezeRequestScopeWhere(off, NOW)).toMatchObject({ status: 'PENDING' })
+    })
+})
+
+describe('pendingPurchaseWhere', () => {
+    it('club-wide: every pending request of an active member', () => {
+        expect(pendingPurchaseWhere(headCoach())).toEqual({
+            workspaceId: 'w1',
+            status: 'PENDING',
+            user: {
+                workspaceMemberships: { some: { workspaceId: 'w1', status: 'ACTIVE' } },
+            },
+        })
+    })
+
+    it('a coach: members of own groups (coached or of a run direction), never their own', () => {
+        expect(pendingPurchaseWhere(coach())).toEqual({
+            workspaceId: 'w1',
+            status: 'PENDING',
+            userId: { not: 'me' },
+            user: {
+                workspaceMemberships: { some: { workspaceId: 'w1', status: 'ACTIVE' } },
+                groupMemberships: {
+                    some: {
+                        group: {
+                            workspaceId: 'w1',
+                            OR: [
+                                { coaches: { some: { userId: 'me' } } },
+                                { direction: { managers: { some: { userId: 'me' } } } },
+                            ],
+                        },
+                    },
+                },
+            },
+        })
+    })
+
+    it('«Абонемент» off: no purchase kind; the staff queue keeps its rule', () => {
+        const off = viewer({ sections: { subscription: false, videos: true } })
+        expect(pendingPurchaseWhere(off)).toBeNull()
+        expect(purchaseRequestScopeWhere(off)).toMatchObject({ status: 'PENDING' })
     })
 })
 
@@ -216,8 +258,14 @@ describe('openVideoReviewWhere', () => {
 
 describe('applicableRequestKinds', () => {
     it('follows the viewer scope and the club sections', () => {
-        expect(applicableRequestKinds(headCoach())).toEqual(['join', 'freeze', 'personal', 'video'])
-        expect(applicableRequestKinds(coach())).toEqual(['freeze', 'personal', 'video'])
+        expect(applicableRequestKinds(headCoach())).toEqual([
+            'join',
+            'freeze',
+            'purchase',
+            'personal',
+            'video',
+        ])
+        expect(applicableRequestKinds(coach())).toEqual(['freeze', 'purchase', 'personal', 'video'])
         expect(
             applicableRequestKinds(
                 viewer({ clubWide: false, sections: { subscription: false, videos: false } }),
@@ -233,6 +281,7 @@ const row = (id: string, createdAt: Date) => ({ id, createdAt })
 const prismaWith = (rows: {
     join?: unknown[]
     freeze?: unknown[]
+    purchase?: unknown[]
     personal?: unknown[]
     video?: unknown[]
 }) => {
@@ -243,6 +292,7 @@ const prismaWith = (rows: {
     return {
         workspaceMember: model(rows.join),
         subscriptionFreezeRequest: model(rows.freeze),
+        subscriptionPurchaseRequest: model(rows.purchase),
         personalTrainingRequest: model(rows.personal),
         videoReviewRequest: model(rows.video),
     }
@@ -253,6 +303,7 @@ describe('countOpenRequests', () => {
         const prisma = prismaWith({
             join: [row('j1', at(-1))],
             freeze: [row('f1', at(-2)), row('f2', at(-1))],
+            purchase: [row('b1', at(-1))],
             personal: [row('p1', at(-3))],
             video: [row('v1', at(-4))],
         })
@@ -262,7 +313,7 @@ describe('countOpenRequests', () => {
                 viewer({ clubWide: false, sections: { subscription: true, videos: false } }),
                 NOW,
             ),
-        ).resolves.toEqual({ join: 0, freeze: 2, personal: 1, video: 0, total: 3 })
+        ).resolves.toEqual({ join: 0, freeze: 2, purchase: 1, personal: 1, video: 0, total: 4 })
         expect(prisma.workspaceMember.count).not.toHaveBeenCalled()
         expect(prisma.videoReviewRequest.count).not.toHaveBeenCalled()
     })
@@ -272,6 +323,7 @@ describe('loadOpenRequests', () => {
     const rows = {
         join: [row('j1', at(-5)), row('j2', at(-1))],
         freeze: [row('f1', at(-6)), row('f2', at(-3))],
+        purchase: [row('b1', at(-0.5))],
         personal: [row('p1', at(-4))],
         // Same instant as p1: the uuid decides.
         video: [row('a1', at(-4)), row('v2', at(-2))],
@@ -288,7 +340,7 @@ describe('loadOpenRequests', () => {
             'join:j1',
             'video:a1',
         ])
-        expect(page1.total).toBe(7)
+        expect(page1.total).toBe(8)
         expect(prisma.subscriptionFreezeRequest.findMany.mock.calls[0][0]).toMatchObject({
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             take: 3,
@@ -307,7 +359,10 @@ describe('loadOpenRequests', () => {
             curPage: 3,
             perPage: 3,
         })
-        expect(page3.rows.map((r) => `${r.kind}:${r.row.id}`)).toEqual(['join:j2'])
+        expect(page3.rows.map((r) => `${r.kind}:${r.row.id}`)).toEqual([
+            'join:j2',
+            'purchase:b1',
+        ])
     })
 
     it('a kind filter reads one source; counts still cover every kind', async () => {
@@ -319,7 +374,14 @@ describe('loadOpenRequests', () => {
         })
         expect(page.rows.map((r) => r.row.id)).toEqual(['j1', 'j2'])
         expect(page.total).toBe(2)
-        expect(page.counts).toEqual({ join: 2, freeze: 2, personal: 1, video: 2, total: 7 })
+        expect(page.counts).toEqual({
+            join: 2,
+            freeze: 2,
+            purchase: 1,
+            personal: 1,
+            video: 2,
+            total: 8,
+        })
         expect(prisma.subscriptionFreezeRequest.findMany).not.toHaveBeenCalled()
         expect(prisma.personalTrainingRequest.findMany).not.toHaveBeenCalled()
         expect(prisma.videoReviewRequest.findMany).not.toHaveBeenCalled()
@@ -347,6 +409,6 @@ describe('loadOpenRequests', () => {
                 curPage: 10,
                 perPage: 100,
             }),
-        ).resolves.toMatchObject({ total: 7 })
+        ).resolves.toMatchObject({ total: 8 })
     })
 })

@@ -19,6 +19,7 @@ import type { DecisionProps } from "./decision-kit"
 import { FreezeDecision } from "./FreezeDecision"
 import { JoinDecision } from "./JoinDecision"
 import { PersonalDecision } from "./PersonalDecision"
+import { PurchaseDecision } from "./PurchaseDecision"
 import { kindLabel, REQUEST_KINDS } from "./request-view"
 import { VideoReviewDecision } from "./VideoReviewDecision"
 
@@ -178,6 +179,8 @@ export function RequestSheet({
             <JoinDecision key={props.request.id} {...props} startInDecline={startInDecline} />
           ) : props.request.kind === "freeze" ? (
             <FreezeDecision key={props.request.id} {...props} />
+          ) : props.request.kind === "purchase" ? (
+            <PurchaseDecision key={props.request.id} {...props} />
           ) : props.request.kind === "personal" ? (
             <PersonalDecision key={props.request.id} {...props} />
           ) : (

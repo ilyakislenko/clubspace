@@ -6,7 +6,10 @@ import type { Announcement } from "../../shared/api/announcements"
 import type { ClassBooking } from "../../shared/api/class-bookings"
 import type { DropInBooking } from "../../shared/api/drop-ins"
 import type { MyGroup } from "../../shared/api/groups"
-import type { PendingFreezeRequest } from "../../shared/api/member-subscriptions"
+import type {
+  PendingFreezeRequest,
+  PendingPurchaseRequest,
+} from "../../shared/api/member-subscriptions"
 import type { PersonalTraining } from "../../shared/api/personal-trainings"
 import type { MySubscription } from "../../shared/api/subscriptions"
 import { Chevron } from "../../shared/components/Chevron"
@@ -14,7 +17,7 @@ import { Icon } from "../../shared/components/Icon"
 import { Pressable } from "../../shared/components/Pressable"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
-import { formatRuDayRange, pluralRu } from "../../shared/format-ru"
+import { formatMoney, formatRuDayRange, pluralRu } from "../../shared/format-ru"
 import { useVocabulary } from "../../shared/use-vocabulary"
 import { useResponsive } from "../../shared/useResponsive"
 import {
@@ -386,6 +389,40 @@ export function FreezeRequestsCard({
           {/* Two lines: on a 390 pt iPhone one cut the end date («по 20 декаб…»). */}
           <Text style={styles.line} numberOfLines={2}>
             {r.memberName} · {formatRuDayRange(r.fromDate, r.untilDate)}
+          </Text>
+        </Pressable>
+      ))}
+      {count > FREEZE_REQUEST_ROWS && (
+        <Text style={styles.muted}>и ещё {count - FREEZE_REQUEST_ROWS}</Text>
+      )}
+    </HomeCard>
+  )
+}
+
+/** Members' cash purchase requests waiting for the viewer's decision. */
+export function PurchaseRequestsCard({
+  requests,
+  onOpen,
+}: {
+  requests: PendingPurchaseRequest[]
+  onOpen: (userId: string) => void
+}) {
+  const styles = useThemedStyles(makeStyles)
+  const count = requests.length
+  return (
+    <HomeCard>
+      <Text style={styles.strong}>
+        Заявки на покупку абонемента · {count}
+      </Text>
+      {requests.slice(0, FREEZE_REQUEST_ROWS).map((r) => (
+        <Pressable
+          key={r.id}
+          onPress={() => onOpen(r.userId)}
+          accessibilityRole="button"
+          accessibilityLabel={`Заявка на покупку абонемента: ${r.memberName}`}
+        >
+          <Text style={styles.line} numberOfLines={2}>
+            {r.memberName} · {r.planName} · {formatMoney(r.price, r.currency)}
           </Text>
         </Pressable>
       ))}

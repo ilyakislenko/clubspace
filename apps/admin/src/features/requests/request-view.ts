@@ -12,15 +12,17 @@ import type {
 import { GUARDIAN_LINE_PREFIX, guardianName } from "../../shared/lib/guardians"
 import { pluralRu } from "../../shared/lib/plural-ru"
 import { formatRoleName } from "../../shared/lib/role-labels"
+import { formatAmount } from "../subscriptions/subscription-display"
 
 // The server's order of kinds; the filter and the breakdown follow it.
-export const REQUEST_KINDS: readonly RequestKind[] = ["join", "freeze", "personal", "video"]
+export const REQUEST_KINDS: readonly RequestKind[] = ["join", "freeze", "purchase", "personal", "video"]
 
 // The muted first line of a row and the panel heading.
 export const kindLabel = (kind: RequestKind, vocabulary: ClubVocabulary): string =>
   ({
     join: "Вступление",
     freeze: "Заморозка",
+    purchase: "Покупка абонемента",
     personal: cap(vocabulary.personalSession.nom),
     video: "Разбор видео",
   })[kind]
@@ -30,6 +32,7 @@ export const kindFilterLabel = (kind: RequestKind, vocabulary: ClubVocabulary): 
   ({
     join: "Вступление",
     freeze: "Заморозка",
+    purchase: "Покупка абонемента",
     personal: cap(vocabulary.personalSession.nomPl),
     video: "Разборы видео",
   })[kind]
@@ -40,6 +43,7 @@ const askedFor = (kind: RequestKind, vocabulary: ClubVocabulary): string =>
   ({
     join: "на вступление",
     freeze: "на заморозку",
+    purchase: "на покупку абонемента",
     personal: `на ${vocabulary.personalSession.acc}`,
     video: "на разбор видео",
   })[kind]
@@ -152,6 +156,13 @@ export const detailLine = (
         f.planName,
         f.reason,
       ]
+        .filter(Boolean)
+        .join(" · ")
+    }
+    case "purchase": {
+      const p = request.purchase
+      if (!p) return ""
+      return [`${p.planName} · ${formatAmount(p.price, p.currency)}`, p.comment]
         .filter(Boolean)
         .join(" · ")
     }

@@ -37,6 +37,8 @@ export type AuditAction =
     | 'member.cancelFreeze'
     | 'member.approveFreezeRequest'
     | 'member.declineFreezeRequest'
+    | 'member.approvePurchaseRequest'
+    | 'member.declinePurchaseRequest'
     | 'member.acceptInvitation'
     | 'member.declineInvitation'
     | 'member.revokeInvitation'

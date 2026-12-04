@@ -47,6 +47,11 @@ const EXPECTED_ALLOW_EXPIRED_ACCESS = [
     'online-payments/my-payments.controller.ts getCheckoutQuote',
     'online-payments/my-payments.controller.ts getMyPayment',
     'online-payments/payments.controller.ts createPayment',
+    // «Купить абонемент» (cash request) on the lock screen, in a club
+    // without online payments: asking is how access comes back.
+    'subscription-purchase-requests/my-purchase-requests.controller.ts getMyPurchaseRequestOptions',
+    'subscription-purchase-requests/my-purchase-requests.controller.ts requestSubscriptionPurchase',
+    'subscription-purchase-requests/my-purchase-requests.controller.ts cancelSubscriptionPurchaseRequest',
 ]
 
 // Controller methods allowed to carry @AllowSuspendedWorkspace (they stay open
@@ -300,7 +305,7 @@ const EXPECTED_CLUB_ADMIN_FEATURES = [
 
 describe('route tier consistency', () => {
     it('scans enough routes to be meaningful', () => {
-        expect(routes.length).toBeGreaterThanOrEqual(204) // real count (+ club-about GET/PUT, + 11 rank-grading/readiness/progress routes, + 5 freeze-request routes, + 5 autopay routes)
+        expect(routes.length).toBeGreaterThanOrEqual(210) // real count (+ club-about GET/PUT, + 11 rank-grading/readiness/progress routes, + 5 freeze-request routes, + 5 autopay routes, + 6 purchase-request routes)
         // real counts: 46 money/system routes assert CLUB_ADMINS (+ 3 AI-token
         // and the role list gated otherwise); 19 roster/ops routes SPORT_LEADS
         expect(routes.filter((r) => r.check === 'CLUB_ADMINS').length).toBeGreaterThanOrEqual(46)

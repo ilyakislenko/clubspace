@@ -213,6 +213,7 @@ model Workspace {
   subscriptions Subscription[]
   subscriptionFreezes SubscriptionFreeze[]
   subscriptionFreezeRequests SubscriptionFreezeRequest[]
+  subscriptionPurchaseRequests SubscriptionPurchaseRequest[]
   members       WorkspaceMember[]
   joinCodeRow   WorkspaceJoinCode?
   publicSlugRow WorkspacePublicSlug?
@@ -421,6 +422,8 @@ model User {
   subscriptionFreezes SubscriptionFreeze[]
   freezeRequests        SubscriptionFreezeRequest[] @relation("FreezeRequestMember")
   freezeRequestsDecided SubscriptionFreezeRequest[] @relation("FreezeRequestDecidedBy")
+  purchaseRequests        SubscriptionPurchaseRequest[] @relation("PurchaseRequestMember")
+  purchaseRequestsDecided SubscriptionPurchaseRequest[] @relation("PurchaseRequestDecidedBy")
   retentionContacts     MemberRetentionContact[] @relation("RetentionContactMember")
   retentionContactsMade MemberRetentionContact[] @relation("RetentionContactBy")
 
@@ -2167,6 +2170,8 @@ model Subscription {
 
   freezes SubscriptionFreeze[]
   freezeRequests SubscriptionFreezeRequest[]
+  // The member's cash purchase request this abonement was sold on, if any.
+  purchaseRequest SubscriptionPurchaseRequest?
 
   @@index([workspaceId])
   @@index([status])
@@ -2281,6 +2286,7 @@ model Plan {
   payments      Payment[]
   autopays      MemberAutopay[]
   discountPlans DiscountPlan[]
+  purchaseRequests SubscriptionPurchaseRequest[]
 
   // The edit form's version (optimistic concurrency, admin cleanup F10). The
   // default backfills existing rows on `db push`.
@@ -3130,6 +3136,58 @@ model SubscriptionFreezeRequest {
   @@index([workspaceId, status, createdAt])
   @@index([subscriptionId, createdAt])
   @@index([userId, workspaceId])
+}
+
+enum SubscriptionPurchaseRequestStatus {
+  PENDING   // waiting for a coach
+  APPROVED  // the abonement was sold (subscriptionId), paid in cash
+  DECLINED  // decisionComment is shown to the member
+  CANCELLED // withdrawn by the member
+}
+
+// A member's ask to buy a tariff and pay in cash at the club («Заявка на
+// покупку абонемента»), for clubs that take no online payments. Approval sells
+// the abonement through SubscriptionService.grantFromPlanInTx as paid in cash.
+model SubscriptionPurchaseRequest {
+  id String @id @default(uuid()) @db.Uuid
+
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // The member (rosters key on User).
+  userId String @db.Uuid
+  user   User   @relation("PurchaseRequestMember", fields: [userId], references: [id], onDelete: Cascade)
+
+  // = userId while PENDING, null once closed: a race-safe "one pending request
+  // per member per club" (Postgres allows many NULLs; Prisma has no partial unique).
+  pendingUserId String? @db.Uuid
+
+  // The tariff asked for; a deleted tariff takes its open asks with it (a sold
+  // one can't be deleted).
+  planId String @db.Uuid
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  status SubscriptionPurchaseRequestStatus @default(PENDING)
+
+  // Optional note from the member («приду в среду»).
+  comment String? @db.VarChar(200)
+
+  decidedById     String?   @db.Uuid
+  decidedBy       User?     @relation("PurchaseRequestDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt       DateTime?
+  decisionComment String?   @db.VarChar(500)
+
+  // The abonement sold on approval.
+  subscriptionId String?       @unique @db.Uuid
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, pendingUserId])
+  @@index([workspaceId, status, createdAt])
+  @@index([userId, workspaceId, createdAt])
+  @@index([planId])
 }
 
 // Kinds of consent a user gives as a separate act. DEPENDENT_DATA: a guardian's

@@ -142,3 +142,44 @@ export const declineSubscriptionFreezeRequest = async (params: {
     url: `/workspaces/${params.workspaceId}/freeze-requests/${params.requestId}/decline`,
     data: params.data,
   })
+
+export type PendingPurchaseRequests = ApiTypes.PendingPurchaseRequestsOutputOutput
+export type PendingPurchaseRequest = PendingPurchaseRequests["data"][number]
+export type ApprovePurchaseRequestResult =
+  ApiTypes.ApproveSubscriptionPurchaseRequestOutputOutput
+export type DeclinePurchaseRequestInput =
+  ApiTypes.DeclineSubscriptionPurchaseRequestInput
+export type DeclinePurchaseRequestResult =
+  ApiTypes.DecidedPurchaseRequestOutputOutput
+
+export const listPendingPurchaseRequests = async (params: {
+  workspaceId: string
+}): Promise<PendingPurchaseRequests> =>
+  await getApiClient().request<PendingPurchaseRequests>({
+    method: "get",
+    url: `/workspaces/${params.workspaceId}/purchase-requests`,
+  })
+
+// Sells the requested tariff as a paid cash abonement at the tariff price.
+export const approveSubscriptionPurchaseRequest = async (params: {
+  workspaceId: string
+  requestId: string
+}): Promise<ApprovePurchaseRequestResult> =>
+  await getApiClient().request<ApprovePurchaseRequestResult>({
+    method: "post",
+    url: `/workspaces/${params.workspaceId}/purchase-requests/${params.requestId}/approve`,
+  })
+
+export const declineSubscriptionPurchaseRequest = async (params: {
+  workspaceId: string
+  requestId: string
+  data: DeclinePurchaseRequestInput
+}): Promise<DeclinePurchaseRequestResult> =>
+  await getApiClient().request<
+    DeclinePurchaseRequestResult,
+    DeclinePurchaseRequestInput
+  >({
+    method: "post",
+    url: `/workspaces/${params.workspaceId}/purchase-requests/${params.requestId}/decline`,
+    data: params.data,
+  })

@@ -9,6 +9,8 @@ const EXEMPT_PREFIXES = [
     'access.',
     'classes.',
     'freeze.',
+    // A cash purchase request and its decision («Абонемент активирован»).
+    'purchase.',
     'personal.',
     'substitution.',
     // Money: an online payment taken (payment.succeeded), money returned

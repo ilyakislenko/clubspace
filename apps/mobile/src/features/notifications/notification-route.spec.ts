@@ -28,6 +28,8 @@ describe("routeForNotification", () => {
     [{ kind: "subscription.payment_due" }, "MySubscription"],
     [{ kind: "freeze.approved" }, "MySubscription"],
     [{ kind: "freeze.declined" }, "MySubscription"],
+    [{ kind: "purchase.approved" }, "MySubscription"],
+    [{ kind: "purchase.declined" }, "MySubscription"],
     [{ kind: "subscription.autopay_reminder" }, "MySubscription"],
     [{ kind: "subscription.autopay_failed" }, "MySubscription"],
     [{ kind: "subscription.autopay_terms_changed" }, "MySubscription"],
@@ -58,9 +60,21 @@ describe("routeForNotification", () => {
     expect(routeForNotification({ kind: "freeze.requested" }, on)).toBeNull()
   })
 
+  it("purchase.requested opens that member's abonement, or nothing without the id", () => {
+    expect(
+      routeForNotification(
+        { kind: "purchase.requested", purchaseRequestId: "r1", memberUserId: "u1" },
+        on,
+      ),
+    ).toEqual({ name: "MemberSubscription", params: { userId: "u1" } })
+    expect(routeForNotification({ kind: "purchase.requested" }, on)).toBeNull()
+  })
+
   it("freeze.approved / freeze.declined open nothing while the abonement section is off", () => {
     expect(routeForNotification({ kind: "freeze.approved" }, off)).toBeNull()
     expect(routeForNotification({ kind: "freeze.declined" }, off)).toBeNull()
+    expect(routeForNotification({ kind: "purchase.approved" }, off)).toBeNull()
+    expect(routeForNotification({ kind: "purchase.declined" }, off)).toBeNull()
   })
 
   it("autopay notices open nothing while the abonement section is off; the staff alert never opens a screen", () => {

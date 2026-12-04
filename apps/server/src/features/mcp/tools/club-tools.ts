@@ -368,7 +368,7 @@ export const clubOverviewTool = defineTool({
             }
         }
 
-        const { join, freeze, personal, video } = await countClubRequests(ctx)
+        const { join, freeze, purchase, personal, video } = await countClubRequests(ctx)
         // «Сообщения» over 30 days (read only — there is no send tool: sending
         // to people needs a person reading the preview). The list's rule:
         // a sport lead's token the whole club, others what the creator wrote.
@@ -421,7 +421,7 @@ export const clubOverviewTool = defineTool({
                 },
                 atRisk: summarizeRisk(risk),
                 upcoming: { events7d, gradings },
-                requests: { join, freeze, personal, video },
+                requests: { join, freeze, purchase, personal, video },
                 messages,
                 leads,
                 organizations,
