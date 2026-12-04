@@ -74,6 +74,9 @@ export function AssignPlanTemplatesSheet({
   const [result, setResult] = useState<PlanTemplateAssignResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  // One per hand-out: a retry after a failed send repeats it, so the server
+  // does not notify the members twice. New on each opening and after success.
+  const [operationId, setOperationId] = useState(() => crypto.randomUUID())
 
   // Each opening starts from the templates it was opened with.
   useEffect(() => {
@@ -83,6 +86,7 @@ export function AssignPlanTemplatesSheet({
     setGroupIds([])
     setResult(null)
     setError(null)
+    setOperationId(crypto.randomUUID())
     listGroups({ workspaceId })
       .then((res) => setGroups(res.data))
       .catch(() => setGroups([]))
@@ -117,9 +121,15 @@ export function AssignPlanTemplatesSheet({
     try {
       const answer = await assignPlanTemplates({
         workspaceId,
-        data: { templateIds, userIds: members.map((m) => m.userId), groupIds },
+        data: {
+          templateIds,
+          userIds: members.map((m) => m.userId),
+          groupIds,
+          operationId,
+        },
       })
       setResult(answer)
+      setOperationId(crypto.randomUUID())
       onAssigned()
     } catch (err) {
       setError(errorMessage(err, "Не удалось выдать план"))

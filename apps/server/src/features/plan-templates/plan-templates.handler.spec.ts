@@ -90,6 +90,7 @@ type PlanItem = {
     branch: string | null
     nextPlanId: string | null
     practicedAt: Date | null
+    templateItemId?: string | null
     createdAt: Date
 }
 
@@ -411,10 +412,10 @@ const build = (
         for (const p of plans) if (p.templateId === gone.id) p.templateId = null
         return gone
     })
+    Object.assign(db.studyPlanTemplate, { delete: deleteTemplate })
     const executeRaw = jest.fn(async () => 1)
     const prisma = {
         ...db,
-        studyPlanTemplate: { ...db.studyPlanTemplate, delete: deleteTemplate },
         $executeRaw: executeRaw,
         $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
             fn({ ...db, $executeRaw: executeRaw }),
@@ -473,7 +474,12 @@ const publish = (d: Deps, by: Actor, planId: string, category?: string | null) =
 const assign = (
     d: Deps,
     by: Actor,
-    payload: { templateIds: string[]; userIds?: string[]; groupIds?: string[] },
+    payload: {
+        templateIds: string[]
+        userIds?: string[]
+        groupIds?: string[]
+        operationId?: string
+    },
 ) =>
     new AssignPlanTemplatesHandler(d.prisma as never, d.rbac, d.notifications as never).execute(
         new AssignPlanTemplatesFeature(
@@ -750,6 +756,44 @@ describe('AssignPlanTemplates («Выдать план»)', () => {
         expect(itemsOf(d, a2.id)[1].nextPlanId).toBe(b2.id)
     })
 
+    it('fills a later link on exactly the copied moment, not on a look-alike', async () => {
+        // A's two moments are the same video and start; only the second leads to B.
+        const d = build({
+            templates: linkedPair().templates.map((t) => ({ ...t, counterTemplateId: null })),
+            templateItems: [
+                templateItem('a1', { templateId: 'tA', position: 0, videoId: 'v1', startSec: 10 }),
+                templateItem('a2', {
+                    templateId: 'tA',
+                    position: 1,
+                    videoId: 'v1',
+                    startSec: 10,
+                    nextTemplateId: 'tB',
+                }),
+                templateItem('b1', { templateId: 'tB', position: 0 }),
+            ],
+        })
+        await assign(d, coach, { templateIds: ['tA'], userIds: [M1] })
+        await assign(d, coach, { templateIds: ['tB'], userIds: [M1] })
+        const a = copiesOf(d, M1).find((p) => p.templateId === 'tA')!
+        const b = copiesOf(d, M1).find((p) => p.templateId === 'tB')!
+        expect(itemsOf(d, a.id).map((i) => [i.templateItemId, i.nextPlanId])).toEqual([
+            ['a1', null],
+            ['a2', b.id],
+        ])
+    })
+
+    it('notifies once per hand-out: a retry with the same operation repeats the refId', async () => {
+        const d = build(linkedPair())
+        const operationId = '0b6f3c1e-4a8d-4c2e-9f1a-2d3e4f5a6b7c'
+        await assign(d, coach, { templateIds: ['tB'], userIds: [M1], operationId })
+        await assign(d, coach, { templateIds: ['tB'], userIds: [M1], operationId })
+        const refIds = d.notifications.notifyUser.mock.calls.map(
+            (call) => (call as unknown as [{ refId: string }])[0].refId,
+        )
+        const planId = copiesOf(d, M1)[0].id
+        expect(refIds).toEqual([`${operationId}:${planId}`, `${operationId}:${planId}`])
+    })
+
     it("holds a coach to their own groups' members and groups", async () => {
         const d = build(linkedPair())
         await expect(
@@ -809,7 +853,10 @@ describe('DeletePlanTemplate', () => {
     it("removes the template and leaves the members' copies as their own plans", async () => {
         const d = build(linkedPair())
         await assign(d, coach, { templateIds: ['tA', 'tB'], userIds: [M1] })
+        d.prisma.$executeRaw.mockClear()
         await expect(remove(d, coach, 'tB')).resolves.toEqual({ status: 'deleted' })
+        // Under the club's template lock, like create / publish / hand-out.
+        expect(d.prisma.$executeRaw).toHaveBeenCalledWith(expect.anything(), `plan-templates:${W}`)
         expect(d.templates.map((t) => t.id)).toEqual(['tA'])
         const mine = copiesOf(d, M1)
         expect(mine).toHaveLength(2)
@@ -923,6 +970,24 @@ describe('editing', () => {
             ),
         )
         expect(out.items.map((i) => i.title)).toEqual(['Один'])
+        // A list edited against an older version deletes nothing.
+        await expect(
+            new ReplacePlanTemplateItemsHandler(
+                d.prisma as never,
+                d.rbac,
+                d.courseAccess as never,
+            ).execute(
+                new ReplacePlanTemplateItemsFeature(
+                    { items: [], expectedUpdatedAt: T0.toISOString() },
+                    W,
+                    'tA',
+                    COACH,
+                    'coach',
+                    false,
+                ),
+            ),
+        ).rejects.toBeInstanceOf(StaleUpdateError)
+        expect(d.templateItems.filter((i) => i.templateId === 'tA')).toHaveLength(1)
         const reorder = new ReorderPlanTemplatesHandler(d.prisma as never, d.rbac)
         await expect(
             reorder.execute(new ReorderPlanTemplatesFeature({ templateIds: ['tB'] }, W, COACH, 'coach', false)),

@@ -9,7 +9,7 @@ import {
     AssignPlanTemplatesFeature,
     AssignPlanTemplatesFeatureResponse,
 } from './assign-plan-templates.feature'
-import { copyTemplatesToMember, loadTemplatesForCopy } from './plan-template-copy'
+import { copyTemplatesToMember } from './plan-template-copy'
 import {
     assignedTopic,
     MAX_ASSIGN_MEMBERS,
@@ -42,11 +42,17 @@ export class AssignPlanTemplatesHandler
             roleName: f.roleName,
             isSuperAdmin: f.isSuperAdmin,
         })
-        const templates = await loadTemplatesForCopy(
-            this.prisma,
-            workspaceId,
-            payload.templateIds,
-        )
+        // Checked (and their titles read) up front; each member's copy reads
+        // them again under the club's template lock.
+        const templateIds = [...new Set(payload.templateIds)]
+        const found = await this.prisma.studyPlanTemplate.findMany({
+            where: { id: { in: templateIds }, workspaceId },
+            select: { id: true, title: true },
+        })
+        if (found.length !== templateIds.length) {
+            throw new NotFoundError({ message: 'Шаблон не найден' })
+        }
+        const titleOf = new Map(found.map((t) => [t.id, t.title]))
 
         const named = [...new Set(payload.userIds)]
         for (const userId of named) {
@@ -85,14 +91,16 @@ export class AssignPlanTemplatesHandler
         const vocabulary = await loadClubVocabulary(this.prisma, workspaceId)
         const topic = assignedTopic(
             cap(vocabulary.coach.nom),
-            templates.map((t) => t.title),
+            templateIds.map((id) => titleOf.get(id)!),
         )
-        const now = new Date()
+        // A retried request (same operationId) lands on the same copies and
+        // so the same refId: the notification is not sent twice.
+        const operation = payload.operationId ?? new Date().toISOString()
         let created = 0
         let updated = 0
         for (const userId of recipients) {
             const copies = await this.prisma.$transaction((tx) =>
-                copyTemplatesToMember(tx, { workspaceId, userId, templates }),
+                copyTemplatesToMember(tx, { workspaceId, userId, templateIds }),
             )
             created += copies.filter((c) => c.created).length
             updated += copies.filter((c) => !c.created).length
@@ -101,7 +109,7 @@ export class AssignPlanTemplatesHandler
             await this.notifications.notifyUser({
                 userId,
                 kind: STUDY_PLAN_ASSIGNED_KIND,
-                refId: `${planId}:${now.toISOString()}`,
+                refId: `${operation}:${planId}`,
                 topic,
                 message:
                     copies.length === 1

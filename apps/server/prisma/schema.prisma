@@ -1547,6 +1547,10 @@ model StudyPlanItem {
   branch      String?   @db.VarChar(80)
   nextPlanId  String?   @db.Uuid
   practicedAt DateTime?
+  // The club template item this was copied from (a member's copy of a
+  // template): links filled in later find exactly this moment. No foreign
+  // key — replacing a template's items leaves an old copy's ids unmatched.
+  templateItemId String? @db.Uuid
   createdAt   DateTime  @default(now())
 
   plan     StudyPlan  @relation("StudyPlanItems", fields: [planId], references: [id], onDelete: Cascade)

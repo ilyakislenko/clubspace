@@ -4127,6 +4127,7 @@ export type AssignPlanTemplatesInput = {
     templateIds: Array<string>;
     userIds?: Array<string>;
     groupIds?: Array<string>;
+    operationId?: string;
 };
 
 export type AssignPlanTemplatesOutputOutput = {
@@ -4274,6 +4275,10 @@ export type ReplacePlanTemplateItemsInput = {
         branch?: string | null;
         nextTemplateId?: string | null;
     }>;
+    /**
+     * The updatedAt the client last read; a newer row refuses the save with 409 STALE_UPDATE
+     */
+    expectedUpdatedAt?: string;
 };
 
 export type ReplacePlanTemplateItemsOutputOutput = {

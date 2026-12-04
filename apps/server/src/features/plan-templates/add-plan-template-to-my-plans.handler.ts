@@ -8,7 +8,7 @@ import {
     AddPlanTemplateToMyPlansFeature,
     AddPlanTemplateToMyPlansFeatureResponse,
 } from './add-plan-template-to-my-plans.feature'
-import { copyTemplatesToMember, loadTemplatesForCopy } from './plan-template-copy'
+import { copyTemplatesToMember } from './plan-template-copy'
 
 // A member takes a template from «Планы клуба» themselves — the same copy
 // staff hand out (updated in place when they already have one).
@@ -30,9 +30,8 @@ export class AddPlanTemplateToMyPlansHandler
     ): Promise<AddPlanTemplateToMyPlansFeatureResponse> {
         const { workspaceId, invokerUserId: userId } = f
         await assertActiveWorkspaceMembership(this.prisma, userId, workspaceId)
-        const templates = await loadTemplatesForCopy(this.prisma, workspaceId, [f.templateId])
         const [copy] = await this.prisma.$transaction((tx) =>
-            copyTemplatesToMember(tx, { workspaceId, userId, templates }),
+            copyTemplatesToMember(tx, { workspaceId, userId, templateIds: [f.templateId] }),
         )
         const plan = await loadOwnPlan(this.prisma, { userId, workspaceId, planId: copy.planId })
         return await loadPlanDetail(this.prisma, this.courseAccess, plan)

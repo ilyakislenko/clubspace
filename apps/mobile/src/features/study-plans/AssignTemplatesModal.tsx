@@ -19,6 +19,7 @@ import { useToast } from "../../shared/components/Toast"
 import { pluralRu } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
+import { randomUuid } from "../../shared/uuid"
 import { planEditErrorMessage } from "./plan-store"
 import { groupTemplatesByCategory } from "./template-groups"
 import { usePlanTemplates } from "./use-plan-templates"
@@ -52,6 +53,9 @@ export function AssignTemplatesModal({
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // One per hand-out: a retry after a failed send repeats it, so the server
+  // does not notify the members twice. The modal closes on success.
+  const [operationId] = useState(randomUuid)
 
   const items = templates.data?.items ?? []
   const groups = groupTemplatesByCategory(items)
@@ -71,7 +75,7 @@ export function AssignTemplatesModal({
     try {
       const result = await assignPlanTemplates({
         workspaceId,
-        data: { templateIds: [...picked], userIds, groupIds },
+        data: { templateIds: [...picked], userIds, groupIds, operationId },
       })
       const heading = picked.size === 1 ? "План выдан" : "Планы выданы"
       showToast(

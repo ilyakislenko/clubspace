@@ -25,10 +25,16 @@ export class DeletePlanTemplateHandler
             roleName: f.roleName,
             isSuperAdmin: f.isSuperAdmin,
         })
-        const template = await loadClubTemplate(this.prisma, f.workspaceId, f.templateId)
-        // Its items go with it (FK cascade); members' copies stay theirs
-        // (templateId → null), links from other templates drop.
-        await this.prisma.studyPlanTemplate.delete({ where: { id: template.id } })
+        const { workspaceId } = f
+        await this.prisma.$transaction(async (tx) => {
+            // The club's template lock: a hand-out in progress (shared lock)
+            // finishes its copies first, a later one finds the template gone.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`plan-templates:${workspaceId}`}))`
+            const template = await loadClubTemplate(tx, workspaceId, f.templateId)
+            // Its items go with it (FK cascade); members' copies stay theirs
+            // (templateId → null), links from other templates drop.
+            await tx.studyPlanTemplate.delete({ where: { id: template.id } })
+        })
         return { status: 'deleted' }
     }
 }

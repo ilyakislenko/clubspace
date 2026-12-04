@@ -3,6 +3,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 import { CourseAccessService } from '../../domains/playlist/services/course-access.service'
 import { PrismaService } from '../../infrastructure/prisma'
 import { RbacService } from '../../shared/services/rbac.service'
+import { claimUnchanged } from '../../shared/utils/optimistic-concurrency'
 import {
     ReplacePlanTemplateItemsFeature,
     ReplacePlanTemplateItemsFeatureResponse,
@@ -42,6 +43,14 @@ export class ReplacePlanTemplateItemsHandler
         const { items } = f.payload
         await assertTemplateContent(this.prisma, { workspaceId, selfId: current.id, items })
         const updated = await this.prisma.$transaction(async (tx) => {
+            // A list edited against an older version is refused before
+            // anything is deleted (409 STALE_UPDATE).
+            await claimUnchanged(f.payload.expectedUpdatedAt, (expected) =>
+                tx.studyPlanTemplate.updateMany({
+                    where: { id: current.id, workspaceId, updatedAt: expected },
+                    data: { updatedAt: new Date() },
+                }),
+            )
             await tx.studyPlanTemplateItem.deleteMany({ where: { templateId: current.id } })
             if (items.length > 0) {
                 await tx.studyPlanTemplateItem.createMany({

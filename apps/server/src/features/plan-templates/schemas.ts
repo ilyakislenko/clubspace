@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { CourseAccessService } from '../../domains/playlist/services/course-access.service'
-import { PrismaService } from '../../infrastructure/prisma'
+import { PrismaService, type PrismaTransactionClientType } from '../../infrastructure/prisma'
 import { BadRequestError, NotFoundError } from '../../shared/errors/shared.errors'
 import {
     StudyPlanBranchSchema,
@@ -109,7 +109,7 @@ export type TemplateRow = {
 
 /** A template of this club; another club's is indistinguishable from a missing one. */
 export async function loadClubTemplate(
-    prisma: PrismaService,
+    prisma: Pick<PrismaTransactionClientType, 'studyPlanTemplate'>,
     workspaceId: string,
     templateId: string,
 ): Promise<TemplateRow> {
