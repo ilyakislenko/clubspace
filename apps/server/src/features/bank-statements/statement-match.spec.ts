@@ -248,8 +248,10 @@ describe('matchStatement', () => {
         const ms = performance.now() - started
         expect(results).toHaveLength(3000)
         expect(results.some((r) => r.status !== 'UNMATCHED')).toBe(true)
-        // Measured well under a second; the bound only catches a return to
-        // per-pair tokenising (minutes).
-        expect(ms).toBeLessThan(5000)
+        // About a second locally, but CI runs this under coverage
+        // instrumentation on shared runners, where it took 6–7 s. The bound
+        // only catches a return to per-pair tokenising (minutes), so it sits
+        // far above both.
+        expect(ms).toBeLessThan(30_000)
     })
 })
