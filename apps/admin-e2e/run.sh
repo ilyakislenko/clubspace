@@ -17,7 +17,8 @@
 # The API is NOT started here: it needs the demo clubs (DEMO_MODE=true, see
 # docs/demo.md) and, because the session is an HttpOnly cookie that the API
 # only issues to its own admin, ADMIN_URL=<admin origin> and the admin origin
-# in CORS_ORIGINS.
+# in CORS_ORIGINS. The federation accounts need the hub on too:
+# ORGANIZATIONS_ENABLED=true (otherwise every org route answers 404).
 #
 # When nothing answers on the admin origin (and it is a localhost URL), the
 # admin is built in production mode against ADMIN_E2E_API_URL (NEXT_PUBLIC_API_URL

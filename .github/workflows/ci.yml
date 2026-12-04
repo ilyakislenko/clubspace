@@ -371,6 +371,9 @@ jobs:
       DEMO_WORKSPACE_KEY: academy-demo
       DEMO_LOGIN_CODE: '470918'
       SEED_DEMO_WORKSPACE: 'true'
+      # The smoke walks the federation console too (federation@academy.demo);
+      # with the hub off every org route answers 404.
+      ORGANIZATIONS_ENABLED: 'true'
       ADMIN_E2E_BASE_URL: http://localhost:4200
       ADMIN_E2E_API_URL: http://localhost:3000
     steps:
