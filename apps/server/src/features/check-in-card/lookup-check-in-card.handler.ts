@@ -66,10 +66,13 @@ export class LookupCheckInCardHandler
                     lastname: true,
                     email: true,
                     profilePhotoUrl: true,
+                    isTester: true,
                 },
             }),
         ])
-        if (!user || (!membership && !isOwner)) {
+        // A platform tester is hidden from the club (shared/access/tester.ts):
+        // his card answers like a stranger's.
+        if (!user || user.isTester || (!membership && !isOwner)) {
             throw new NotFoundError({ message: 'Этого человека нет в клубе' })
         }
         const name = displayName(user)

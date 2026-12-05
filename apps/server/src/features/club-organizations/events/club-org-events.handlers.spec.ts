@@ -4,6 +4,7 @@ import {
     BadRequestError,
     ForbiddenError,
     NotFoundError,
+    TesterReadOnlyError,
 } from '../../../shared/errors/shared.errors'
 import { CancelOrgEventRegistrationFeature } from './cancel-org-event-registration.feature'
 import { CancelOrgEventRegistrationHandler } from './cancel-org-event-registration.handler'
@@ -143,6 +144,24 @@ const register = (
 }
 
 describe('registerForOrgEvent', () => {
+    it('refuses a platform tester booking himself', async () => {
+        const prisma = makePrisma()
+        prisma.user.findUnique.mockResolvedValue({ isTester: true })
+        const { result } = register(prisma, makeRbac())
+        await expect(result).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.organizationEventRegistration.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses a tester guardian booking a child', async () => {
+        const prisma = makePrisma({ consents: [{ userId: 'kid', dependentId: null }] })
+        prisma.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+            isTester: where.id === 'parent',
+        }))
+        const { result } = register(prisma, makeRbac(), { invoker: 'kid', guardianId: 'parent' })
+        await expect(result).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.organizationEventRegistration.create).not.toHaveBeenCalled()
+    })
+
     it('books a consenting member through this club and stays quiet', async () => {
         const prisma = makePrisma()
         const { result, notifications, realtime } = register(prisma, makeRbac())

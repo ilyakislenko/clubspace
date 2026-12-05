@@ -27,6 +27,9 @@ export class SelfCheckInFeature {
         readonly payload: z.infer<typeof SelfCheckInInputSchema>,
         readonly workspaceId: string,
         readonly userId: string,
+        // The signed-in guardian under X-Act-As (null otherwise): a tester
+        // may not check a child in either.
+        readonly guardianId: string | null,
     ) {}
 }
 

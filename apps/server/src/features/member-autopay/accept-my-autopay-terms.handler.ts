@@ -35,6 +35,7 @@ export class AcceptMyAutopayTermsHandler
 
     async execute(f: AcceptMyAutopayTermsFeature): Promise<AcceptMyAutopayTermsFeatureResponse> {
         await assertNotTester(this.prisma, f.invokerUserId)
+        if (f.guardianId) await assertNotTester(this.prisma, f.guardianId)
         const now = new Date()
         const load = () =>
             loadAutopayViews(this.prisma, {

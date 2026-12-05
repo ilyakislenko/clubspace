@@ -69,7 +69,7 @@ export class DropInsController {
         return await this.bus.execute<
             CreateDropInFeature,
             CreateDropInFeatureResponse
-        >(new CreateDropInFeature(body, workspaceId, user.userId))
+        >(new CreateDropInFeature(body, workspaceId, user.userId, user.guardianId ?? null))
     }
 
     @Delete(':bookingId')

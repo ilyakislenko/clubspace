@@ -1,4 +1,9 @@
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../shared/errors/shared.errors'
+import {
+    BadRequestError,
+    ForbiddenError,
+    NotFoundError,
+    TesterReadOnlyError,
+} from '../../shared/errors/shared.errors'
 import { CreateDropInFeature } from './create-drop-in.feature'
 import { CreateDropInHandler } from './create-drop-in.handler'
 
@@ -109,7 +114,8 @@ const build = (prisma = makePrisma()) => {
 const run = (
     handler: CreateDropInHandler,
     payload = { slotId: 'slot1', sessionDate: '2026-10-31' },
-) => handler.execute(new CreateDropInFeature(payload, 'w1', 'u1'))
+    guardianId: string | null = null,
+) => handler.execute(new CreateDropInFeature(payload, 'w1', 'u1', guardianId))
 
 describe('CreateDropInHandler', () => {
     beforeEach(() => {
@@ -119,6 +125,23 @@ describe('CreateDropInHandler', () => {
         })
     })
     afterEach(() => jest.useRealTimers())
+
+    it('refuses a platform tester before anything is read or written', async () => {
+        const { handler, prisma } = build()
+        prisma.user.findUnique.mockResolvedValue({ isTester: true })
+        await expect(run(handler)).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.workspace.findUnique).not.toHaveBeenCalled()
+        expect(prisma.dropInBooking.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses a tester guardian booking for a child', async () => {
+        const { handler, prisma } = build()
+        prisma.user.findUnique.mockImplementation(async ({ where }) => ({
+            isTester: where.id === 'g1',
+        }))
+        await expect(run(handler, undefined, 'g1')).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.dropInBooking.create).not.toHaveBeenCalled()
+    })
 
     it('refuses when guest visits are off in the club', async () => {
         const { handler, prisma } = build()

@@ -147,7 +147,9 @@ export class JoinWorkspaceHandler
             audience: 'staff',
         })
 
-        if (outcome.kind === 'created') {
+        // The club's audit log is staff-facing: a tester's join stays out of
+        // it like everything else about him (shared/access/tester.ts).
+        if (outcome.kind === 'created' && user?.isTester !== true) {
             await this.audit.record({
                 action: 'member.joinByCode',
                 targetType: 'member',

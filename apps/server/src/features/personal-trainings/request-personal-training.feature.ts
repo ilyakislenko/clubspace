@@ -29,6 +29,9 @@ export class RequestPersonalTrainingFeature {
         readonly payload: z.infer<typeof RequestPersonalTrainingInputSchema>,
         readonly workspaceId: string,
         readonly invokerUserId: string,
+        // The signed-in guardian under X-Act-As (null otherwise): a tester
+        // may not request for a child either.
+        readonly guardianId: string | null,
     ) {}
 }
 

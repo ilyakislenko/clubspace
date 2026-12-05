@@ -231,6 +231,14 @@ describe('LookupCheckInCardHandler', () => {
         await expect(run(cardOf(STUDENT))).rejects.toBeInstanceOf(NotFoundError)
     })
 
+    it("answers a platform tester's card like a stranger's", async () => {
+        const { run, prisma } = setup({ user: { ...USER_ROW, isTester: true } as never })
+        const err = await run(cardOf(STUDENT)).catch((e: Error) => e)
+        expect(err).toBeInstanceOf(NotFoundError)
+        expect((err as Error).message).toBe('Этого человека нет в клубе')
+        expect(prisma.user.findUnique.mock.calls[0][0].select).toMatchObject({ isTester: true })
+    })
+
     it('refuses a blocked member, naming them', async () => {
         const { run } = setup({ member: { status: 'BLOCKED' } })
         await expect(run(cardOf(STUDENT))).rejects.toThrow(

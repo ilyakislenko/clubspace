@@ -24,7 +24,7 @@ import {
 } from '../../../domains/metrics/revenue'
 import { countOpenRequests, type RequestCounts } from '../../../domains/requests/open-requests'
 import { appFeatureSelect, toAppFeatureFlags } from '../../../domains/workspace/feature-flags'
-import { visibleUserWhere } from '../../../shared/access/tester'
+import { visibleMemberWhere, visibleUserWhere } from '../../../shared/access/tester'
 import { ownGroupsWhere } from '../../../shared/services/rbac.service'
 import { environment } from '../../../environments/environment'
 import { defineTool, type McpToolContext } from '../mcp-tool'
@@ -72,7 +72,7 @@ export const clubDirectoryTool = defineTool({
                             user: { select: { id: true, firstname: true, lastname: true } },
                         },
                     },
-                    _count: { select: { members: true } },
+                    _count: { select: { members: { where: visibleMemberWhere } } },
                 },
             }),
             prisma.plan.findMany({

@@ -38,8 +38,9 @@ export class SelfCheckInHandler
         private readonly leaderboard: LeaderboardCacheService,
     ) {}
 
-    async execute({ payload, workspaceId, userId }: SelfCheckInFeature) {
+    async execute({ payload, workspaceId, userId, guardianId }: SelfCheckInFeature) {
         await assertNotTester(this.prisma, userId)
+        if (guardianId) await assertNotTester(this.prisma, guardianId)
         const now = new Date()
         const { session, visits, candidates, ranked } =
             await loadSelfCheckInSession(this.prisma, {

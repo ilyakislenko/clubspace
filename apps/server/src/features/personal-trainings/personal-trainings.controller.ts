@@ -202,6 +202,7 @@ export class PersonalTrainingsController {
                 body,
                 workspaceId,
                 user.userId,
+                user.guardianId ?? null,
             ),
         )
     }

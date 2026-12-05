@@ -49,8 +49,10 @@ export class RequestPersonalTrainingHandler
         payload,
         workspaceId,
         invokerUserId,
+        guardianId,
     }: RequestPersonalTrainingFeature) {
         await assertNotTester(this.prisma, invokerUserId)
+        if (guardianId) await assertNotTester(this.prisma, guardianId)
         const v = await loadClubVocabulary(this.prisma, workspaceId)
         if (payload.coachId === invokerUserId) {
             throw new BadRequestError({

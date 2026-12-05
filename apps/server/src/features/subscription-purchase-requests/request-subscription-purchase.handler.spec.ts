@@ -108,11 +108,16 @@ const build = (
     return { handler, prisma, notifications, realtime }
 }
 
-const feature = (payload: Record<string, unknown> = {}, invoker = 'm1') =>
+const feature = (
+    payload: Record<string, unknown> = {},
+    invoker = 'm1',
+    guardianId: string | null = null,
+) =>
     new RequestSubscriptionPurchaseFeature(
         { planId: 'p1', comment: 'Приду в среду', ...payload } as never,
         'w1',
         invoker,
+        guardianId,
     )
 
 describe('RequestSubscriptionPurchaseHandler', () => {
@@ -126,6 +131,18 @@ describe('RequestSubscriptionPurchaseHandler', () => {
         expect(loadBuyer).not.toHaveBeenCalled()
         expect(prisma.subscriptionPurchaseRequest.create).not.toHaveBeenCalled()
         expect(notifications.notifyUser).not.toHaveBeenCalled()
+    })
+
+    it('refuses a tester guardian buying for a child', async () => {
+        const { handler, prisma } = build()
+        prisma.user.findUnique.mockImplementation(async ({ where }) => ({
+            isTester: where.id === 'g1',
+        }))
+        await expect(handler.execute(feature({}, 'kid', 'g1'))).rejects.toBeInstanceOf(
+            TesterReadOnlyError,
+        )
+        expect(loadBuyer).not.toHaveBeenCalled()
+        expect(prisma.subscriptionPurchaseRequest.create).not.toHaveBeenCalled()
     })
 
     it('refuses when the abonement section is off', async () => {

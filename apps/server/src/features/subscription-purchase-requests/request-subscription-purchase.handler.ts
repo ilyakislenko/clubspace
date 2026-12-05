@@ -56,6 +56,7 @@ export class RequestSubscriptionPurchaseHandler
 
     async execute(f: RequestSubscriptionPurchaseFeature) {
         await assertNotTester(this.prisma, f.invokerUserId)
+        if (f.guardianId) await assertNotTester(this.prisma, f.guardianId)
         const { workspace, member } = await loadBuyer(this.prisma, {
             workspaceId: f.workspaceId,
             userId: f.invokerUserId,

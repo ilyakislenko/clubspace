@@ -103,8 +103,10 @@ export class CreateDropInHandler
         payload,
         workspaceId,
         invokerUserId,
+        guardianId,
     }: CreateDropInFeature) {
         await assertNotTester(this.prisma, invokerUserId)
+        if (guardianId) await assertNotTester(this.prisma, guardianId)
         const now = new Date()
         const eligibility = await loadDropInEligibility(
             this.prisma,

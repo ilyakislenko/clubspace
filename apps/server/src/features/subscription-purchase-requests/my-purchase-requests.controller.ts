@@ -78,7 +78,14 @@ export class MyPurchaseRequestsController {
         return await this.bus.execute<
             RequestSubscriptionPurchaseFeature,
             RequestSubscriptionPurchaseFeatureResponse
-        >(new RequestSubscriptionPurchaseFeature(body, workspaceId, user.userId))
+        >(
+            new RequestSubscriptionPurchaseFeature(
+                body,
+                workspaceId,
+                user.userId,
+                user.guardianId ?? null,
+            ),
+        )
     }
 
     @Post(':requestId/cancel')
