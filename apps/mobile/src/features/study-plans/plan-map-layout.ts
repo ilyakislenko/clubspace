@@ -6,10 +6,11 @@
 //    arrowhead at each end.
 // 3. Columns by steps from the start: plans nobody links to are column 0, a
 //    breadth-first walk puts every plan one column past the first plan that
-//    reaches it. A cycle nobody enters starts at its first plan. So every link
-//    goes one column right («forward»), stays in its column («lateral», an arc
-//    on the column's right) or goes back (a «back» arc under the nodes) — the
-//    map stays a few columns wide even when everything links to everything.
+//    reaches it. A cycle nobody enters starts at its first plan, in the column
+//    just left of the plans it leads to. So a link goes one column right
+//    («forward»), stays in its column («lateral», an arc on the column's
+//    right) or goes back (a «back» arc under the nodes) — the map stays a few
+//    columns wide even when everything links to everything.
 // 4. Within a column, a few barycenter sweeps (down, then up) order the plans
 //    by the average row of their neighbours, to cut crossings.
 // Same input, same picture: every tie falls back to input order.
@@ -108,15 +109,26 @@ export const layoutPlanMap = (
   for (const targets of out.values()) targets.sort(byRank)
   const layer = new Map<string, number>()
   const walk = (starts: string[]) => {
-    for (const id of starts) layer.set(id, 0)
+    const found = new Map(starts.map((id) => [id, 0]))
     const queue = [...starts]
     for (let i = 0; i < queue.length; i++) {
       for (const next of out.get(queue[i])!) {
-        if (layer.has(next)) continue
-        layer.set(next, layer.get(queue[i])! + 1)
+        if (layer.has(next) || found.has(next)) continue
+        found.set(next, found.get(queue[i])! + 1)
         queue.push(next)
       }
     }
+    // Nothing placed links into what this walk found (it would have been
+    // found then), but it may link out to placed plans: shift it right so
+    // the nearest of those links spans one column, none goes back.
+    const room = [...found].flatMap(([id, col]) =>
+      out
+        .get(id)!
+        .filter((next) => layer.has(next))
+        .map((next) => layer.get(next)! - 1 - col),
+    )
+    const shift = room.length > 0 ? Math.max(0, Math.min(...room)) : 0
+    for (const [id, col] of found) layer.set(id, col + shift)
   }
   walk(linked.filter((id) => !hasIncoming.has(id)))
   for (const id of linked) if (!layer.has(id)) walk([id])
@@ -255,7 +267,14 @@ export const layoutPlanMap = (
     nodes,
     edges: routed,
     isolated,
-    width: PAD * 2 + layerCount * NODE_W + (layerCount - 1) * COL_GAP,
+    // A lateral arc in the last column bulges past its nodes.
+    width:
+      PAD * 2 +
+      layerCount * NODE_W +
+      (layerCount - 1) * COL_GAP +
+      (edges.some((e) => e.kind === "lateral" && layer.get(e.from) === layerCount - 1)
+        ? COL_GAP / 2
+        : 0),
     height:
       PAD * 2 +
       tallest * rowStep -
@@ -282,4 +301,30 @@ const arrowHead = (from: Point, tip: Point): string => {
   ]
     .map(([x, y]) => `${round(x)},${round(y)}`)
     .join(" ")
+}
+
+const TITLE_SEPARATORS = [" · ", ": ", " — "]
+
+/**
+ * A prefix every title shares, ending at a separator («Система · »), to drop
+ * on the map where every box would repeat it; "" when there is none, fewer
+ * than two titles, or a title would be left empty.
+ */
+export const sharedTitlePrefix = (titles: readonly string[]): string => {
+  if (titles.length < 2) return ""
+  let common = titles[0]
+  for (const title of titles) {
+    let i = 0
+    while (i < common.length && common[i] === title[i]) i++
+    common = common.slice(0, i)
+  }
+  const end = Math.max(
+    0,
+    ...TITLE_SEPARATORS.map((sep) => {
+      const at = common.lastIndexOf(sep)
+      return at === -1 ? 0 : at + sep.length
+    }),
+  )
+  if (end === 0 || titles.some((t) => t.slice(end).trim() === "")) return ""
+  return common.slice(0, end)
 }

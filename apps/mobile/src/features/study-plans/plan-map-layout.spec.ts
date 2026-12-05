@@ -1,4 +1,10 @@
-import { layoutPlanMap, type MapLayout, NODE_H, NODE_W } from "./plan-map-layout"
+import {
+  layoutPlanMap,
+  type MapLayout,
+  NODE_H,
+  NODE_W,
+  sharedTitlePrefix,
+} from "./plan-map-layout"
 
 const layerOf = (layout: MapLayout) =>
   Object.fromEntries(layout.nodes.map((n) => [n.id, n.layer]))
@@ -81,6 +87,38 @@ describe("layoutPlanMap", () => {
     expect(back.labelY).toBeLessThan(layout.height)
   })
 
+  it("puts a cycle nobody enters just left of the plans it leads to", () => {
+    const layout = layoutPlanMap(["s", "x1", "x2", "x3", "c1", "c2"], [
+      { from: "s", to: "x1" },
+      { from: "x1", to: "x2" },
+      { from: "x2", to: "x3" },
+      { from: "c1", to: "c2" },
+      { from: "c2", to: "c1" },
+      { from: "c1", to: "x3" },
+    ])
+    expect(layerOf(layout)).toEqual({ s: 0, x1: 1, x2: 2, x3: 3, c1: 2, c2: 3 })
+    expect(shape(layout)).toContainEqual(["c1", "x3", "forward", false])
+    expect(shape(layout)).toContainEqual(["c1", "c2", "forward", true])
+  })
+
+  it("widens the canvas for a lateral arc in the last column", () => {
+    const flat = layoutPlanMap(["root", "a", "b"], [
+      { from: "root", to: "a" },
+      { from: "root", to: "b" },
+    ])
+    const arced = layoutPlanMap(["root", "a", "b"], [
+      { from: "root", to: "a" },
+      { from: "root", to: "b" },
+      { from: "a", to: "b" },
+    ])
+    expect(arced.width).toBeGreaterThan(flat.width)
+    const lateral = arced.edges.find((e) => e.kind === "lateral")!
+    expect(lateral.labelX).toBeLessThanOrEqual(arced.width)
+    // Every point of the arc stays inside.
+    const xs = lateral.path.match(/-?\d+(\.\d+)?(?=,)/g)!.map(Number)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(arced.width)
+  })
+
   it("sets unlinked plans aside in input order", () => {
     const layout = layoutPlanMap(["lone2", "a", "lone1", "b"], [{ from: "a", to: "b" }])
     expect(layout.isolated).toEqual(["lone2", "lone1"])
@@ -154,5 +192,31 @@ describe("layoutPlanMap", () => {
     expect(layoutPlanMap(ids, [...links].reverse()).nodes).toEqual(
       layoutPlanMap(ids, links).nodes,
     )
+  })
+})
+
+describe("sharedTitlePrefix", () => {
+  it("finds a prefix every title shares up to a separator", () => {
+    expect(
+      sharedTitlePrefix([
+        "Система · A2. Z-гард и халф-баттерфляй",
+        "Система · B1. Маунт",
+        "Система · B2. Спина",
+      ]),
+    ).toBe("Система · ")
+    expect(sharedTitlePrefix(["Гард: закрытый", "Гард: открытый"])).toBe("Гард: ")
+    expect(sharedTitlePrefix(["Курс — стойка", "Курс — партер"])).toBe("Курс — ")
+  })
+
+  it("cuts at the last separator inside the shared part", () => {
+    expect(sharedTitlePrefix(["A · B · Маунт", "A · B · Мельница"])).toBe("A · B · ")
+  })
+
+  it("is empty without a shared separator, with one title, or when a title would empty", () => {
+    expect(sharedTitlePrefix(["Маунт", "Мельница"])).toBe("")
+    expect(sharedTitlePrefix(["Система · A", "Другое · B"])).toBe("")
+    expect(sharedTitlePrefix(["Система · A"])).toBe("")
+    expect(sharedTitlePrefix(["Система · A", "Система · "])).toBe("")
+    expect(sharedTitlePrefix([])).toBe("")
   })
 })

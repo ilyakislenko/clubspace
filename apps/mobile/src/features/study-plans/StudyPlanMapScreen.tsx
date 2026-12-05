@@ -26,12 +26,13 @@ import { Sheet, useSheetAction } from "../../shared/components/Sheet"
 import { pluralRu } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
-import { layoutPlanMap, NODE_H, NODE_W } from "./plan-map-layout"
+import { layoutPlanMap, NODE_H, NODE_W, sharedTitlePrefix } from "./plan-map-layout"
 import { planMapCacheKey } from "./plan-store"
 
 type Props = NativeStackScreenProps<RootStackParamList, "StudyPlanMap">
 
-const ZOOMS = [0.6, 0.8, 1, 1.25, 1.6]
+// Smallest keeps node titles (13 × zoom) at about 10pt.
+const ZOOMS = [0.8, 0.9, 1, 1.25, 1.6]
 const START_ZOOM = ZOOMS.indexOf(1)
 const MIN_TAP = 44
 const LABEL_W = 128
@@ -69,6 +70,12 @@ export function StudyPlanMapScreen({ navigation }: Props) {
     () => new Map((data?.nodes ?? []).map((n) => [n.id, n.title])),
     [data],
   )
+  // On the map, without a prefix every title shares («Система · …»).
+  const shortTitles = useMemo(() => {
+    const nodes = data?.nodes ?? []
+    const prefix = sharedTitlePrefix(nodes.map((n) => n.title))
+    return new Map(nodes.map((n) => [n.id, n.title.slice(prefix.length)]))
+  }, [data])
   const edgeItems = useMemo(
     () =>
       new Map((data?.edges ?? []).map((e) => [`${e.fromPlanId}>${e.toPlanId}`, e.items])),
@@ -105,9 +112,12 @@ export function StudyPlanMapScreen({ navigation }: Props) {
     vertical.current?.scrollTo({ y: target.y, animated: false })
   }, [zoomIndex])
 
+  // A plan leading nowhere has nothing to list: straight to the plan, its
+  // incoming links lit for the way back.
   const open = (id: string) => {
     setPicked(id)
-    sheet.open()
+    if (data?.edges.some((e) => e.fromPlanId === id)) sheet.open()
+    else openPlan(id)
   }
   const openPlan = (id: string) =>
     navigation.navigate("StudyPlan", { planId: id, title: titles.get(id) })
@@ -140,7 +150,10 @@ export function StudyPlanMapScreen({ navigation }: Props) {
         .flatMap((e) => e.items.map((item) => ({ ...item, toPlanId: e.toPlanId })))
         .sort((a, b) => a.index - b.index)
     : []
-  const nodeSlop = Math.max(0, Math.ceil((MIN_TAP - NODE_H * zoom) / 2))
+  // Every node's tap area is at least MIN_TAP tall, the box centred in it
+  // (react-native-web ignores hitSlop).
+  const nodeH = NODE_H * zoom
+  const slotH = Math.max(nodeH, MIN_TAP)
 
   const canvas = (
     <ScrollView
@@ -156,7 +169,9 @@ export function StudyPlanMapScreen({ navigation }: Props) {
     >
       <Pressable
         onPress={() => setPicked(null)}
-        accessible={false}
+        // Structural: catches taps on empty canvas; never a button wrapping
+        // the node buttons, and no dim on press or hover.
+        accessibilityRole="none"
         style={{ width: layout.width * zoom, height: layout.height * zoom }}
       >
         <Svg
@@ -203,7 +218,13 @@ export function StudyPlanMapScreen({ navigation }: Props) {
               style={[
                 styles.labelSlot,
                 {
-                  left: (e.labelX - LABEL_W / 2) * zoom,
+                  // Kept inside the canvas (a lateral arc's label in the
+                  // last column would hang off its right edge).
+                  left:
+                    Math.min(
+                      Math.max(0, e.labelX - LABEL_W / 2),
+                      layout.width - LABEL_W,
+                    ) * zoom,
                   top: e.labelY * zoom - 10 * zoom,
                   width: LABEL_W * zoom,
                 },
@@ -231,7 +252,6 @@ export function StudyPlanMapScreen({ navigation }: Props) {
             <Pressable
               key={n.id}
               onPress={() => open(n.id)}
-              hitSlop={nodeSlop}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={
@@ -239,26 +259,31 @@ export function StudyPlanMapScreen({ navigation }: Props) {
                   ? `${title}, ведёт в ${leads} ${pluralRu(leads, "план", "плана", "планов")}`
                   : title
               }
-              style={({ pressed }) => [
-                styles.node,
+              style={[
+                styles.nodeSlot,
                 {
                   left: n.x * zoom,
-                  top: n.y * zoom,
+                  top: n.y * zoom - (slotH - nodeH) / 2,
                   width: NODE_W * zoom,
-                  height: NODE_H * zoom,
-                  paddingHorizontal: 10 * zoom,
+                  height: slotH,
                 },
-                isSelected && styles.nodeSelected,
                 selected && !neighbours.has(n.id) && styles.faded,
-                pressed && styles.pressed,
               ]}
             >
-              <Text
-                numberOfLines={2}
-                style={[styles.nodeTitle, { fontSize: 13 * zoom, lineHeight: 17 * zoom }]}
+              <View
+                style={[
+                  styles.node,
+                  { height: nodeH, paddingHorizontal: 10 * zoom },
+                  isSelected && styles.nodeSelected,
+                ]}
               >
-                {title}
-              </Text>
+                <Text
+                  numberOfLines={2}
+                  style={[styles.nodeTitle, { fontSize: 13 * zoom, lineHeight: 17 * zoom }]}
+                >
+                  {shortTitles.get(n.id)}
+                </Text>
+              </View>
             </Pressable>
           )
         })}
@@ -308,7 +333,7 @@ export function StudyPlanMapScreen({ navigation }: Props) {
                       style={({ pressed }) => [styles.lone, pressed && styles.pressed]}
                     >
                       <Text numberOfLines={2} style={styles.loneTitle}>
-                        {titles.get(id)}
+                        {shortTitles.get(id)}
                       </Text>
                     </Pressable>
                   ))}
@@ -378,7 +403,7 @@ export function StudyPlanMapScreen({ navigation }: Props) {
                     {t.title}
                   </Text>
                   <Text numberOfLines={1} style={styles.moveTarget}>
-                    → {target}
+                    → {shortTitles.get(t.toPlanId)}
                   </Text>
                 </View>
                 <Icon
@@ -410,8 +435,8 @@ const makeStyles = (theme: Theme) =>
     scrollContent: { paddingBottom: theme.spacing(24) },
     pressed: { opacity: 0.85 },
     faded: { opacity: 0.4 },
+    nodeSlot: { position: "absolute", justifyContent: "center" },
     node: {
-      position: "absolute",
       justifyContent: "center",
       borderRadius: theme.radius.md,
       borderWidth: 1,
