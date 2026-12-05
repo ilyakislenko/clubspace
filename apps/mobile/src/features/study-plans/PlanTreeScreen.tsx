@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack"
-import React, { useCallback, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
@@ -7,6 +7,7 @@ import Svg, { Path } from "react-native-svg"
 import type { RootStackParamList } from "../../app/navigation"
 import { getMyStudyPlan, listMyStudyPlans, type StudyPlan } from "../../shared/api/study-plans"
 import { useAuth } from "../../shared/auth-context"
+import { subscribeInvalidation } from "../../shared/cache/cache-events"
 import { useCachedResource } from "../../shared/cache/useCachedResource"
 import { ErrorRetry } from "../../shared/components/ErrorRetry"
 import { Icon } from "../../shared/components/Icon"
@@ -61,37 +62,69 @@ export function PlanTreeScreen({ route, navigation }: Props) {
   )
   const short = (title: string) => (title.startsWith(prefix) ? title.slice(prefix.length) : title)
 
-  // Plans opened in the tree, loaded on the way.
+  // Plans opened in the tree, loaded on the way; nodes flipped from their
+  // default fold (buildPlanTree).
   const [loaded, setLoaded] = useState<ReadonlyMap<string, StudyPlan>>(new Map())
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
+  // Read from async callbacks: the latest of each, not the render's.
+  const loadedRef = useRef(loaded)
+  const toggledRef = useRef(toggled)
+  useEffect(() => {
+    loadedRef.current = loaded
+    toggledRef.current = toggled
+  })
   const plans = useMemo(() => {
     const all = new Map(loaded)
     if (root.data) all.set(planId, root.data)
     return all
   }, [loaded, root.data, planId])
   const layout = useMemo(() => {
-    const tree = buildPlanTree(planId, plans, opened)
+    const tree = buildPlanTree(planId, plans, toggled)
     return tree ? layoutPlanTree(tree) : null
-  }, [planId, plans, opened])
+  }, [planId, plans, toggled])
 
-  const toggle = (node: PlacedTreeNode & { kind: "plan" }) => {
-    const without = (prev: ReadonlySet<string>) => {
+  // One request per plan at a time.
+  const inFlight = useRef(new Map<string, Promise<void>>())
+  const load = useCallback(
+    (id: string): Promise<void> => {
+      const pending = inFlight.current.get(id)
+      if (pending) return pending
+      if (!workspaceId) return Promise.resolve()
+      const request = loadStudyPlan(workspaceId, id)
+        .then((plan) => setLoaded((prev) => new Map(prev).set(plan.id, plan)))
+        .finally(() => inFlight.current.delete(id))
+      inFlight.current.set(id, request)
+      return request
+    },
+    [workspaceId],
+  )
+  // A plan edit (anywhere) refreshes the plans opened here; what's open stays.
+  useEffect(() => {
+    if (!workspaceId) return
+    return subscribeInvalidation(plansCacheKey(workspaceId), () => {
+      for (const id of loadedRef.current.keys()) {
+        load(id).catch(() => {
+          /* keep the copy on screen */
+        })
+      }
+    })
+  }, [workspaceId, load])
+
+  const flip = (key: string) =>
+    setToggled((prev) => {
       const next = new Set(prev)
-      next.delete(node.key)
+      if (!next.delete(key)) next.add(key)
       return next
-    }
-    if (node.state !== "collapsed") {
-      setOpened(without)
-      return
-    }
-    setOpened((prev) => new Set(prev).add(node.key))
-    if (plans.has(node.planId) || !workspaceId) return
-    loadStudyPlan(workspaceId, node.planId)
-      .then((plan) => setLoaded((prev) => new Map(prev).set(plan.id, plan)))
-      .catch((e: unknown) => {
-        setOpened(without)
-        showToast(errorMessage(e, "Не удалось открыть план."), "error")
-      })
+    })
+  const toggle = (node: PlacedTreeNode & { kind: "plan" }) => {
+    flip(node.key)
+    if (node.state !== "collapsed" || plans.has(node.planId)) return
+    load(node.planId).catch((e: unknown) => {
+      // Folded again meanwhile: nothing to undo or report.
+      if (!toggledRef.current.has(node.key)) return
+      flip(node.key)
+      showToast(errorMessage(e, "Не удалось открыть план."), "error")
+    })
   }
   const openPlan = (id: string, title: string) =>
     navigation.push("StudyPlan", { planId: id, title })
@@ -133,11 +166,22 @@ export function PlanTreeScreen({ route, navigation }: Props) {
       let content: React.ReactNode
       if (n.kind === "branch") {
         content = (
-          <View style={styles.fill}>
+          <Pressable
+            onPress={() => flip(n.key)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: n.open }}
+            accessibilityLabel={`${n.title}, ${n.count}`}
+            style={({ pressed }) => [styles.fill, styles.row, pressed && styles.pressed]}
+          >
             <Text numberOfLines={2} style={[styles.branchText, text]}>
-              {title}
+              {title} · {n.count}
             </Text>
-          </View>
+            <Icon
+              name={n.open ? "chevron-back" : "chevron-forward"}
+              size={16 * zoom}
+              color={theme.colors.muted}
+            />
+          </Pressable>
         )
       } else if (n.kind === "item") {
         content = (
@@ -188,7 +232,7 @@ export function PlanTreeScreen({ route, navigation }: Props) {
               onPress={() => openPlan(n.planId, n.title)}
               accessibilityRole="button"
               accessibilityLabel={`План «${n.title}»`}
-              style={({ pressed }) => [styles.fill, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.fill, styles.stretch, pressed && styles.pressed]}
             >
               <Text numberOfLines={2} style={[styles.planText, text]}>
                 {title}
@@ -307,9 +351,10 @@ const makeStyles = (theme: Theme) =>
     content: { flex: 1, flexDirection: "row" },
     fill: { flex: 1, justifyContent: "center", paddingRight: theme.spacing(2) },
     row: { flex: 1, flexDirection: "row", alignItems: "center" },
+    stretch: { alignSelf: "stretch" },
     chevron: { width: MIN_TAP, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
     planText: { color: theme.colors.text, fontWeight: "700" },
     itemText: { flex: 1, color: theme.colors.text },
-    branchText: { color: theme.colors.muted, fontWeight: "600" },
+    branchText: { flex: 1, color: theme.colors.muted, fontWeight: "600" },
     repeatText: { color: theme.colors.muted },
   })

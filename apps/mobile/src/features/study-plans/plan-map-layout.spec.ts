@@ -1,4 +1,5 @@
 import {
+  EDGE_LABEL_W,
   layoutPlanMap,
   type MapLayout,
   NODE_H,
@@ -113,7 +114,8 @@ describe("layoutPlanMap", () => {
     ])
     expect(arced.width).toBeGreaterThan(flat.width)
     const lateral = arced.edges.find((e) => e.kind === "lateral")!
-    expect(lateral.labelX).toBeLessThanOrEqual(arced.width)
+    // Its label, centred on the bulge, fits too.
+    expect(lateral.labelX + EDGE_LABEL_W / 2).toBeLessThanOrEqual(arced.width)
     // Every point of the arc stays inside.
     const xs = lateral.path.match(/-?\d+(\.\d+)?(?=,)/g)!.map(Number)
     expect(Math.max(...xs)).toBeLessThanOrEqual(arced.width)

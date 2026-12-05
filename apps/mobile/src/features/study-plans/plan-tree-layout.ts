@@ -1,8 +1,9 @@
 // «Дерево плана»: one plan as a tree, left to right — the plan, its
 // situations, their techniques in play order, and the plan a technique leads
-// to («Дальше»), folded until opened. A plan already on the way from the root
-// is a leaf («↩»), so A ↔ B can't loop. Pure: the screen feeds it the plans
-// loaded so far and the opened nodes.
+// to («Дальше»), folded until opened. A plan's situations start folded when
+// it has many items, so the first view is the plan and its situations. A plan
+// already on the way from the root is a leaf («↩»), so A ↔ B can't loop.
+// Pure: the screen feeds it the plans loaded so far and the nodes toggled.
 
 import { groupPlanItems } from "./plan-tree"
 
@@ -11,6 +12,8 @@ export const TREE_NODE_H = 48
 const COL_GAP = 36
 const ROW_GAP = 10
 const PAD = 16
+// A plan with more items than this shows its situations folded.
+export const FOLD_SITUATIONS_OVER = 12
 
 export type TreeItemInput = {
   id: string
@@ -42,7 +45,15 @@ export type TreeNode =
       state: PlanNodeState
       children: TreeNode[]
     }
-  | { kind: "branch"; key: string; title: string; children: TreeNode[] }
+  | {
+      kind: "branch"
+      key: string
+      title: string
+      // Techniques under it.
+      count: number
+      open: boolean
+      children: TreeNode[]
+    }
   | {
       kind: "item"
       key: string
@@ -55,14 +66,16 @@ export type TreeNode =
     }
 
 /**
- * The tree from `rootId`. `opened` holds the keys of opened plan nodes (a key
- * is the path to the node, so the same plan opens separately in two places).
- * null until the root plan is loaded.
+ * The tree from `rootId`. `toggled` holds the keys of nodes flipped from
+ * their default: a linked plan is folded unless toggled; a situation is open
+ * unless toggled — or, in a plan of more than FOLD_SITUATIONS_OVER items,
+ * folded unless toggled. A key is the path to the node, so the same plan
+ * opens separately in two places. null until the root plan is loaded.
  */
 export const buildPlanTree = (
   rootId: string,
   plans: ReadonlyMap<string, TreePlanInput>,
-  opened: ReadonlySet<string>,
+  toggled: ReadonlySet<string>,
 ): TreeNode | null => {
   const root = plans.get(rootId)
   if (!root) return null
@@ -83,18 +96,22 @@ export const buildPlanTree = (
     const groups = groupPlanItems(plan.items) ?? [
       { branch: null, items: plan.items.map((i, index) => ({ item: i, index })) },
     ]
-    return groups.flatMap((g) =>
-      g.branch === null
-        ? g.items.map(item)
-        : [
-            {
-              kind: "branch" as const,
-              key: `${key}#${g.branch}`,
-              title: g.branch,
-              children: g.items.map(item),
-            },
-          ],
-    )
+    const openByDefault = plan.items.length <= FOLD_SITUATIONS_OVER
+    return groups.flatMap((g): TreeNode[] => {
+      if (g.branch === null) return g.items.map(item)
+      const branchKey = `${key}#${g.branch}`
+      const open = openByDefault !== toggled.has(branchKey)
+      return [
+        {
+          kind: "branch",
+          key: branchKey,
+          title: g.branch,
+          count: g.items.length,
+          open,
+          children: open ? g.items.map(item) : [],
+        },
+      ]
+    })
   }
   const planNode = (
     planId: string,
@@ -105,7 +122,7 @@ export const buildPlanTree = (
     const plan = plans.get(planId)
     const title = plan?.title ?? fallbackTitle
     if (path.has(planId)) return { kind: "plan", key, planId, title, state: "repeat", children: [] }
-    if (!opened.has(key)) return { kind: "plan", key, planId, title, state: "collapsed", children: [] }
+    if (!toggled.has(key)) return { kind: "plan", key, planId, title, state: "collapsed", children: [] }
     if (!plan) return { kind: "plan", key, planId, title, state: "loading", children: [] }
     return {
       kind: "plan",

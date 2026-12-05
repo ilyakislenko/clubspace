@@ -16,13 +16,17 @@ import { Sheet, useSheetAction } from "../../shared/components/Sheet"
 import { pluralRu } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
-import { layoutPlanMap, NODE_H, NODE_W, sharedTitlePrefix } from "./plan-map-layout"
+import {
+  EDGE_LABEL_W,
+  layoutPlanMap,
+  NODE_H,
+  NODE_W,
+  sharedTitlePrefix,
+} from "./plan-map-layout"
 import { planMapCacheKey } from "./plan-store"
 import { MIN_TAP, ZoomCanvas } from "./ZoomCanvas"
 
 type Props = NativeStackScreenProps<RootStackParamList, "StudyPlanMap">
-
-const LABEL_W = 128
 
 // «Карта планов»: the member's plans as boxes and their «Дальше → …» links as
 // arrows, laid out left to right. Tap a plan to light up its links and list
@@ -161,15 +165,9 @@ export function StudyPlanMapScreen({ navigation }: Props) {
               style={[
                 styles.labelSlot,
                 {
-                  // Kept inside the canvas (a lateral arc's label in the
-                  // last column would hang off its right edge).
-                  left:
-                    Math.min(
-                      Math.max(0, e.labelX - LABEL_W / 2),
-                      layout.width - LABEL_W,
-                    ) * zoom,
+                  left: Math.max(0, e.labelX - EDGE_LABEL_W / 2) * zoom,
                   top: e.labelY * zoom - 10 * zoom,
-                  width: LABEL_W * zoom,
+                  width: EDGE_LABEL_W * zoom,
                 },
               ]}
             >

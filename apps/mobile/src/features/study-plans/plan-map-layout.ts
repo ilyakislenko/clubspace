@@ -20,6 +20,8 @@ export const NODE_H = 52
 const COL_GAP = 96
 const ROW_GAP = 24
 const PAD = 20
+// Width of an edge label, centred on the edge's midpoint.
+export const EDGE_LABEL_W = 128
 // Room under the lowest node for back arcs.
 const BACK_ROOM = 56
 const SWEEPS = 4
@@ -267,13 +269,14 @@ export const layoutPlanMap = (
     nodes,
     edges: routed,
     isolated,
-    // A lateral arc in the last column bulges past its nodes.
+    // A lateral arc in the last column bulges past its nodes, its label
+    // centred on the bulge.
     width:
       PAD * 2 +
       layerCount * NODE_W +
       (layerCount - 1) * COL_GAP +
       (edges.some((e) => e.kind === "lateral" && layer.get(e.from) === layerCount - 1)
-        ? COL_GAP / 2
+        ? COL_GAP / 2 + EDGE_LABEL_W / 2
         : 0),
     height:
       PAD * 2 +

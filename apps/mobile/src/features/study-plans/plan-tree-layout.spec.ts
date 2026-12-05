@@ -1,5 +1,6 @@
 import {
   buildPlanTree,
+  FOLD_SITUATIONS_OVER,
   layoutPlanTree,
   TREE_NODE_H,
   TREE_NODE_W,
@@ -109,6 +110,60 @@ describe("buildPlanTree", () => {
       { kind: "plan", state: "collapsed" },
       { kind: "plan", state: "open" },
     ])
+  })
+
+  describe("situations", () => {
+    // One more item than shows unfolded: 7 in «Толкает», the rest in «Тянет».
+    const big: TreePlanInput = {
+      id: "big",
+      title: "Закрытый гард",
+      items: Array.from({ length: FOLD_SITUATIONS_OVER + 1 }, (_, i) =>
+        item(`b${i}`, { branch: i < 7 ? "Толкает" : "Тянет", ...(i === 0 ? link("k") : {}) }),
+      ),
+    }
+
+    it("start folded, with their counts, in a plan of many items", () => {
+      expect(outline(buildPlanTree("big", plans(big), new Set())!)).toEqual([
+        "Закрытый гард (root)",
+        ["#Толкает", "#Тянет"],
+      ])
+      const tree = buildPlanTree("big", plans(big), new Set())!
+      expect(tree.children).toMatchObject([
+        { kind: "branch", count: 7, open: false },
+        { kind: "branch", count: FOLD_SITUATIONS_OVER + 1 - 7, open: false },
+      ])
+    })
+
+    it("unfold by their path key", () => {
+      const tree = buildPlanTree("big", plans(big), new Set(["big#Толкает"]))!
+      expect(tree.children[0]).toMatchObject({ open: true })
+      expect(tree.children[0].children).toHaveLength(7)
+      expect(tree.children[1]).toMatchObject({ open: false, children: [] })
+    })
+
+    it("start open in a small plan and fold by their key", () => {
+      const tree = buildPlanTree("k", plans(kimura), new Set(["k#Сгибает"]))!
+      expect(tree.children).toMatchObject([
+        { kind: "branch", title: "Рука прямая", open: true },
+        { kind: "item" },
+        { kind: "branch", title: "Сгибает", open: false, children: [] },
+      ])
+    })
+
+    it("follow the same rule in an opened child plan", () => {
+      const toBig: TreePlanInput = { id: "r", title: "R", items: [item("x", link("big"))] }
+      const opened = buildPlanTree("r", plans(toBig, big, kimura), new Set(["r/x>"]))!
+      expect(opened.children[0].children[0].children).toMatchObject([
+        { kind: "branch", open: false },
+        { kind: "branch", open: false },
+      ])
+    })
+
+    it("keep a large plan's first view to the plan and its situations", () => {
+      const layout = layoutPlanTree(buildPlanTree("big", plans(big), new Set())!)
+      expect(layout.nodes).toHaveLength(3)
+      expect(Math.max(...layout.nodes.map((n) => n.depth))).toBe(1)
+    })
   })
 })
 
