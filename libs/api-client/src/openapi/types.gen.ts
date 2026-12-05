@@ -3747,6 +3747,27 @@ export type ListMyStudyPlansOutputOutput = {
     }>;
 };
 
+export type GetMyStudyPlanMapOutputOutput = {
+    nodes: Array<{
+        id: string;
+        title: string;
+        itemCount: number;
+    }>;
+    edges: Array<{
+        fromPlanId: string;
+        toPlanId: string;
+        items: Array<{
+            itemId: string;
+            title: string;
+            branch: string | null;
+            videoId: string;
+            startSec: number;
+            index: number;
+            accessible: boolean;
+        }>;
+    }>;
+};
+
 export type CreateMyStudyPlanInput = {
     title: string;
     description?: string | null;
@@ -15145,6 +15166,21 @@ export type CreateMyStudyPlanResponses = {
 };
 
 export type CreateMyStudyPlanResponse = CreateMyStudyPlanResponses[keyof CreateMyStudyPlanResponses];
+
+export type GetMyStudyPlanMapData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/study-plans/map';
+};
+
+export type GetMyStudyPlanMapResponses = {
+    default: GetMyStudyPlanMapOutputOutput;
+};
+
+export type GetMyStudyPlanMapResponse = GetMyStudyPlanMapResponses[keyof GetMyStudyPlanMapResponses];
 
 export type DeleteMyStudyPlanData = {
     body?: never;

@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack"
-import React, { useCallback, useState } from "react"
+import React, { useCallback, useLayoutEffect, useState } from "react"
 import {
   ActivityIndicator,
   FlatList,
@@ -27,6 +27,7 @@ import {
   READABLE_WIDTH,
 } from "../../shared/components/CenteredColumn"
 import { ErrorRetry } from "../../shared/components/ErrorRetry"
+import { Icon } from "../../shared/components/Icon"
 import { OfflineNotice } from "../../shared/components/OfflineNotice"
 import { PlayGlyph } from "../../shared/components/PlayGlyph"
 import { Pressable } from "../../shared/components/Pressable"
@@ -63,6 +64,25 @@ export function StudyPlansScreen({ navigation }: Props) {
   )
   const templates = usePlanTemplates(workspaceId)
   const [editing, setEditing] = useState<Editing | null>(null)
+  // «Карта планов» once there are plans to link.
+  const canMap = (plans.data?.items.length ?? 0) >= 2
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: canMap
+        ? () => (
+            <Pressable
+              onPress={() => navigation.navigate("StudyPlanMap")}
+              accessibilityRole="button"
+              accessibilityLabel="Карта планов"
+              hitSlop={8}
+              style={styles.headerButton}
+            >
+              <Icon name="git-network-outline" size={22} color={theme.colors.text} />
+            </Pressable>
+          )
+        : undefined,
+    })
+  }, [navigation, canMap, styles, theme])
 
   const openPlan = (plan: { id: string; title: string }) =>
     navigation.navigate("StudyPlan", { planId: plan.id, title: plan.title })
@@ -313,6 +333,12 @@ const makeStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
     },
     pressed: { opacity: 0.85 },
+    headerButton: {
+      minWidth: 44,
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     thumb: {
       width: 100,
       height: 60,

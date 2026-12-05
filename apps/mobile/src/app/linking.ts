@@ -36,6 +36,7 @@ export const STACK_PATHS = {
   Reviews: "review",
   StudyPlans: "plans",
   StudyPlan: "plans/:planId",
+  StudyPlanMap: "plan-map",
   PlanTemplate: "club-plans/:templateId",
   VideoSearch: "video-search",
   Techniques: "techniques",

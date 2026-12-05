@@ -26,6 +26,13 @@ export type Release = {
  */
 export const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-05-2",
+    date: "2026-12-05",
+    items: [
+      "Карта планов в «Мои планы»: как позиции связаны приёмами.",
+    ],
+  },
+  {
     id: "2026-12-05",
     date: "2026-12-05",
     items: [

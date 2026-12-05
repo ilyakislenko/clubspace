@@ -64,6 +64,7 @@ import { MyVideoNotesScreen } from '../features/video/MyVideoNotesScreen';
 import { ReviewsScreen } from '../features/reviews/ReviewsScreen';
 import { PlanTemplateScreen } from '../features/study-plans/PlanTemplateScreen';
 import { StudyPlanScreen } from '../features/study-plans/StudyPlanScreen';
+import { StudyPlanMapScreen } from '../features/study-plans/StudyPlanMapScreen';
 import { StudyPlansScreen } from '../features/study-plans/StudyPlansScreen';
 import { VideoSearchScreen } from '../features/video-search/VideoSearchScreen';
 import { TechniqueScreen } from '../features/techniques/TechniqueScreen';
@@ -321,6 +322,11 @@ function RootStack({ activeRoute }: { activeRoute?: string }) {
                   options={({ route }) => ({
                     title: route.params.title ?? 'План',
                   })}
+                />
+                <Stack.Screen
+                  name="StudyPlanMap"
+                  component={StudyPlanMapScreen}
+                  options={{ title: 'Карта планов' }}
                 />
                 <Stack.Screen
                   name="PlanTemplate"
