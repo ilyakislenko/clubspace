@@ -76,11 +76,12 @@ export type RootStackParamList = {
   ClubVideoReviews: undefined
   NewVideoReview: undefined
   VideoReview: { requestId: string; title?: string }
-  // «Мои планы»: the member's study plans, one plan's items, and the map of
-  // how the plans lead to each other.
+  // «Мои планы»: the member's study plans, one plan's items, the map of how
+  // the plans lead to each other, and one plan's tree.
   StudyPlans: undefined
   StudyPlan: { planId: string; title?: string }
   StudyPlanMap: undefined
+  PlanTree: { planId: string; title?: string }
   // «Планы клуба»: one club template, read-only, to copy into «Мои планы».
   PlanTemplate: { templateId: string; title?: string }
   // «Поиск по видео»: what's said, chapter and video titles; `q` prefilled.

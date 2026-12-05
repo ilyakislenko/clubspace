@@ -1,16 +1,6 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack"
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import {
-  ActivityIndicator,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native"
+import React, { useCallback, useMemo, useState } from "react"
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import Svg, { G, Path, Polygon } from "react-native-svg"
 
@@ -28,16 +18,11 @@ import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { layoutPlanMap, NODE_H, NODE_W, sharedTitlePrefix } from "./plan-map-layout"
 import { planMapCacheKey } from "./plan-store"
+import { MIN_TAP, ZoomCanvas } from "./ZoomCanvas"
 
 type Props = NativeStackScreenProps<RootStackParamList, "StudyPlanMap">
 
-// Smallest keeps node titles (13 × zoom) at about 10pt.
-const ZOOMS = [0.8, 0.9, 1, 1.25, 1.6]
-const START_ZOOM = ZOOMS.indexOf(1)
-const MIN_TAP = 44
 const LABEL_W = 128
-
-type Point = { x: number; y: number }
 
 // «Карта планов»: the member's plans as boxes and their «Дальше → …» links as
 // arrows, laid out left to right. Tap a plan to light up its links and list
@@ -87,31 +72,6 @@ export function StudyPlanMapScreen({ navigation }: Props) {
   const selected = picked && titles.has(picked) ? picked : null
   const sheet = useSheetAction()
 
-  const [zoomIndex, setZoomIndex] = useState(START_ZOOM)
-  const zoom = ZOOMS[zoomIndex]
-  // Keep the middle of the view in place when zooming.
-  const vertical = useRef<ScrollViewInstance>(null)
-  const horizontal = useRef<ScrollViewInstance>(null)
-  const offset = useRef<Point>({ x: 0, y: 0 })
-  const viewport = useRef<Point>({ x: 0, y: 0 })
-  const pendingScroll = useRef<Point | null>(null)
-  const zoomTo = (next: number) => {
-    const ratio = ZOOMS[next] / zoom
-    const { x, y } = offset.current
-    pendingScroll.current = {
-      x: Math.max(0, (x + viewport.current.x / 2) * ratio - viewport.current.x / 2),
-      y: Math.max(0, (y + viewport.current.y / 2) * ratio - viewport.current.y / 2),
-    }
-    setZoomIndex(next)
-  }
-  useEffect(() => {
-    const target = pendingScroll.current
-    if (!target) return
-    pendingScroll.current = null
-    horizontal.current?.scrollTo({ x: target.x, animated: false })
-    vertical.current?.scrollTo({ y: target.y, animated: false })
-  }, [zoomIndex])
-
   // A plan leading nowhere has nothing to list: straight to the plan, its
   // incoming links lit for the way back.
   const open = (id: string) => {
@@ -150,30 +110,13 @@ export function StudyPlanMapScreen({ navigation }: Props) {
         .flatMap((e) => e.items.map((item) => ({ ...item, toPlanId: e.toPlanId })))
         .sort((a, b) => a.index - b.index)
     : []
-  // Every node's tap area is at least MIN_TAP tall, the box centred in it
-  // (react-native-web ignores hitSlop).
-  const nodeH = NODE_H * zoom
-  const slotH = Math.max(nodeH, MIN_TAP)
-
-  const canvas = (
-    <ScrollView
-      ref={horizontal}
-      horizontal
-      onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        offset.current.x = e.nativeEvent.contentOffset.x
-      }}
-      onLayout={(e: LayoutChangeEvent) => {
-        viewport.current.x = e.nativeEvent.layout.width
-      }}
-      scrollEventThrottle={16}
-    >
-      <Pressable
-        onPress={() => setPicked(null)}
-        // Structural: catches taps on empty canvas; never a button wrapping
-        // the node buttons, and no dim on press or hover.
-        accessibilityRole="none"
-        style={{ width: layout.width * zoom, height: layout.height * zoom }}
-      >
+  const drawing = (zoom: number) => {
+    // Every node's tap area is at least MIN_TAP tall, the box centred in it
+    // (react-native-web ignores hitSlop).
+    const nodeH = NODE_H * zoom
+    const slotH = Math.max(nodeH, MIN_TAP)
+    return (
+      <>
         <Svg
           width={layout.width * zoom}
           height={layout.height * zoom}
@@ -287,9 +230,9 @@ export function StudyPlanMapScreen({ navigation }: Props) {
             </Pressable>
           )
         })}
-      </Pressable>
-    </ScrollView>
-  )
+      </>
+    )
+  }
 
   return (
     <SafeAreaView style={styles.root} edges={["bottom"]}>
@@ -307,20 +250,12 @@ export function StudyPlanMapScreen({ navigation }: Props) {
           </Text>
         </View>
       ) : (
-        <>
-          <ScrollView
-            ref={vertical}
-            onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
-              offset.current.y = e.nativeEvent.contentOffset.y
-            }}
-            onLayout={(e: LayoutChangeEvent) => {
-              viewport.current.y = e.nativeEvent.layout.height
-            }}
-            scrollEventThrottle={16}
-            contentContainerStyle={styles.scrollContent}
-          >
-            {canvas}
-            {layout.isolated.length > 0 && (
+        <ZoomCanvas
+          width={layout.width}
+          height={layout.height}
+          onBackgroundPress={() => setPicked(null)}
+          footer={
+            layout.isolated.length > 0 && (
               <View style={styles.isolated}>
                 <Text style={styles.isolatedTitle}>Без связей</Text>
                 <View style={styles.isolatedRow}>
@@ -339,38 +274,11 @@ export function StudyPlanMapScreen({ navigation }: Props) {
                   ))}
                 </View>
               </View>
-            )}
-          </ScrollView>
-
-          <View style={styles.zoom}>
-            <Pressable
-              onPress={() => zoomTo(zoomIndex + 1)}
-              disabled={zoomIndex === ZOOMS.length - 1}
-              accessibilityRole="button"
-              accessibilityLabel="Крупнее"
-              style={({ pressed }) => [
-                styles.zoomButton,
-                zoomIndex === ZOOMS.length - 1 && styles.zoomDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon name="add" size={22} color={theme.colors.text} />
-            </Pressable>
-            <Pressable
-              onPress={() => zoomTo(zoomIndex - 1)}
-              disabled={zoomIndex === 0}
-              accessibilityRole="button"
-              accessibilityLabel="Мельче"
-              style={({ pressed }) => [
-                styles.zoomButton,
-                zoomIndex === 0 && styles.zoomDisabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Icon name="remove" size={22} color={theme.colors.text} />
-            </Pressable>
-          </View>
-        </>
+            )
+          }
+        >
+          {drawing}
+        </ZoomCanvas>
       )}
 
       {sheet.mounted && selected && (
@@ -421,6 +329,20 @@ export function StudyPlanMapScreen({ navigation }: Props) {
           >
             <Text style={styles.openText}>Открыть план</Text>
           </Pressable>
+          <Pressable
+            onPress={() =>
+              sheet.run(() =>
+                navigation.navigate("PlanTree", {
+                  planId: selected,
+                  title: titles.get(selected),
+                }),
+              )
+            }
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.treeButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.treeText}>Дерево от этого плана</Text>
+          </Pressable>
         </Sheet>
       )}
     </SafeAreaView>
@@ -432,7 +354,6 @@ const makeStyles = (theme: Theme) =>
     root: { flex: 1, backgroundColor: theme.colors.background },
     center: { alignItems: "center", justifyContent: "center" },
     notice: { paddingHorizontal: theme.spacing(5), paddingTop: theme.spacing(3) },
-    scrollContent: { paddingBottom: theme.spacing(24) },
     pressed: { opacity: 0.85 },
     faded: { opacity: 0.4 },
     nodeSlot: { position: "absolute", justifyContent: "center" },
@@ -478,24 +399,8 @@ const makeStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surface,
     },
     loneTitle: { color: theme.colors.text, fontSize: 13, fontWeight: "600" },
-    zoom: {
-      position: "absolute",
-      right: theme.spacing(4),
-      bottom: theme.spacing(6),
-      gap: theme.spacing(2),
-    },
-    zoomButton: {
-      width: MIN_TAP,
-      height: MIN_TAP,
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: theme.radius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceElevated,
-      ...theme.shadows.sm,
-    },
-    zoomDisabled: { opacity: 0.4 },
+    treeButton: { alignItems: "center", justifyContent: "center", minHeight: 48 },
+    treeText: { color: theme.colors.accent, fontSize: 15, fontWeight: "600" },
     empty: {
       flex: 1,
       alignItems: "center",

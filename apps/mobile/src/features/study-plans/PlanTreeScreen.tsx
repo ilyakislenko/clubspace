@@ -1,0 +1,315 @@
+import type { NativeStackScreenProps } from "@react-navigation/native-stack"
+import React, { useCallback, useMemo, useState } from "react"
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import Svg, { Path } from "react-native-svg"
+
+import type { RootStackParamList } from "../../app/navigation"
+import { getMyStudyPlan, listMyStudyPlans, type StudyPlan } from "../../shared/api/study-plans"
+import { useAuth } from "../../shared/auth-context"
+import { useCachedResource } from "../../shared/cache/useCachedResource"
+import { ErrorRetry } from "../../shared/components/ErrorRetry"
+import { Icon } from "../../shared/components/Icon"
+import { OfflineNotice } from "../../shared/components/OfflineNotice"
+import { Pressable } from "../../shared/components/Pressable"
+import { useToast } from "../../shared/components/Toast"
+import { errorMessage } from "../../shared/error-message"
+import type { Theme } from "../../shared/theme"
+import { useTheme, useThemedStyles } from "../../shared/theme-context"
+import { sharedTitlePrefix } from "./plan-map-layout"
+import { loadStudyPlan, planCacheKey, plansCacheKey } from "./plan-store"
+import {
+  buildPlanTree,
+  layoutPlanTree,
+  type PlacedTreeNode,
+  TREE_NODE_H,
+  TREE_NODE_W,
+} from "./plan-tree-layout"
+import { MIN_TAP, ZoomCanvas } from "./ZoomCanvas"
+
+type Props = NativeStackScreenProps<RootStackParamList, "PlanTree">
+
+// «Дерево плана»: one plan as a small tree, left to right — its situations,
+// their techniques, and the plans those lead to, folded until opened (each
+// opened plan loads then, cached like the plan screen). A technique plays its
+// moment; a plan's name opens that plan.
+export function PlanTreeScreen({ route, navigation }: Props) {
+  const theme = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  const { workspace } = useAuth()
+  const { showToast } = useToast()
+  const { planId } = route.params
+  const workspaceId = workspace?.workspaceId ?? null
+  const root = useCachedResource(
+    workspaceId ? planCacheKey(workspaceId, planId) : null,
+    useCallback(
+      async () => await getMyStudyPlan({ workspaceId: workspaceId!, planId }),
+      [workspaceId, planId],
+    ),
+  )
+  // Every plan's title, for the prefix they all share («Система · …»).
+  const list = useCachedResource(
+    workspaceId ? plansCacheKey(workspaceId) : null,
+    useCallback(
+      async () => await listMyStudyPlans({ workspaceId: workspaceId! }),
+      [workspaceId],
+    ),
+  )
+  const prefix = useMemo(
+    () => sharedTitlePrefix((list.data?.items ?? []).map((p) => p.title)),
+    [list.data],
+  )
+  const short = (title: string) => (title.startsWith(prefix) ? title.slice(prefix.length) : title)
+
+  // Plans opened in the tree, loaded on the way.
+  const [loaded, setLoaded] = useState<ReadonlyMap<string, StudyPlan>>(new Map())
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  const plans = useMemo(() => {
+    const all = new Map(loaded)
+    if (root.data) all.set(planId, root.data)
+    return all
+  }, [loaded, root.data, planId])
+  const layout = useMemo(() => {
+    const tree = buildPlanTree(planId, plans, opened)
+    return tree ? layoutPlanTree(tree) : null
+  }, [planId, plans, opened])
+
+  const toggle = (node: PlacedTreeNode & { kind: "plan" }) => {
+    const without = (prev: ReadonlySet<string>) => {
+      const next = new Set(prev)
+      next.delete(node.key)
+      return next
+    }
+    if (node.state !== "collapsed") {
+      setOpened(without)
+      return
+    }
+    setOpened((prev) => new Set(prev).add(node.key))
+    if (plans.has(node.planId) || !workspaceId) return
+    loadStudyPlan(workspaceId, node.planId)
+      .then((plan) => setLoaded((prev) => new Map(prev).set(plan.id, plan)))
+      .catch((e: unknown) => {
+        setOpened(without)
+        showToast(errorMessage(e, "Не удалось открыть план."), "error")
+      })
+  }
+  const openPlan = (id: string, title: string) =>
+    navigation.push("StudyPlan", { planId: id, title })
+  const play = (node: PlacedTreeNode & { kind: "item" }) => {
+    const item = plans.get(node.planId)?.items[node.index]
+    if (!item?.accessible) return
+    navigation.navigate("Video", {
+      videoId: item.videoId,
+      title: item.video?.title ?? item.title,
+      startAt: item.startSec,
+      planId: node.planId,
+      planItemIndex: node.index,
+    })
+  }
+
+  if (root.loading && !root.data) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <ActivityIndicator color={theme.colors.accent} />
+      </View>
+    )
+  }
+  if (!layout) {
+    return (
+      <View style={styles.root}>
+        <ErrorRetry message={root.error ?? "Не удалось загрузить план."} onRetry={root.refetch} />
+      </View>
+    )
+  }
+
+  const drawing = (zoom: number) => {
+    // Every tap area is at least MIN_TAP tall, the box centred in it
+    // (react-native-web ignores hitSlop).
+    const nodeH = TREE_NODE_H * zoom
+    const slotH = Math.max(nodeH, MIN_TAP)
+    const text = { fontSize: 13 * zoom, lineHeight: 17 * zoom }
+    const node = (n: PlacedTreeNode) => {
+      const title = n.kind === "branch" ? n.title : short(n.title)
+      let content: React.ReactNode
+      if (n.kind === "branch") {
+        content = (
+          <View style={styles.fill}>
+            <Text numberOfLines={2} style={[styles.branchText, text]}>
+              {title}
+            </Text>
+          </View>
+        )
+      } else if (n.kind === "item") {
+        content = (
+          <Pressable
+            onPress={() => play(n)}
+            disabled={!n.accessible}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !n.accessible }}
+            accessibilityLabel={n.accessible ? n.title : `${n.title}, недоступно`}
+            style={({ pressed }) => [styles.fill, styles.row, pressed && styles.pressed]}
+          >
+            <Text numberOfLines={2} style={[styles.itemText, text]}>
+              {title}
+            </Text>
+            <Icon
+              name={n.accessible ? "play" : "lock-closed"}
+              size={14 * zoom}
+              color={n.accessible ? theme.colors.accent : theme.colors.mutedFaint}
+            />
+          </Pressable>
+        )
+      } else if (n.state === "root") {
+        content = (
+          <View style={styles.fill}>
+            <Text numberOfLines={2} style={[styles.planText, text]}>
+              {title}
+            </Text>
+          </View>
+        )
+      } else if (n.state === "repeat") {
+        content = (
+          <Pressable
+            onPress={() => openPlan(n.planId, n.title)}
+            accessibilityRole="button"
+            accessibilityLabel={`План «${n.title}», уже выше в дереве`}
+            style={({ pressed }) => [styles.fill, pressed && styles.pressed]}
+          >
+            <Text numberOfLines={2} style={[styles.repeatText, text]}>
+              ↩ {title}
+            </Text>
+          </Pressable>
+        )
+      } else {
+        const folded = n.state === "collapsed"
+        content = (
+          <View style={styles.row}>
+            <Pressable
+              onPress={() => openPlan(n.planId, n.title)}
+              accessibilityRole="button"
+              accessibilityLabel={`План «${n.title}»`}
+              style={({ pressed }) => [styles.fill, pressed && styles.pressed]}
+            >
+              <Text numberOfLines={2} style={[styles.planText, text]}>
+                {title}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => toggle(n)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: !folded }}
+              accessibilityLabel={`${folded ? "Развернуть" : "Свернуть"} «${n.title}»`}
+              style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}
+            >
+              {n.state === "loading" ? (
+                <ActivityIndicator size="small" color={theme.colors.muted} />
+              ) : (
+                <Icon
+                  name={folded ? "chevron-forward" : "chevron-back"}
+                  size={18}
+                  color={theme.colors.muted}
+                />
+              )}
+            </Pressable>
+          </View>
+        )
+      }
+      return (
+        <View
+          key={n.key}
+          style={[
+            styles.slot,
+            {
+              left: n.x * zoom,
+              top: n.y * zoom - (slotH - nodeH) / 2,
+              width: TREE_NODE_W * zoom,
+              height: slotH,
+            },
+          ]}
+        >
+          <View
+            pointerEvents="none"
+            style={[
+              styles.box,
+              n.kind === "plan" && styles.planBox,
+              n.kind === "plan" && n.state === "root" && styles.rootBox,
+              n.kind === "branch" && styles.branchBox,
+              n.kind === "plan" && n.state === "repeat" && styles.branchBox,
+              { top: (slotH - nodeH) / 2, height: nodeH },
+            ]}
+          />
+          <View style={[styles.content, { paddingLeft: 10 * zoom }]}>{content}</View>
+        </View>
+      )
+    }
+    return (
+      <>
+        <Svg
+          width={layout.width * zoom}
+          height={layout.height * zoom}
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        >
+          {layout.links.map((l) => (
+            <Path
+              key={l.key}
+              d={l.path}
+              stroke={theme.colors.borderStrong}
+              strokeWidth={1.5}
+              fill="none"
+            />
+          ))}
+        </Svg>
+        {layout.nodes.map(node)}
+      </>
+    )
+  }
+
+  return (
+    <SafeAreaView style={styles.root} edges={["bottom"]}>
+      {root.stale && (
+        <View style={styles.notice}>
+          <OfflineNotice message="Нет сети — показан сохранённый план" />
+        </View>
+      )}
+      <ZoomCanvas width={layout.width} height={layout.height}>
+        {drawing}
+      </ZoomCanvas>
+    </SafeAreaView>
+  )
+}
+
+const makeStyles = (theme: Theme) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: theme.colors.background },
+    center: { alignItems: "center", justifyContent: "center" },
+    notice: { paddingHorizontal: theme.spacing(5), paddingTop: theme.spacing(3) },
+    pressed: { opacity: 0.85 },
+    slot: { position: "absolute" },
+    box: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    planBox: { borderColor: theme.colors.borderStrong },
+    rootBox: {
+      borderWidth: 2,
+      borderColor: theme.colors.accent,
+      backgroundColor: theme.colors.accentSoft,
+    },
+    // A situation: a quiet label on the line, no box.
+    branchBox: { borderWidth: 0, backgroundColor: "transparent" },
+    content: { flex: 1, flexDirection: "row" },
+    fill: { flex: 1, justifyContent: "center", paddingRight: theme.spacing(2) },
+    row: { flex: 1, flexDirection: "row", alignItems: "center" },
+    chevron: { width: MIN_TAP, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+    planText: { color: theme.colors.text, fontWeight: "700" },
+    itemText: { flex: 1, color: theme.colors.text },
+    branchText: { color: theme.colors.muted, fontWeight: "600" },
+    repeatText: { color: theme.colors.muted },
+  })
