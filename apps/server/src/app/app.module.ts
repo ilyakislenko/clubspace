@@ -498,6 +498,7 @@ import { ReviewMyBookmarkController } from '../features/bookmark-reviews/review-
 import { ReviewMyBookmarkHandler } from '../features/bookmark-reviews/review-my-bookmark.handler'
 import { StudyPlansController } from '../features/study-plans/study-plans.controller'
 import { ListMyStudyPlansHandler } from '../features/study-plans/list-my-study-plans.handler'
+import { GetMyStudyPlanMapHandler } from '../features/study-plans/get-my-study-plan-map.handler'
 import { CreateMyStudyPlanHandler } from '../features/study-plans/create-my-study-plan.handler'
 import { GetMyStudyPlanHandler } from '../features/study-plans/get-my-study-plan.handler'
 import { UpdateMyStudyPlanHandler } from '../features/study-plans/update-my-study-plan.handler'
@@ -1256,6 +1257,7 @@ const handlers: ModuleMetadata['providers'] = [
     ListMyReviewsHandler,
     ReviewMyBookmarkHandler,
     ListMyStudyPlansHandler,
+    GetMyStudyPlanMapHandler,
     CreateMyStudyPlanHandler,
     GetMyStudyPlanHandler,
     UpdateMyStudyPlanHandler,

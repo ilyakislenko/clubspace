@@ -30,6 +30,7 @@ import {
   READABLE_WIDTH,
 } from "../../shared/components/CenteredColumn"
 import { ErrorRetry } from "../../shared/components/ErrorRetry"
+import { Icon } from "../../shared/components/Icon"
 import { OfflineNotice } from "../../shared/components/OfflineNotice"
 import { PlayGlyph } from "../../shared/components/PlayGlyph"
 import { Pressable } from "../../shared/components/Pressable"
@@ -143,9 +144,28 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const canPublish = templates.data?.canManage === true
   const [publishing, setPublishing] = useState(false)
 
+  // «Дерево плана» once there is a tree: situations or links to other plans.
+  const hasTree = !!plan?.items.some((i) => i.branch || i.nextPlan)
   useEffect(() => {
-    if (plan) navigation.setOptions({ title: plan.title })
-  }, [navigation, plan])
+    if (!plan) return
+    navigation.setOptions({
+      title: plan.title,
+      headerRight: hasTree
+        ? () => (
+            <Pressable
+              onPress={() =>
+                navigation.navigate("PlanTree", { planId: plan.id, title: plan.title })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Дерево"
+              style={styles.headerButton}
+            >
+              <Icon name="git-branch-outline" size={22} color={theme.colors.text} />
+            </Pressable>
+          )
+        : undefined,
+    })
+  }, [navigation, plan, hasTree, styles, theme])
 
   useEffect(() => {
     if (plan && todayIds === null) {
@@ -757,6 +777,12 @@ function SmallButton({
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: theme.colors.background },
+    headerButton: {
+      minWidth: 44,
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     list: { padding: theme.spacing(5), paddingTop: theme.spacing(3), gap: theme.spacing(3) },
     header: { gap: theme.spacing(2), marginBottom: theme.spacing(1) },

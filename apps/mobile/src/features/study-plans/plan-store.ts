@@ -14,6 +14,8 @@ const RESOURCE = "study-plans"
 export const plansCacheKey = (workspaceId: string) => `${RESOURCE}:${workspaceId}`
 export const planCacheKey = (workspaceId: string, planId: string) =>
   `${RESOURCE}:${workspaceId}:${planId}`
+// Under the list's key, so every plan edit refreshes an open map too.
+export const planMapCacheKey = (workspaceId: string) => `${RESOURCE}:${workspaceId}:map`
 
 // «Планы клуба»: the club's templates (with the caller's `canManage` and their
 // copy's id) and one template, cached the same way.

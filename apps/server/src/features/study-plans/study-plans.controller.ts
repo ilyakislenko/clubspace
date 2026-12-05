@@ -44,6 +44,11 @@ import {
     DeleteMyStudyPlanFeatureResponse,
 } from './delete-my-study-plan.feature'
 import {
+    GetMyStudyPlanMapFeature,
+    GetMyStudyPlanMapFeatureOutputSchema,
+    GetMyStudyPlanMapFeatureResponse,
+} from './get-my-study-plan-map.feature'
+import {
     GetMyStudyPlanFeature,
     GetMyStudyPlanFeatureOutputSchema,
     GetMyStudyPlanFeatureResponse,
@@ -82,6 +87,9 @@ class CreateMyStudyPlanOutput extends createZodDto(
     CreateMyStudyPlanFeatureOutputSchema,
 ) {}
 class GetMyStudyPlanOutput extends createZodDto(GetMyStudyPlanFeatureOutputSchema) {}
+class GetMyStudyPlanMapOutput extends createZodDto(
+    GetMyStudyPlanMapFeatureOutputSchema,
+) {}
 class UpdateMyStudyPlanInput extends createZodDto(
     UpdateMyStudyPlanFeatureInputSchema,
 ) {}
@@ -131,6 +139,19 @@ export class StudyPlansController {
             ListMyStudyPlansFeature,
             ListMyStudyPlansFeatureResponse
         >(new ListMyStudyPlansFeature(user.userId, workspaceId))
+    }
+
+    // Declared before `:planId`, which would otherwise take «map».
+    @Get('map')
+    @ZodResponse({ type: GetMyStudyPlanMapOutput })
+    async getMyStudyPlanMap(
+        @Param('workspaceId') workspaceId: string,
+        @CurrentUser() user: CurrentUserPayload,
+    ) {
+        return await this.bus.execute<
+            GetMyStudyPlanMapFeature,
+            GetMyStudyPlanMapFeatureResponse
+        >(new GetMyStudyPlanMapFeature(user.userId, workspaceId))
     }
 
     @Post()

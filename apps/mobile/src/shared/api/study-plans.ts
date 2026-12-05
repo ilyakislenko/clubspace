@@ -11,6 +11,7 @@ export type StudyPlanSummary =
 export type StudyPlan = ApiTypes.GetMyStudyPlanOutputOutput
 export type StudyPlanItem = StudyPlan["items"][number]
 export type StudyPlanItemInput = ApiTypes.AddMyStudyPlanItemInput
+export type StudyPlanMap = ApiTypes.GetMyStudyPlanMapOutputOutput
 
 const base = (workspaceId: string) => `/workspaces/${workspaceId}/me/study-plans`
 
@@ -18,6 +19,15 @@ export const listMyStudyPlans = async (params: { workspaceId: string }) => {
   return await getApiClient().request<ApiTypes.ListMyStudyPlansOutputOutput>({
     method: "get",
     url: base(params.workspaceId),
+  })
+}
+
+// «Карта планов»: every plan and the «Дальше → …» links between them, one
+// edge per ordered pair of plans.
+export const getMyStudyPlanMap = async (params: { workspaceId: string }) => {
+  return await getApiClient().request<StudyPlanMap>({
+    method: "get",
+    url: `${base(params.workspaceId)}/map`,
   })
 }
 
