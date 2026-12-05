@@ -7,7 +7,7 @@ import {
     wallClockToUtc,
 } from '../../features/attendance/attendance-utils'
 import { type Prisma, PrismaService } from '../../infrastructure/prisma'
-import { visibleUserWhere } from '../../shared/access/tester'
+import { loadClubTesterIds, visibleUserWhere } from '../../shared/access/tester'
 import { COACHING_ROLES } from '../../shared/decorators/roles.decorator'
 import { vocabularyForWorkspaceType } from '../../shared/utils/club-vocabulary'
 import { effectiveCapacity } from '../class-bookings/class-booking-rules'
@@ -116,8 +116,12 @@ export class AnalyticsSnapshotService {
         if (!ws) return
         // Earliest date any gym can need (UTC-12 is a day behind).
         const earliestYmd = addDaysYmd(localDateInTz(now, 'UTC'), -OCCURRENCE_HISTORY_DAYS - 1)
+        // Platform testers are left out of every figure, by id: a User join
+        // here planned on stale statistics ran for minutes (loadClubTesterIds).
+        const testerIds = await loadClubTesterIds(this.prisma, workspaceId)
+        const notTester = { notIn: testerIds }
 
-        const [staff, visitRows, slots, exceptions, rosterRows, sessions, bookings, classes] =
+        const [staff, allVisitRows, slots, exceptions, rosterRows, sessions, bookings, classes] =
             await Promise.all([
                 this.staffIds(workspaceId, ws.ownerId),
                 this.prisma.$queryRaw<
@@ -128,8 +132,7 @@ export class AnalyticsSnapshotService {
                            COUNT(*)::int AS "visits"
                     FROM "AttendanceRecord" r
                     JOIN "AttendanceSession" s ON s.id = r."sessionId"
-                    JOIN "User" u ON u.id = r."userId"
-                    WHERE r."workspaceId" = ${workspaceId}::uuid AND u."isTester" = false
+                    WHERE r."workspaceId" = ${workspaceId}::uuid
                     GROUP BY 1, 2
                 `,
                 this.prisma.groupScheduleSlot.findMany({
@@ -161,7 +164,7 @@ export class AnalyticsSnapshotService {
                 }),
                 this.prisma.groupMember.groupBy({
                     by: ['groupId'],
-                    where: { group: { workspaceId }, user: visibleUserWhere },
+                    where: { group: { workspaceId }, userId: notTester },
                     _count: { _all: true },
                 }),
                 this.prisma.attendanceSession.findMany({
@@ -172,14 +175,14 @@ export class AnalyticsSnapshotService {
                     },
                     select: {
                         occurrenceKey: true,
-                        records: { where: { user: visibleUserWhere }, select: { userId: true } },
+                        records: { where: { userId: notTester }, select: { userId: true } },
                     },
                 }),
                 this.prisma.dropInBooking.findMany({
                     where: {
                         workspaceId,
                         sessionDate: { gte: ymdToDbDate(earliestYmd) },
-                        user: visibleUserWhere,
+                        userId: notTester,
                     },
                     select: { occurrenceKey: true, userId: true },
                 }),
@@ -191,13 +194,14 @@ export class AnalyticsSnapshotService {
                         bookings: {
                             where: {
                                 status: { in: ['BOOKED', 'ATTENDED', 'NO_SHOW'] },
-                                user: visibleUserWhere,
+                                userId: notTester,
                             },
                             select: { userId: true },
                         },
                     },
                 }),
             ])
+        const visitRows = allVisitRows.filter((r) => !testerIds.includes(r.userId))
 
         const roster = new Map(rosterRows.map((r) => [r.groupId, r._count._all]))
         const present = new Map(

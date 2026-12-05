@@ -7,7 +7,9 @@
 // recipients, AI data) ANDs `visibleMemberWhere` (models with a `user`
 // relation) or `visibleUserWhere` (a `User` filter: `prisma.user.findMany`,
 // or a relation with another name — `{ student: visibleUserWhere }`). Raw SQL
-// joins "User" and adds `u."isTester" = false`. Reads about the caller
+// that already joins "User" adds `u."isTester" = false`; a bulk scan that
+// doesn't (history rebuilds) never adds the join — it excludes
+// `loadClubTesterIds` by id instead. Reads about the caller
 // himself (my groups, my progress, membership checks) never use it.
 import type { Prisma, PrismaService } from '../../infrastructure/prisma'
 import { TesterReadOnlyError } from '../errors/shared.errors'
@@ -19,6 +21,22 @@ export const visibleUserWhere = {
 export const visibleMemberWhere = {
     user: visibleUserWhere,
 } as const satisfies Prisma.WorkspaceMemberWhereInput
+
+// Bulk builds over a club's whole history (the analytics snapshot): there a
+// relation filter on User joins one more table into a large scan, and a plan
+// made on stale statistics (a club rebuilt seconds ago, as the demo reset
+// does) ran for minutes. Load the club's testers once and exclude them by id
+// (`userId: { notIn }`, or drop rows in code after a raw query) instead.
+export const loadClubTesterIds = async (
+    prisma: Pick<PrismaService, 'user'>,
+    workspaceId: string,
+): Promise<string[]> => {
+    const rows = await prisma.user.findMany({
+        where: { isTester: true, workspaceMemberships: { some: { workspaceId } } },
+        select: { id: true },
+    })
+    return rows.map((u) => u.id)
+}
 
 // Purchases and bookings (subscriptions, payments, class/PT bookings, event
 // registrations, drop-ins, autopay): the handler calls this for the invoker

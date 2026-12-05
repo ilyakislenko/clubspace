@@ -14,6 +14,7 @@ const makePrisma = () => {
             findMany: jest.fn(),
         },
         workspaceMember: { findMany: jest.fn() },
+        user: { findMany: jest.fn().mockResolvedValue([]) },
         $queryRaw: jest.fn(),
         groupScheduleSlot: { findMany: jest.fn().mockResolvedValue([]) },
         scheduleException: { findMany: jest.fn().mockResolvedValue([]) },
@@ -154,23 +155,35 @@ describe('AnalyticsSnapshotService.refreshHistory', () => {
         ])
     })
 
-    it('leaves platform testers out of visit spans, rosters, classes and bookings', async () => {
+    it('leaves platform testers out of visit spans, rosters, classes and bookings, by id', async () => {
         const prisma = makePrisma()
         prisma.workspaceMember.findMany.mockResolvedValue([])
-        prisma.$queryRaw.mockResolvedValue([])
+        prisma.user.findMany.mockResolvedValue([{ id: 't1' }])
+        prisma.$queryRaw.mockResolvedValue([
+            { userId: 'u1', groupId: 'g1', first: ago(10), last: ago(2), visits: 3 },
+            { userId: 't1', groupId: 'g1', first: ago(10), last: ago(2), visits: 5 },
+        ])
         await new AnalyticsSnapshotService(prisma as never).refreshHistory('ws', NOW)
-        expect(prisma.$queryRaw.mock.calls[0][0].join('?')).toContain('u."isTester" = false')
+        expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({
+            isTester: true,
+            workspaceMemberships: { some: { workspaceId: 'ws' } },
+        })
+        // No User join in the history scan (stale-statistics plans ran for minutes).
+        expect(prisma.$queryRaw.mock.calls[0][0].join('?')).not.toContain('"User"')
+        const spans = prisma.analyticsMemberGroupStat.createMany.mock.calls[0][0].data
+        expect(spans.map((s: { userId: string }) => s.userId)).toEqual(['u1'])
+        const notTester = { notIn: ['t1'] }
         expect(prisma.groupMember.groupBy.mock.calls[0][0].where).toEqual({
             group: { workspaceId: 'ws' },
-            user: { isTester: false },
+            userId: notTester,
         })
         expect(prisma.attendanceSession.findMany.mock.calls[0][0].select.records.where).toEqual({
-            user: { isTester: false },
+            userId: notTester,
         })
-        expect(prisma.dropInBooking.findMany.mock.calls[0][0].where.user).toEqual({ isTester: false })
-        expect(prisma.classOccurrence.findMany.mock.calls[0][0].select.bookings.where.user).toEqual({
-            isTester: false,
-        })
+        expect(prisma.dropInBooking.findMany.mock.calls[0][0].where.userId).toEqual(notTester)
+        expect(prisma.classOccurrence.findMany.mock.calls[0][0].select.bookings.where.userId).toEqual(
+            notTester,
+        )
     })
 })
 
