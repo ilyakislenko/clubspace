@@ -6,7 +6,7 @@ import {
     GetAttendanceSessionFeature,
     GetAttendanceSessionFeatureResponse,
 } from './get-session.feature'
-import { serializeSession } from './schemas'
+import { serializeSession, sessionAttendeeCountInclude } from './schemas'
 import { loadSessionForRead } from './session-access'
 
 @Feature(GetAttendanceSessionFeature)
@@ -38,7 +38,7 @@ export class GetAttendanceSessionHandler
         )
         const row = await this.prisma.attendanceSession.findUniqueOrThrow({
             where: { id: session.id },
-            include: { _count: { select: { records: true } } },
+            include: sessionAttendeeCountInclude,
         })
         return serializeSession(row)
     }

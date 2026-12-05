@@ -9,6 +9,7 @@ const BASE_ROW = {
     profilePhotoUrl: null,
     language: 'RU',
     isSuperAdmin: false,
+    isTester: false,
     createdAt: new Date('2026-06-30T00:00:00Z'),
 }
 
@@ -84,6 +85,7 @@ describe('updateMe', () => {
             dateOfBirth: null,
             language: 'RU',
             isSuperAdmin: false,
+            isTester: false,
             createdAt: '2026-06-30T00:00:00.000Z',
         })
     })

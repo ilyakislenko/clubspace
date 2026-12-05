@@ -5,6 +5,7 @@ import {
     DirectionRefSchema,
 } from '../../domains/directions/direction-ref'
 import type { Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { localDateInTz } from '../attendance/attendance-utils'
 import {
     GroupBookingModeSchema,
@@ -76,7 +77,8 @@ const groupListRowShape = {
             effectiveUntil: true,
         },
     },
-    _count: { select: { members: true } },
+    // Platform testers are never counted (shared/access/tester.ts).
+    _count: { select: { members: { where: visibleMemberWhere } } },
 } as const satisfies Prisma.GroupInclude
 
 type GroupListRowSource = Prisma.GroupGetPayload<{

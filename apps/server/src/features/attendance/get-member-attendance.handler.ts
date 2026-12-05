@@ -7,7 +7,7 @@ import {
     GetMemberAttendanceFeature,
     GetMemberAttendanceFeatureResponse,
 } from './get-member-attendance.feature'
-import { serializeSession } from './schemas'
+import { serializeSession, sessionAttendeeCountInclude } from './schemas'
 
 @Feature(GetMemberAttendanceFeature)
 export class GetMemberAttendanceHandler
@@ -40,7 +40,7 @@ export class GetMemberAttendanceHandler
                 where: rangeWhere,
                 include: {
                     session: {
-                        include: { _count: { select: { records: true } } },
+                        include: sessionAttendeeCountInclude,
                     },
                 },
                 orderBy: { markedAt: 'desc' },

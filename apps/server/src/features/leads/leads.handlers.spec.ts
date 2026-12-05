@@ -499,6 +499,7 @@ describe('leads handlers', () => {
                 userId: 'u1',
                 status: 'ACTIVE',
                 role: { name: 'user' },
+                user: { isTester: false },
             })
             expect(db.current()).toMatchObject({
                 convertedUserId: 'u1',

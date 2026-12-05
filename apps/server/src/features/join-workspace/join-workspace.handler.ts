@@ -88,6 +88,10 @@ export class JoinWorkspaceHandler
                 workspaceName: ws.name,
             }
         }
+        const user = await this.prisma.user.findUnique({
+            where: { id: invokerUserId },
+            select: { firstname: true, lastname: true, isTester: true },
+        })
         // Already in (or already asked, or turned down): just say so — such a
         // person is not asked for a name again.
         const existing = await this.joinRequests.findExisting(
@@ -95,11 +99,12 @@ export class JoinWorkspaceHandler
             ws,
         )
         // One exception: a request still waiting while the club now accepts
-        // without confirmation — requestMembership approves it below.
+        // without confirmation, or from a platform tester (always accepted,
+        // shared/access/tester.ts) — requestMembership approves it below.
         const upgradable =
             existing?.kind === 'existing' &&
             existing.status === 'INVITED' &&
-            ws.joinAutoApprove
+            (ws.joinAutoApprove || user?.isTester === true)
         if (existing && !upgradable) {
             return {
                 status: joinStatusOf(existing),
@@ -109,10 +114,6 @@ export class JoinWorkspaceHandler
             }
         }
 
-        const user = await this.prisma.user.findUnique({
-            where: { id: invokerUserId },
-            select: { firstname: true, lastname: true },
-        })
         if (
             !user?.firstname?.trim() &&
             (!payload.firstname || !payload.lastname)
@@ -146,7 +147,9 @@ export class JoinWorkspaceHandler
             audience: 'staff',
         })
 
-        if (outcome.kind === 'created') {
+        // The club's audit log is staff-facing: a tester's join stays out of
+        // it like everything else about him (shared/access/tester.ts).
+        if (outcome.kind === 'created' && user?.isTester !== true) {
             await this.audit.record({
                 action: 'member.joinByCode',
                 targetType: 'member',

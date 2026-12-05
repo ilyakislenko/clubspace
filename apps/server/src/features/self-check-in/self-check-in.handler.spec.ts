@@ -2,6 +2,7 @@ import { syncFirstVisitStartInTx } from '../../domains/subscriptions/first-visit
 import {
     BadRequestError,
     ForbiddenError,
+    TesterReadOnlyError,
 } from '../../shared/errors/shared.errors'
 import { syncLastAttendedAt } from '../attendance/last-attended'
 import { SelfCheckInFeature } from './self-check-in.feature'
@@ -64,6 +65,7 @@ const makePrisma = (opts: {
 } = {}) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const p: any = {
+        user: { findUnique: jest.fn().mockResolvedValue({ isTester: false }) },
         workspace: { findUnique: jest.fn().mockResolvedValue({ type: 'GRAPPLING' }) },
         attendanceSession: {
             findFirst: jest.fn().mockResolvedValue(
@@ -146,13 +148,18 @@ beforeEach(() => {
     leaderboard.invalidate.mockClear()
 })
 
-const run = (prisma: unknown, code = 'ABC234', subscriptionId?: string) =>
+const run = (
+    prisma: unknown,
+    code = 'ABC234',
+    subscriptionId?: string,
+    guardianId: string | null = null,
+) =>
     new SelfCheckInHandler(
         prisma as never,
         realtime as never,
         followUps as never,
         leaderboard as never,
-    ).execute(new SelfCheckInFeature({ code, subscriptionId }, 'w1', 'u1'))
+    ).execute(new SelfCheckInFeature({ code, subscriptionId }, 'w1', 'u1', guardianId))
 
 // [userId, usedSubscriptionId, consumedSubscriptionId] of the tagging statement.
 const tagged = (prisma: { $executeRaw: jest.Mock }) => {
@@ -161,6 +168,24 @@ const tagged = (prisma: { $executeRaw: jest.Mock }) => {
 }
 
 describe('selfCheckIn', () => {
+    it('refuses a platform tester before anything is written', async () => {
+        const prisma = makePrisma()
+        prisma.user.findUnique.mockResolvedValue({ isTester: true })
+        await expect(run(prisma)).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.attendanceRecord.createMany).not.toHaveBeenCalled()
+    })
+
+    it('refuses a tester guardian checking a child in', async () => {
+        const prisma = makePrisma()
+        prisma.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+            isTester: where.id === 'g1',
+        }))
+        await expect(run(prisma, 'ABC234', undefined, 'g1')).rejects.toBeInstanceOf(
+            TesterReadOnlyError,
+        )
+        expect(prisma.attendanceRecord.createMany).not.toHaveBeenCalled()
+    })
+
     it('starts a first-visit abonement from the check-in', async () => {
         const prisma = makePrisma({
             subs: [

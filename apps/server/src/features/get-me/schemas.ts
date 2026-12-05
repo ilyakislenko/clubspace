@@ -15,6 +15,10 @@ export const MeOutputSchema = z.object({
     // about platform power, and a super admin typically has no memberships at
     // all. Read from the DB, never from the client.
     isSuperAdmin: z.boolean(),
+    // Platform tester (shared/access/tester.ts): the apps hide every buy,
+    // book and personal-training button on it; the server refuses those
+    // actions with TESTER_READ_ONLY either way.
+    isTester: z.boolean(),
     createdAt: z.iso.datetime(),
 })
 export type MeOutput = z.infer<typeof MeOutputSchema>
@@ -29,6 +33,7 @@ export const ME_SELECT = {
     dateOfBirth: true,
     language: true,
     isSuperAdmin: true,
+    isTester: true,
     createdAt: true,
 } as const
 
@@ -41,6 +46,7 @@ export const serializeMe = (user: {
     dateOfBirth: Date | null
     language: string
     isSuperAdmin: boolean
+    isTester: boolean
     createdAt: Date
 }): MeOutput => ({
     id: user.id,
@@ -53,5 +59,6 @@ export const serializeMe = (user: {
         : null,
     language: user.language,
     isSuperAdmin: user.isSuperAdmin,
+    isTester: user.isTester,
     createdAt: user.createdAt.toISOString(),
 })

@@ -85,7 +85,8 @@ const services = () => ({
 describe('member actions go to the service as the acting member', () => {
     it('a guardian registers their child: the place is the child’s, the guardian pressed it', async () => {
         const { registrations } = services()
-        await new RegisterForEventHandler(registrations as never).execute(
+        const prisma = { user: { findUnique: jest.fn().mockResolvedValue({ isTester: false }) } }
+        await new RegisterForEventHandler(prisma as never, registrations as never).execute(
             new RegisterForEventFeature('w1', 'e1', 'child', 'parent'),
         )
         expect(registrations.register).toHaveBeenCalledWith({
@@ -102,6 +103,17 @@ describe('member actions go to the service as the acting member', () => {
             userId: 'child',
             registrationId: 'r1',
         })
+    })
+
+    it('a platform tester is refused before the service registers anything', async () => {
+        const { registrations } = services()
+        const prisma = { user: { findUnique: jest.fn().mockResolvedValue({ isTester: true }) } }
+        await expect(
+            new RegisterForEventHandler(prisma as never, registrations as never).execute(
+                new RegisterForEventFeature('w1', 'e1', 'tester', 'tester'),
+            ),
+        ).rejects.toMatchObject({ code: 'TESTER_READ_ONLY', statusCode: 403 })
+        expect(registrations.register).not.toHaveBeenCalled()
     })
 })
 

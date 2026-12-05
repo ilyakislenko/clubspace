@@ -49,7 +49,7 @@ export const DESKTOP_SIDEBAR_WIDTH = 244
 
 export function DesktopSidebar({ activeRoute }: { activeRoute?: string }) {
   const styles = useThemedStyles(makeStyles)
-  const { workspace, actingAs } = useAuth()
+  const { workspace, actingAs, isTester } = useAuth()
   const offlineDownloads = useOfflineDownloadsAllowed()
   // «Мои выплаты» needs the club's flag from the membership; only staff ask.
   const staff = !actingAs && canSeeClubInvite(workspace)
@@ -77,6 +77,7 @@ export function DesktopSidebar({ activeRoute }: { activeRoute?: string }) {
     // Inviting people is staff work, never a child profile's.
     staff,
     canSeeOwnPay,
+    isTester,
   )
 
   return (

@@ -6,6 +6,7 @@
 // Every tool builds its queries from here, so no tool can widen the scope.
 import type { AiAccess } from '../../domains/ai-assistant/ai-access'
 import type { Prisma } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { STAFF_ROLES } from '../../shared/decorators/roles.decorator'
 
 export class McpScope {
@@ -51,7 +52,8 @@ export class McpScope {
     }
 
     // The club's students: not the owner, not staff (the dashboard's rule),
-    // and for a direction manager only those training in a group of theirs.
+    // never a platform tester, and for a direction manager only those
+    // training in a group of theirs.
     students(): Prisma.WorkspaceMemberWhereInput {
         const ids = this.inDirections()
         return {
@@ -60,9 +62,10 @@ export class McpScope {
                 { role: { name: { in: [...STAFF_ROLES] } } },
                 { userId: this.access.ownerId },
             ],
-            ...(ids
-                ? {
-                      user: {
+            user: {
+                ...visibleUserWhere,
+                ...(ids
+                    ? {
                           groupMemberships: {
                               some: {
                                   group: {
@@ -71,9 +74,9 @@ export class McpScope {
                                   },
                               },
                           },
-                      },
-                  }
-                : {}),
+                      }
+                    : {}),
+            },
         }
     }
 

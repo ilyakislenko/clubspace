@@ -60389,6 +60389,9 @@
           "isSuperAdmin": {
             "type": "boolean"
           },
+          "isTester": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -60400,6 +60403,7 @@
           "email",
           "language",
           "isSuperAdmin",
+          "isTester",
           "createdAt"
         ],
         "additionalProperties": false
@@ -60461,6 +60465,9 @@
           "isSuperAdmin": {
             "type": "boolean"
           },
+          "isTester": {
+            "type": "boolean"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -60472,6 +60479,7 @@
           "email",
           "language",
           "isSuperAdmin",
+          "isTester",
           "createdAt"
         ],
         "additionalProperties": false

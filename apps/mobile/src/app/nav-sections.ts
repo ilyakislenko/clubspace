@@ -58,6 +58,8 @@ export type NavSection = {
   clubInviteOnly?: boolean
   /** Shown only to staff whose club shows them their payouts (`canSeeOwnPay`). */
   ownPayOnly?: boolean
+  /** A purchase/booking/check-in destination: hidden for platform testers. */
+  notForTesters?: boolean
   group: NavGroup
 }
 
@@ -78,6 +80,7 @@ export const visibleSections = (
   offlineDownloadsAllowed: boolean,
   canSeeInvite = false,
   canSeeOwnPay = false,
+  isTester = false,
 ): ShownNavSection[] =>
   sections
     .filter(
@@ -86,7 +89,8 @@ export const visibleSections = (
         (!section.alsoRequires || isFeatureOn(section.alsoRequires)) &&
         (!section.needsOfflineDownloads || offlineDownloadsAllowed) &&
         (!section.clubInviteOnly || canSeeInvite) &&
-        (!section.ownPayOnly || canSeeOwnPay),
+        (!section.ownPayOnly || canSeeOwnPay) &&
+        (!section.notForTesters || !isTester),
     )
     .map(({ label, shortLabel, ...rest }) => ({
       ...rest,
@@ -108,6 +112,7 @@ export const HOME_SECTIONS: readonly NavSection[] = [
   {
     route: "CheckIn",
     icon: "checkmark-circle-outline",
+    notForTesters: true,
     label: (v) => `Отметиться на ${v.session.prep}`,
     shortLabel: "Отметиться",
     feature: "attendance",

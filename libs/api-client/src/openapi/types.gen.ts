@@ -8036,6 +8036,7 @@ export type GetMeOutputOutput = {
     dateOfBirth?: string | null;
     language: string;
     isSuperAdmin: boolean;
+    isTester: boolean;
     createdAt: string;
 };
 
@@ -8054,6 +8055,7 @@ export type UpdateMeOutputOutput = {
     dateOfBirth?: string | null;
     language: string;
     isSuperAdmin: boolean;
+    isTester: boolean;
     createdAt: string;
 };
 

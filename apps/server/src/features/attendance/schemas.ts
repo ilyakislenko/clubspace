@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { DirectionRefSchema } from '../../domains/directions/direction-ref'
+import { visibleMemberWhere } from '../../shared/access/tester'
 
 // An abonement a visit is (or would be) spent on — domains/subscriptions/
 // visit-abonement.ts (toVisitAbonement). classesRemaining null = time-based
@@ -109,6 +110,13 @@ export const DeletedOutputSchema = z.object({ status: z.literal('deleted') })
 
 const toDateStr = (d: Date | null): string | null =>
     d ? d.toISOString().slice(0, 10) : null
+
+// `attendeeCount`: the session's marked visitors, platform testers never
+// counted (shared/access/tester.ts). Every read that serializes a session
+// includes it.
+export const sessionAttendeeCountInclude = {
+    _count: { select: { records: { where: visibleMemberWhere } } },
+} as const
 
 export const serializeSession = (s: {
     id: string

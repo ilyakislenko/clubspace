@@ -112,9 +112,10 @@ describe('ListGroupMembersHandler', () => {
         ])
         expect(olga.subscriptions).toEqual([])
         expect(olga.risk).toEqual({ reason: 'absent', text: 'не была 15 дней' })
-        // Only this group's students, by name, first page.
+        // Only this group's students (never a platform tester), by name,
+        // first page.
         expect(memberArgs()).toMatchObject({
-            where: { groupId: GROUP },
+            where: { groupId: GROUP, user: { isTester: false } },
             skip: 0,
             take: 50,
             orderBy: [
@@ -124,7 +125,7 @@ describe('ListGroupMembersHandler', () => {
             ],
         })
         expect(prisma.groupMember.count.mock.calls[0][0]).toEqual({
-            where: { groupId: GROUP },
+            where: { groupId: GROUP, user: { isTester: false } },
         })
         // Abonements and risk for the page only.
         expect(
@@ -154,6 +155,7 @@ describe('ListGroupMembersHandler', () => {
         await run({ q: 'иван петров' })
         const where = {
             groupId: GROUP,
+            user: { isTester: false },
             AND: userSearchWhere('иван петров').map((user) => ({ user })),
         }
         expect(memberArgs().where).toEqual(where)

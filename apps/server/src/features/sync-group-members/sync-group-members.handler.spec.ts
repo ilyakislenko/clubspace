@@ -107,6 +107,19 @@ describe('SyncGroupMembersHandler', () => {
         })
     })
 
+    it('never drops a platform tester the coach cannot see on the roster', async () => {
+        const { handler, tx } = build()
+        await run(handler, [])
+        // The diff starts from the visible roster only.
+        expect(tx.groupMember.findMany).toHaveBeenCalledWith({
+            where: { groupId: 'g1', group: { workspaceId: 'w1' }, user: { isTester: false } },
+            select: { userId: true },
+        })
+        expect(tx.groupMember.deleteMany).toHaveBeenCalledWith({
+            where: { groupId: 'g1', userId: { in: ['u2'] } },
+        })
+    })
+
     it('refuses a caller who cannot write the group', async () => {
         const { handler, prisma } = build({ denied: true })
         await expect(run(handler, ['u1'])).rejects.toBeInstanceOf(ForbiddenError)

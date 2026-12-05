@@ -1,6 +1,7 @@
 import { pseudonymFor } from '../../domains/ai-assistant/pseudonym'
 import { environment } from '../../environments/environment'
 import type { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { STAFF_ROLES } from '../../shared/decorators/roles.decorator'
 import type { KnownPerson } from './ai-chat-utils'
 
@@ -8,13 +9,14 @@ import type { KnownPerson } from './ai-chat-utils'
 // question before it goes to the AI model (pseudonymizeQuestion): the admin's
 // chat and the members' video answers. Out-of-scope people get a pseudonym
 // too: the chat's tools then refuse it, and the model never learns who it was.
+// Platform testers are nobody the club knows (shared/access/tester.ts).
 export const loadKnownPeople = async (
     prisma: PrismaService,
     club: { workspaceId: string; ownerId: string },
 ): Promise<KnownPerson[]> => {
     const [members, owner] = await Promise.all([
         prisma.workspaceMember.findMany({
-            where: { workspaceId: club.workspaceId },
+            where: { workspaceId: club.workspaceId, ...visibleMemberWhere },
             select: {
                 userId: true,
                 role: { select: { name: true } },

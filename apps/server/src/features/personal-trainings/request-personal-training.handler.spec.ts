@@ -1,6 +1,7 @@
 import {
     BadRequestError,
     NotFoundError,
+    TesterReadOnlyError,
 } from '../../shared/errors/shared.errors'
 import { RequestPersonalTrainingFeature } from './request-personal-training.feature'
 import { RequestPersonalTrainingHandler } from './request-personal-training.handler'
@@ -16,6 +17,7 @@ const person = (id: string, firstname: string) => ({
 })
 
 const makePrisma = () => ({
+    user: { findUnique: jest.fn().mockResolvedValue({ isTester: false }) },
     personalTrainingCoach: {
         findMany: jest.fn().mockResolvedValue([
             { userId: 'c1', user: { firstname: 'Bob', lastname: null, email: 'c1@x' } },
@@ -89,9 +91,10 @@ const run = (
     handler: RequestPersonalTrainingHandler,
     over: Record<string, unknown> = {},
     invoker = 'm1',
+    guardianId: string | null = null,
 ) =>
     handler.execute(
-        new RequestPersonalTrainingFeature(input(over) as never, 'w1', invoker),
+        new RequestPersonalTrainingFeature(input(over) as never, 'w1', invoker, guardianId),
     )
 
 describe('RequestPersonalTrainingHandler', () => {
@@ -102,6 +105,23 @@ describe('RequestPersonalTrainingHandler', () => {
         })
     })
     afterEach(() => jest.useRealTimers())
+
+    it('refuses a platform tester before anything is read or written', async () => {
+        const { handler, prisma } = build()
+        prisma.user.findUnique.mockResolvedValue({ isTester: true })
+        await expect(run(handler)).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.personalTrainingCoach.findMany).not.toHaveBeenCalled()
+        expect(prisma.personalTrainingRequest.create).not.toHaveBeenCalled()
+    })
+
+    it('refuses a tester guardian requesting for a child', async () => {
+        const { handler, prisma } = build()
+        prisma.user.findUnique.mockImplementation(async ({ where }) => ({
+            isTester: where.id === 'g1',
+        }))
+        await expect(run(handler, {}, 'm1', 'g1')).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.personalTrainingRequest.create).not.toHaveBeenCalled()
+    })
 
     it('refuses a request to yourself', async () => {
         const { handler, prisma } = build()

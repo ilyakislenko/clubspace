@@ -94,7 +94,7 @@ import { useMyReviews } from "../reviews/use-my-reviews"
 export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace, workspaces, actingAs } = useAuth()
+  const { workspace, workspaces, actingAs, isTester } = useAuth()
   const vocabulary = useVocabulary()
   const { sizeClass } = useResponsive()
   // The desktop web sidebar already shows whose profile this is.
@@ -422,6 +422,7 @@ export function HomeScreen({ navigation }: TabScreenProps<"Home">) {
   // Only around one of the member's classes, not all day (see checkInOpenNow);
   // hidden until the groups arrive, so it doesn't flash before the timetable.
   const checkIn = attendanceOn &&
+    !isTester &&
     !(groups.loading && !groups.data) &&
     showCheckInButton(workspace.roleName, myGroups) &&
     checkInOpenNow(

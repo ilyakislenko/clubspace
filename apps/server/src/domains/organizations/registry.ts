@@ -232,7 +232,8 @@ export const loadRegistry = async (
     const personIds = [...(await allConsentedPersonIds(prisma, p.organizationId))]
     if (personIds.length === 0) return { data: [], total: 0 }
 
-    const where: Prisma.Sql[] = []
+    // Platform testers are hidden from clubs and federations alike.
+    const where: Prisma.Sql[] = [Prisma.sql`u."isTester" = false`]
     const q = p.query.q?.trim()
     if (q) {
         const pattern = likePattern(q)
@@ -310,7 +311,7 @@ export const loadRegistryPerson = async (
             },
             {
                 latest: false,
-                where: [],
+                where: [Prisma.sql`u."isTester" = false`],
                 orderBy: Prisma.sql`pr."awardedAt" DESC, pr.id DESC`,
             },
         ),

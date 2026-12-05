@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { ymdToDbDate } from '../../../domains/subscriptions/freeze-dates'
+import { visibleUserWhere } from '../../../shared/access/tester'
 import { capResult, defineTool, McpToolError, pageInput, paginate } from '../mcp-tool'
 import {
     assertDirectionArg,
@@ -170,6 +171,7 @@ export const upcomingGradingsTool = defineTool({
                 gym: { select: { name: true } },
                 ladder: { select: { name: true, direction: { select: { name: true } } } },
                 candidates: {
+                    where: { user: visibleUserWhere },
                     orderBy: { createdAt: 'asc' },
                     select: {
                         stripes: true,

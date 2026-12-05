@@ -1,4 +1,5 @@
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { displayName, ExpectedAttendee } from './schemas'
 
 // What buildRoster fills in for every row in one batch (it owns the
@@ -21,11 +22,13 @@ export type ExpectedSessionLike = {
 }
 
 // A booking only counts while its booker is still an active member of the
-// club. Shared with the schedule's guest count so the two always agree.
+// club, and never a platform tester's (hidden from the club). Shared with the
+// schedule's guest count so the two always agree.
 export const activeBookerWhere = (workspaceId: string) => ({
     workspaceMemberships: {
         some: { workspaceId, status: 'ACTIVE' as const },
     },
+    ...visibleUserWhere,
 })
 
 // Members of other groups who booked this scheduled class («Приду на
@@ -66,7 +69,11 @@ export const loadExpectedAttendees = async (
     // place are its list, like a «Запись на занятие» class.
     if (s.workspaceEventId) {
         const places = await prisma.eventRegistration.findMany({
-            where: { eventId: s.workspaceEventId, status: 'BOOKED' },
+            where: {
+                eventId: s.workspaceEventId,
+                status: 'BOOKED',
+                user: visibleUserWhere,
+            },
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             select: {
                 userId: true,
@@ -115,6 +122,7 @@ export const loadExpectedAttendees = async (
                 occurrenceKey: s.occurrenceKey,
             },
             status: { in: ['BOOKED', 'ATTENDED', 'NO_SHOW'] },
+            user: visibleUserWhere,
         },
         orderBy: { createdAt: 'asc' },
         select: {

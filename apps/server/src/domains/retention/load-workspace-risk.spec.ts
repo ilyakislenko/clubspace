@@ -70,7 +70,7 @@ describe('loadWorkspaceRisk', () => {
         expect(prisma.workspaceMember.findMany).not.toHaveBeenCalled()
     })
 
-    it('scopes every query to the workspace and excludes the owner and staff', async () => {
+    it('scopes every query to the workspace and excludes the owner, staff and testers', async () => {
         const prisma = make({ members: [member('a')] })
         await run(prisma)
         expect(prisma.workspaceMember.findMany.mock.calls[0][0].where).toEqual({
@@ -78,7 +78,7 @@ describe('loadWorkspaceRisk', () => {
             status: 'ACTIVE',
             role: { name: 'user' },
             userId: { not: 'owner' },
-            user: { deletedAt: null },
+            user: { deletedAt: null, isTester: false },
         })
         // The all-time visit bounds only scan the members in scope.
         expect(prisma.attendanceRecord.groupBy.mock.calls[0][0].where).toEqual({

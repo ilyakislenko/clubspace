@@ -46,7 +46,7 @@ export function PersonalTrainingsScreen() {
   const navigation = useNavigation<AppNavigation>()
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace } = useAuth()
+  const { workspace, isTester } = useAuth()
   const { coach, personalSession } = useVocabulary()
   const workspaceId = workspace?.workspaceId
   const [toggling, setToggling] = useState(false)
@@ -148,7 +148,7 @@ export function PersonalTrainingsScreen() {
       )}
       {/* A coach who runs personal sessions answers requests first; booking
           one with somebody else is the small link under the list. */}
-      {canOffer ? null : coachesAvailable > 0 ? (
+      {canOffer || isTester ? null : coachesAvailable > 0 ? (
         <Pressable
           onPress={() => navigation.navigate("PersonalTrainingRequest")}
           accessibilityRole="button"
@@ -217,7 +217,7 @@ export function PersonalTrainingsScreen() {
             side={side}
             main={main}
           />
-          {canOffer && coachesAvailable > 0 && (
+          {canOffer && !isTester && coachesAvailable > 0 && (
             <Pressable
               onPress={() => navigation.navigate("PersonalTrainingRequest")}
               accessibilityRole="button"

@@ -52,6 +52,7 @@ export class ListBirthdaysTodayHandler
             workspaceId: f.workspaceId,
             ymd: date,
             userIds: scopedIds,
+            listed: true,
         })
         if (people.length === 0) return { date, members: [] }
 

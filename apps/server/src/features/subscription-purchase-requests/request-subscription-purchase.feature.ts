@@ -16,6 +16,9 @@ export class RequestSubscriptionPurchaseFeature {
         readonly workspaceId: string,
         // The holder (the child under X-Act-As).
         readonly invokerUserId: string,
+        // The signed-in guardian under X-Act-As (null otherwise): a tester
+        // may not buy for a child either.
+        readonly guardianId: string | null,
     ) {}
 }
 export type RequestSubscriptionPurchaseFeatureResponse = z.infer<

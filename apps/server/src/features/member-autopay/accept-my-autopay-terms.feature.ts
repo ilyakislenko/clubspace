@@ -18,6 +18,9 @@ export class AcceptMyAutopayTermsFeature {
         readonly workspaceId: string,
         readonly autopayId: string,
         readonly invokerUserId: string,
+        // The signed-in guardian under X-Act-As (null otherwise): a tester
+        // may not re-arm a child's autopay either.
+        readonly guardianId: string | null,
     ) {}
 }
 export type AcceptMyAutopayTermsFeatureResponse = z.infer<

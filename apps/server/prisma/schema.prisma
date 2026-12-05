@@ -352,6 +352,12 @@ model User {
   // Created by the demo generator. Demo fixed-code sign-in and the reset only
   // ever act on accounts with this flag.
   isDemo       Boolean @default(false)
+  // Platform «тестировщик»: uses every club he is a member of like a student
+  // (courses, videos, own plans and notes) but is hidden from coaches,
+  // students and club admins (shared/access/tester.ts → visibleMemberWhere)
+  // and refused on every purchase or booking (TESTER_READ_ONLY). Set in the DB
+  // only — there is no platform users area.
+  isTester     Boolean @default(false)
 
   firstname       String?
   lastname        String?

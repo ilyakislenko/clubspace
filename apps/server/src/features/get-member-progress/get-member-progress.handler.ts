@@ -12,7 +12,10 @@ import {
     memberGuardiansSelect,
     serializeMemberGuardians,
 } from '../dependents/schemas'
-import { serializeSession } from '../attendance/schemas'
+import {
+    serializeSession,
+    sessionAttendeeCountInclude,
+} from '../attendance/schemas'
 import {
     GetMemberProgressFeature,
     GetMemberProgressFeatureResponse,
@@ -179,7 +182,7 @@ export class GetMemberProgressHandler
                 where: { workspaceId, userId },
                 include: {
                     session: {
-                        include: { _count: { select: { records: true } } },
+                        include: sessionAttendeeCountInclude,
                     },
                 },
                 orderBy: { markedAt: 'desc' },

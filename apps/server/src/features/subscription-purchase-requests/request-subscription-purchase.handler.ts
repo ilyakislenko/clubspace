@@ -4,6 +4,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 import { NotificationProducerService } from '../../domains/notifications/services/notification-producer.service'
 import { RealtimeEmitter } from '../../domains/realtime/realtime-emitter.service'
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import {
     BadRequestError,
     ConflictError,
@@ -54,6 +55,8 @@ export class RequestSubscriptionPurchaseHandler
     ) {}
 
     async execute(f: RequestSubscriptionPurchaseFeature) {
+        await assertNotTester(this.prisma, f.invokerUserId)
+        if (f.guardianId) await assertNotTester(this.prisma, f.guardianId)
         const { workspace, member } = await loadBuyer(this.prisma, {
             workspaceId: f.workspaceId,
             userId: f.invokerUserId,

@@ -47,7 +47,7 @@ export class SelfCheckInController {
         return await this.bus.execute<
             SelfCheckInFeature,
             SelfCheckInFeatureResponse
-        >(new SelfCheckInFeature(body, workspaceId, user.userId))
+        >(new SelfCheckInFeature(body, workspaceId, user.userId, user.guardianId ?? null))
     }
 
     // What the check-in would be spent on, before the member confirms.

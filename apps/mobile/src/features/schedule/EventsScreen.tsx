@@ -105,7 +105,7 @@ function EventRegistrationBlock({
 }) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace } = useAuth()
+  const { workspace, isTester } = useAuth()
   const { showToast } = useToast()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -121,7 +121,8 @@ function EventRegistrationBlock({
   const canPayOnline =
     mine?.status === "BOOKED" && !mine.isPaid && reg.onlinePayment
 
-  if (!signsUp) {
+  // A platform tester sees the event but can't sign up or pay.
+  if (!signsUp || isTester) {
     return (
       <View style={styles.regBlock}>
         <Text style={styles.regPrice}>

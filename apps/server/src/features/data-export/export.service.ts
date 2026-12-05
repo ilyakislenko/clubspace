@@ -15,6 +15,7 @@ import {
     LEAD_STATUS_LABELS,
 } from '../../domains/leads/lead-rules'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { RbacService } from '../../shared/services/rbac.service'
 import { toCsv } from '../../shared/utils/csv'
 import { type DayRange, localDayRange } from '../../shared/utils/local-day-range'
@@ -65,12 +66,12 @@ export class ExportService {
     // abonements. Ordered oldest-first (join order). One row per member (it's
     // a roster): a member holding several current abonements gets them all in
     // the abonement columns, «; »-joined, ending soonest first — a member with
-    // one exports exactly as before.
+    // one exports exactly as before. Platform testers are not the club's.
     async membersCsv(workspaceId: string): Promise<string> {
         const now = new Date()
         const tz = await this.clubTz(workspaceId)
         const members = await this.prisma.workspaceMember.findMany({
-            where: { workspaceId },
+            where: { workspaceId, ...visibleMemberWhere },
             select: {
                 status: true,
                 accessUntil: true,
@@ -136,6 +137,7 @@ export class ExportService {
         const records = await this.prisma.attendanceRecord.findMany({
             where: {
                 workspaceId,
+                ...visibleMemberWhere,
                 ...(startAt ? { session: { startAt } } : {}),
             },
             select: {

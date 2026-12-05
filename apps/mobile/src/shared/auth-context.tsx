@@ -98,6 +98,11 @@ type AuthContextValue = {
    * loaded (offline with nothing cached) — the previous profile stays.
    */
   switchProfile: (dependentId: string | null) => Promise<void>
+  /**
+   * Platform tester (GET /me `isTester`): a normal student who can't buy or
+   * book anything — purchase/booking/check-in CTAs are not rendered.
+   */
+  isTester: boolean
 }
 
 type SignOutOptions = { wipeLocal?: boolean; forced?: boolean }
@@ -120,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [workspace, setWorkspace] = useState<WorkspaceSummary | null>(null)
   const [consent, setConsent] = useState<MyConsent | null>(null)
   const [actingAs, setActingAs] = useState<ActingAs | null>(null)
+  const [isTester, setIsTester] = useState(false)
   const [dependents, setDependents] = useState<MyDependent[]>([])
 
   const ownerChecked = useRef(false)
@@ -149,6 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.warn("[auth] clearAuthTokens failed during sign-out", error)
       }
       ownerChecked.current = false
+      setIsTester(false)
       const profiles = [
         null,
         ...knownProfiles.current,
@@ -260,7 +267,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Always the signed-in guardian's id, never a child's.
       if (!ownerChecked.current) {
         try {
-          await reconcileLocalOwner((await fetchSignedInUser()).id)
+          const me = await fetchSignedInUser()
+          setIsTester(me.isTester)
+          await reconcileLocalOwner(me.id)
           ownerChecked.current = true
         } catch {
           /* offline — retried on the next refresh */
@@ -440,6 +449,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       actingAs,
       dependents,
       switchProfile,
+      isTester,
     }),
     [
       ready,
@@ -454,6 +464,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       actingAs,
       dependents,
       switchProfile,
+      isTester,
     ],
   )
 

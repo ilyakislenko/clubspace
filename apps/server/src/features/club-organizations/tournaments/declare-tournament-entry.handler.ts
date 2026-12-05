@@ -12,6 +12,7 @@ import { loadDivisionCriteria, loadEntryViews } from '../../../domains/tournamen
 import { declareEntry } from '../../../domains/tournaments/tournament-store'
 import { RealtimeEmitter } from '../../../domains/realtime/realtime-emitter.service'
 import { PrismaService } from '../../../infrastructure/prisma'
+import { assertNotTester } from '../../../shared/access/tester'
 import { BadRequestError, NotFoundError } from '../../../shared/errors/shared.errors'
 import { RbacService } from '../../../shared/services/rbac.service'
 import { isClubStaff } from '../events/club-org-events'
@@ -42,6 +43,11 @@ export class DeclareTournamentEntryHandler
     async execute(f: DeclareTournamentEntryFeature) {
         const targetId = f.payload.userId ?? f.invokerUserId
         const byCoach = targetId !== f.invokerUserId
+        // A platform tester never enters himself (or a child he acts for).
+        if (!byCoach) {
+            await assertNotTester(this.prisma, f.invokerUserId)
+            if (f.guardianId) await assertNotTester(this.prisma, f.guardianId)
+        }
         const staff = await isClubStaff(this.prisma, f.workspaceId, f.invokerUserId, f.roleName)
         const { tournament: t } = await loadClubTournament(this.prisma, {
             workspaceId: f.workspaceId,

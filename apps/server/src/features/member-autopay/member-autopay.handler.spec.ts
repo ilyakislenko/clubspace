@@ -7,6 +7,7 @@ import {
     ConflictError,
     ForbiddenError,
     NotFoundError,
+    TesterReadOnlyError,
 } from '../../shared/errors/shared.errors'
 import { AUTOPAY_CONSENT_VERSION } from '../../domains/autopay/autopay-consent'
 import { RbacService } from '../../shared/services/rbac.service'
@@ -142,6 +143,7 @@ const make = (o: { rows?: Agreement[]; member?: boolean; failures?: unknown[] } 
             findMany: jest
                 .fn()
                 .mockResolvedValue([{ id: 'hc1', firstname: 'Олег', lastname: 'Тренеров', email: null }]),
+            findUnique: jest.fn().mockResolvedValue({ isTester: false }),
         },
     }
     // The agreements writer: cancelling is its job (token wipe, audit, notice).
@@ -324,6 +326,7 @@ describe('acceptMyAutopayTerms', () => {
         m: ReturnType<typeof make>,
         payload: Partial<{ amount: number; durationDays: number; classCount: number | null; consentVersion: string }> = {},
         userId = 'u1',
+        guardianId: string | null = null,
     ) =>
         new AcceptMyAutopayTermsHandler(m.prisma as never, m.audit as never).execute(
             new AcceptMyAutopayTermsFeature(
@@ -331,10 +334,28 @@ describe('acceptMyAutopayTerms', () => {
                 'w1',
                 'a1',
                 userId,
+                guardianId,
             ),
         )
     const risen = (over: Partial<Agreement> = {}) =>
         make({ rows: [agreement({ plan: { ...PLAN, price: 4500 }, ...over })] })
+
+    it('refuses a platform tester before the agreement is touched', async () => {
+        const m = risen({ status: 'NEEDS_ACTION', needsActionReason: 'TERMS_CHANGED' })
+        m.prisma.user.findUnique.mockResolvedValue({ isTester: true })
+        await expect(accept(m)).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(m.prisma.memberAutopay.updateMany).not.toHaveBeenCalled()
+        expect(m.audit.record).not.toHaveBeenCalled()
+    })
+
+    it("refuses a tester guardian re-arming a child's autopay", async () => {
+        const m = risen({ status: 'NEEDS_ACTION', needsActionReason: 'TERMS_CHANGED' })
+        m.prisma.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+            isTester: where.id === 'g1',
+        }))
+        await expect(accept(m, {}, 'u1', 'g1')).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(m.prisma.memberAutopay.updateMany).not.toHaveBeenCalled()
+    })
 
     it('accepts the rise the screen showed and lifts a TERMS_CHANGED stop', async () => {
         const m = risen({ status: 'NEEDS_ACTION', needsActionReason: 'TERMS_CHANGED', failedAttempts: 1 })

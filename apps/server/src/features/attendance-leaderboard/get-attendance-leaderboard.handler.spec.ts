@@ -131,6 +131,25 @@ describe('getAttendanceLeaderboard', () => {
         expect(out.entries.map((e) => e.userId)).toEqual(['a'])
     })
 
+    it('never ranks a platform tester, who still sees his own count', async () => {
+        // The roster query drops testers, so the tester is not among members.
+        const prisma = makePrisma({
+            counts: [
+                { userId: 'a', n: 4 },
+                { userId: 'me', n: 6 },
+            ],
+            members: [user('a', 'Ann')],
+        })
+        const out = await run(prisma)
+        expect(prisma.workspaceMember.findMany.mock.calls[0][0].where).toEqual({
+            workspaceId: 'w1',
+            status: 'ACTIVE',
+            user: { isTester: false },
+        })
+        expect(out.entries.map((e) => e.userId)).toEqual(['a'])
+        expect(out.me).toMatchObject({ checkins: 6, rank: null })
+    })
+
     it('never exposes an e-mail: nameless members show a neutral label, full names are abbreviated', async () => {
         const nameless = {
             ...user('a', ''),

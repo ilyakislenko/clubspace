@@ -112,12 +112,17 @@ describe('listAwaitingPayment', () => {
         const { prisma, result } = run([], { payload: { curPage: 3, perPage: 20 } })
         expect(await result).toMatchObject({ curPage: 3, perPage: 20 })
         const args = prisma.subscription.findMany.mock.calls[0][0]
-        expect(args.where).toEqual(awaitingPaymentWhere('w1'))
+        // Never a platform tester's abonement.
+        expect(args.where).toEqual({
+            ...awaitingPaymentWhere('w1'),
+            workspaceMember: { user: { isTester: false } },
+        })
         expect(args.where).toEqual({
             workspaceId: 'w1',
             NOT: { workspaceMemberId: null },
             isPaid: false,
             status: { in: ['ACTIVE', 'EXPIRED'] },
+            workspaceMember: { user: { isTester: false } },
         })
         expect(prisma.subscription.count).toHaveBeenCalledWith({
             where: args.where,
@@ -146,6 +151,7 @@ describe('listAwaitingPayment', () => {
                             },
                         },
                     },
+                    { user: { isTester: false } },
                     {},
                 ],
             },
@@ -163,10 +169,10 @@ describe('listAwaitingPayment', () => {
         }
         expect(prisma.subscription.findMany.mock.calls[0][0].where).toEqual({
             ...awaitingPaymentWhere('w1'),
-            workspaceMember: inGroup,
+            workspaceMember: { AND: [{ user: { isTester: false } }, inGroup] },
         })
         expect(
-            prisma.workspaceMember.count.mock.calls[0][0].where.AND[2],
+            prisma.workspaceMember.count.mock.calls[0][0].where.AND[3],
         ).toEqual(inGroup)
         // «Автоплатёж не прошёл» follows the same filter, among current members.
         expect(prisma.memberAutopay.findMany.mock.calls[0][0].where.user).toEqual({

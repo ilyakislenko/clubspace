@@ -121,6 +121,19 @@ export class XHandler implements IFeatureHandler<XFeature, XFeatureResponse> {
   `domains/subscriptions/renewal-rules.ts` (the glossary in
   `docs/design/2026-11-08-admin-cleanup.md` B2). A new screen or report reuses those functions;
   never write its own `where` for «students», «active», «awaiting payment» or «renewal due».
+- **Platform testers (`User.isTester`)** are hidden from the club and never buy or book
+  (`shared/access/tester.ts`). A read that lists or counts *other people* of a club (rosters,
+  attendance, analytics, leaderboards, feeds, pickers, recipients, AI data) ANDs
+  `visibleMemberWhere` (a `user` relation) / `visibleUserWhere` (a `User` filter; raw SQL already
+  joining `"User"` adds `u."isTester" = false`; a bulk scan without that join — the analytics
+  history rebuild — never adds one, it excludes `loadClubTesterIds` by id: an extra `User` join
+  planned on stale statistics after the demo reset ran for minutes) — `memberRosterWhere` /
+  `studentWhere` already do. Reads about the
+  caller himself never filter. A member-initiated purchase or booking handler calls
+  `await assertNotTester(this.prisma, invokerUserId)` first (403 `TESTER_READ_ONLY`); clients
+  hide those buttons on `me.isTester`. A tester's join request is accepted at once, silently
+  (`JoinRequestService.requestMembership`). The flag is set in the DB only
+  (`UPDATE "User" SET "isTester" = true WHERE email = …`) — there is no platform users area.
 - **Call list cache:** a write that changes who is on «Кому позвонить» (contact logged,
   membership removed) calls `CallListCacheService.invalidate(workspaceId)`; everything else
   waits out the 60 s TTL.

@@ -46,6 +46,8 @@ describe('loadExpectedAttendees', () => {
                 workspaceMemberships: {
                     some: { workspaceId: 'w1', status: 'ACTIVE' },
                 },
+                // A platform tester never shows up as a guest.
+                isTester: false,
             },
         })
         expect(args.orderBy).toEqual({ createdAt: 'asc' })
@@ -129,6 +131,7 @@ describe('loadExpectedAttendees', () => {
         expect(p.eventRegistration.findMany.mock.calls[0][0].where).toEqual({
             eventId: 'e1',
             status: 'BOOKED',
+            user: { isTester: false },
         })
         expect(p.dropInBooking.findMany).not.toHaveBeenCalled()
     })

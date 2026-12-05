@@ -4,17 +4,21 @@
 // the ClubSpace bill starts from these filters, so two screens can only differ
 // by an extra condition their label names.
 import type { Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 
 // «Участники»: everyone on the club's roster — students, staff and the owner's
-// own row — except pending invitations (they live in «Ожидают приглашения»).
+// own row — except pending invitations (they live in «Ожидают приглашения»)
+// and platform testers (hidden from the club, shared/access/tester.ts).
 export const memberRosterWhere = (workspaceId: string): Prisma.WorkspaceMemberWhereInput => ({
     workspaceId,
     status: { not: 'INVITED' },
+    ...visibleMemberWhere,
 })
 
 // «Ученики»: active memberships (not pending, suspended or blocked) with the
 // student role (dependents included); the owner and staff (coach, head coach,
-// admin) never count. A deleted account has no membership left (purgeAccount).
+// admin) never count, nor do platform testers. A deleted account has no
+// membership left (purgeAccount).
 export const studentWhere = (
     workspaceId: string,
     ownerId: string,
@@ -23,6 +27,7 @@ export const studentWhere = (
     status: 'ACTIVE',
     role: { name: 'user' },
     userId: { not: ownerId },
+    ...visibleMemberWhere,
 })
 
 // The students of one view: the club, or the part of it a coach or a filter

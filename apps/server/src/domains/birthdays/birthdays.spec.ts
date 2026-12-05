@@ -99,4 +99,17 @@ describe('loadBirthdayMembers', () => {
         })
         expect(findMany.mock.calls[0][0].where.userId).toEqual({ in: ['a'] })
     })
+
+    it('hides platform testers from the staff list, not from the greeting', async () => {
+        const findMany = jest.fn().mockResolvedValue([])
+        const prisma = { workspaceMember: { findMany } } as never
+        await loadBirthdayMembers(prisma, { workspaceId: 'w1', ymd: '2026-05-04', listed: true })
+        await loadBirthdayMembers(prisma, { workspaceId: 'w1', ymd: '2026-05-04' })
+        expect(findMany.mock.calls[0][0].where.user).toEqual({
+            status: 'ACTIVE',
+            dateOfBirth: { not: null },
+            isTester: false,
+        })
+        expect(findMany.mock.calls[1][0].where.user).not.toHaveProperty('isTester')
+    })
 })

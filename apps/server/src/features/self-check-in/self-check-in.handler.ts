@@ -7,6 +7,7 @@ import {
     type VisitAbonement,
 } from '../../domains/subscriptions/visit-abonement'
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import { BadRequestError } from '../../shared/errors/shared.errors'
 import { loadClubVocabulary } from '../../shared/utils/club-vocabulary'
 import { LeaderboardCacheService } from '../attendance-leaderboard/leaderboard-cache.service'
@@ -37,7 +38,9 @@ export class SelfCheckInHandler
         private readonly leaderboard: LeaderboardCacheService,
     ) {}
 
-    async execute({ payload, workspaceId, userId }: SelfCheckInFeature) {
+    async execute({ payload, workspaceId, userId, guardianId }: SelfCheckInFeature) {
+        await assertNotTester(this.prisma, userId)
+        if (guardianId) await assertNotTester(this.prisma, guardianId)
         const now = new Date()
         const { session, visits, candidates, ranked } =
             await loadSelfCheckInSession(this.prisma, {
