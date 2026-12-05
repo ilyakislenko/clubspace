@@ -103,6 +103,19 @@ export class UserBlockedError extends DefaultError {
     }
 }
 
+// A platform tester (User.isTester) tried to buy or book something: testers
+// use a club like a student but never take part in its money or schedule.
+// Clients hide those buttons on `me.isTester`; this is the server's refusal.
+export class TesterReadOnlyError extends DefaultError {
+    constructor() {
+        super({
+            message: 'Тестировщик не может покупать и записываться',
+            code: 'TESTER_READ_ONLY',
+            statusCode: 403,
+        })
+    }
+}
+
 // The signed-in user has not accepted the current edition of the personal-data
 // consent. Clients show the blocking consent screen on this code.
 export class ConsentRequiredError extends DefaultError {

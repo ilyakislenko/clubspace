@@ -267,6 +267,11 @@ describe('«ИИ-ассистент» chat handlers', () => {
                 workspaceId: 'w1',
                 userId: 'admin',
             })
+            // Chips name students of the scope only, never a platform tester.
+            const [students] = s.prisma.workspaceMember.findMany.mock.calls.find(
+                ([q]: [{ select: Record<string, unknown> }]) => !('role' in q.select),
+            )
+            expect(students.where.AND[0].user).toEqual({ isTester: false })
         })
 
         it('another staff member’s or a missing conversation is a 404', async () => {
@@ -378,6 +383,11 @@ describe('«ИИ-ассистент» chat handlers', () => {
             expect(sent).toContain('Неизвестный инструмент: nope')
             expect(sent).toContain('Аргументы должны быть JSON-объектом')
             expect(sent).toContain('Некорректные аргументы')
+            // Platform testers are nobody the club knows: not pseudonymized, not resolvable.
+            const [known] = s.prisma.workspaceMember.findMany.mock.calls.find(
+                ([q]: [{ select: Record<string, unknown> }]) => 'role' in q.select,
+            )
+            expect(known.where).toEqual({ workspaceId: 'w1', user: { isTester: false } })
 
             // Saved and counted.
             expect(s.prisma.aiChatConversation.create.mock.calls[0][0].data).toMatchObject({

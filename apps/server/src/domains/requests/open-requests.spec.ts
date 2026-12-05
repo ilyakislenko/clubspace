@@ -34,14 +34,19 @@ const headCoach = () => viewer({ clubAdmin: false })
 const coach = () => viewer({ clubWide: false, clubAdmin: false })
 
 describe('pendingJoinWhere', () => {
-    it('a club admin decides every applicant', () => {
-        expect(pendingJoinWhere(clubAdmin())).toEqual({ workspaceId: 'w1', status: 'INVITED' })
+    it('a club admin decides every applicant, never a platform tester', () => {
+        expect(pendingJoinWhere(clubAdmin())).toEqual({
+            workspaceId: 'w1',
+            status: 'INVITED',
+            user: { isTester: false },
+        })
     })
 
     it('a head coach never sees a pending staff applicant', () => {
         expect(pendingJoinWhere(headCoach())).toEqual({
             workspaceId: 'w1',
             status: 'INVITED',
+            user: { isTester: false },
             role: { name: { notIn: ['admin', 'head_coach', 'coach'] } },
         })
     })
@@ -62,6 +67,7 @@ describe('pendingFreezeWhere', () => {
                 OR: [{ endDate: null }, { endDate: { gt: NOW } }],
                 workspaceMember: { status: 'ACTIVE' },
             },
+            user: { isTester: false },
         })
     })
 
@@ -70,6 +76,7 @@ describe('pendingFreezeWhere', () => {
         expect(where).toMatchObject({
             userId: { not: 'me' },
             user: {
+                isTester: false,
                 groupMemberships: {
                     some: {
                         group: {
@@ -99,6 +106,7 @@ describe('pendingPurchaseWhere', () => {
             status: 'PENDING',
             user: {
                 workspaceMemberships: { some: { workspaceId: 'w1', status: 'ACTIVE' } },
+                isTester: false,
             },
         })
     })
@@ -110,6 +118,7 @@ describe('pendingPurchaseWhere', () => {
             userId: { not: 'me' },
             user: {
                 workspaceMemberships: { some: { workspaceId: 'w1', status: 'ACTIVE' } },
+                isTester: false,
                 groupMemberships: {
                     some: {
                         group: {
@@ -171,6 +180,7 @@ describe('openPersonalTrainingWhere', () => {
             status: 'PENDING_COACH',
             options: { some: { proposedBy: 'member', startAt: { gt: NOW } } },
             memberId: { not: 'me' },
+            member: { isTester: false },
             coachId: 'me',
         })
         expect(openPersonalTrainingWhere(clubAdmin(), NOW)).not.toHaveProperty('coachId')
@@ -229,6 +239,7 @@ describe('openVideoReviewWhere', () => {
             status: 'open',
             clip: { status: { in: ['uploaded', 'processing', 'ready'] } },
             memberUserId: { not: 'me' },
+            member: { isTester: false },
         })
         expect(v.ownGroupMemberIds).not.toHaveBeenCalled()
     })
@@ -236,6 +247,7 @@ describe('openVideoReviewWhere', () => {
     it('a coach: own groups plus members no group coach looks after', async () => {
         expect(await openVideoReviewWhere(coach())).toMatchObject({
             memberUserId: { not: 'me' },
+            member: { isTester: false },
             OR: [
                 { memberUserId: { in: ['s1', 's2'] } },
                 {

@@ -10,6 +10,10 @@ export interface CurrentUserPayload {
     // PLATFORM_ADMIN_MFA_REQUIRED is on: an ordinary user here, and
     // SuperAdminGuard answers PLATFORM_MFA_REQUIRED instead of a plain 403.
     superAdminMfaMissing?: boolean
+    // Platform tester (User.isTester) — hidden from the club, never buys or
+    // books (shared/access/tester.ts). False while a guardian acts for a
+    // dependent: the dependent is the effective user.
+    isTester: boolean
     // The signed-in guardian while they act for a dependent (X-Act-As); then
     // `userId` is the dependent's. Null/absent otherwise.
     guardianId?: string | null

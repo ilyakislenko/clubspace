@@ -9,6 +9,7 @@ import {
 import { countVisitsSince } from '../../domains/ranks/visits-since'
 import { vocabularyForWorkspaceType } from '../../shared/utils/club-vocabulary'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { NotFoundError } from '../../shared/errors/shared.errors'
 import { ownGroupsWhere, RbacService } from '../../shared/services/rbac.service'
 import { localDateInTz } from '../attendance/attendance-utils'
@@ -114,7 +115,8 @@ export class GetRankReadinessHandler
                 where: {
                     workspaceId: f.workspaceId,
                     status: 'ACTIVE',
-                    user: { deletedAt: null },
+                    // Platform testers are never candidates (shared/access/tester.ts).
+                    user: { deletedAt: null, ...visibleUserWhere },
                 },
                 select: { user: { select: USER_SELECT } },
             }),

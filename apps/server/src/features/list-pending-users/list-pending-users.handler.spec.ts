@@ -20,7 +20,12 @@ describe('ListPendingUsersHandler', () => {
             total: 0,
         })
         const args = prisma.workspaceMember.findMany.mock.calls[0][0]
-        expect(args.where).toEqual({ workspaceId: 'w1', status: 'INVITED' })
+        expect(args.where).toEqual({
+            workspaceId: 'w1',
+            status: 'INVITED',
+            // A tester's join is approved on the spot and he stays hidden.
+            user: { isTester: false },
+        })
         expect(args.orderBy).toEqual({ createdAt: 'desc' })
     })
 

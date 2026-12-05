@@ -152,7 +152,11 @@ describe('createSession — scheduled', () => {
                     occurrenceKey: 'slot:s1:2026-07-02',
                 },
             },
-            include: { _count: { select: { records: true } } },
+            include: {
+                _count: {
+                    select: { records: { where: { user: { isTester: false } } } },
+                },
+            },
         })
         expect(out.id).toBe('existing')
         expect(out.attendeeCount).toBe(2)

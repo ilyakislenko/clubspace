@@ -146,6 +146,8 @@ describe('organization registry', () => {
         expect(sql.values).toContain(ORG)
         expect(sql.sql).toContain(`m.status = 'ACTIVE'`)
         expect(sql.sql).toContain('ILIKE')
+        // Platform testers never appear in a federation's registry.
+        expect(sql.sql).toContain('u."isTester" = false')
         expect(sql.values).toEqual(
             expect.arrayContaining([
                 [CLUB],
@@ -195,6 +197,7 @@ describe('organization registry', () => {
         expect(out.personName).toBe('Иван Иванов')
         expect(out.history.map((h) => h.levelName)).toEqual(['Синий пояс', 'Белый пояс'])
         expect(prisma.$queryRaw.mock.calls[0][0].sql).not.toContain('DISTINCT ON')
+        expect(prisma.$queryRaw.mock.calls[0][0].sql).toContain('u."isTester" = false')
     })
 
     it('counts published podiums per row and lists them on the person, published only', async () => {

@@ -6,6 +6,7 @@ import { RealtimeEmitter } from '../../domains/realtime/realtime-emitter.service
 import { addDaysYmd, ymdToDbDate } from '../../domains/subscriptions/freeze-dates'
 import { isSubscriptionUsable } from '../../domains/subscriptions/subscription-status'
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import {
     BadRequestError,
     ForbiddenError,
@@ -102,7 +103,10 @@ export class CreateDropInHandler
         payload,
         workspaceId,
         invokerUserId,
+        guardianId,
     }: CreateDropInFeature) {
+        await assertNotTester(this.prisma, invokerUserId)
+        if (guardianId) await assertNotTester(this.prisma, guardianId)
         const now = new Date()
         const eligibility = await loadDropInEligibility(
             this.prisma,

@@ -3,8 +3,10 @@
 // a request is open and who may decide it. The inbox, «Сегодня», the MCP
 // overview and the existing staff lists (freeze and purchase queues, pending
 // applicants, club video reviews) build their reads from here, so they can't count
-// differently.
+// differently. A platform tester's request never reaches staff
+// (shared/access/tester.ts).
 import { Prisma, type PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere, visibleUserWhere } from '../../shared/access/tester'
 import { STAFF_ROLES } from '../../shared/decorators/roles.decorator'
 import { BadRequestError } from '../../shared/errors/shared.errors'
 import { ownGroupsWhere } from '../../shared/services/rbac.service'
@@ -40,7 +42,11 @@ export const REQUESTS_TOO_DEEP_MESSAGE = 'Слишком далеко — выб
 // Every applicant waiting in the club, whoever looks. The pending-users list
 // (shown to all staff, decided by sport leads) reads this.
 export const pendingJoinBaseWhere = (workspaceId: string) =>
-    ({ workspaceId, status: 'INVITED' }) satisfies Prisma.WorkspaceMemberWhereInput
+    ({
+        workspaceId,
+        status: 'INVITED',
+        ...visibleMemberWhere,
+    }) satisfies Prisma.WorkspaceMemberWhereInput
 
 // Join requests the viewer may decide: club-wide viewers only, and a pending
 // row holding a staff role only for club admins (assertCanManageRoles).
@@ -68,11 +74,12 @@ export const freezeRequestScopeWhere = (
         ...currentSubscriptionWhere(now),
         workspaceMember: { status: 'ACTIVE' },
     },
-    ...(viewer.clubWide
-        ? {}
-        : {
-              userId: { not: viewer.userId },
-              user: {
+    ...(viewer.clubWide ? {} : { userId: { not: viewer.userId } }),
+    user: {
+        ...visibleUserWhere,
+        ...(viewer.clubWide
+            ? {}
+            : {
                   groupMemberships: {
                       some: {
                           group: {
@@ -81,8 +88,8 @@ export const freezeRequestScopeWhere = (
                           },
                       },
                   },
-              },
-          }),
+              }),
+    },
 })
 
 // Freeze requests in the inbox: the queue above while «Абонемент» is on.
@@ -106,6 +113,7 @@ export const purchaseRequestScopeWhere = (
         workspaceMemberships: {
             some: { workspaceId: viewer.workspaceId, status: 'ACTIVE' },
         },
+        ...visibleUserWhere,
         ...(viewer.clubWide
             ? {}
             : {
@@ -140,6 +148,7 @@ export const openPersonalTrainingWhere = (
     status: 'PENDING_COACH',
     options: { some: { proposedBy: 'member', startAt: { gt: now } } },
     memberId: { not: viewer.userId },
+    member: visibleUserWhere,
     ...(viewer.clubWide ? {} : { coachId: viewer.userId }),
 })
 

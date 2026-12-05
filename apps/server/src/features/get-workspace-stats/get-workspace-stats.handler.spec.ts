@@ -268,7 +268,7 @@ describe('GetWorkspaceStatsHandler sessions held', () => {
 })
 
 describe('GetWorkspaceStatsHandler student counters', () => {
-    it('counts every people figure over students: active members of the student role, never the owner', async () => {
+    it('counts every people figure over students: active members of the student role, never the owner or a tester', async () => {
         const { handler, memberCount } = build()
         await run(handler, 'admin')
         const student = {
@@ -276,6 +276,7 @@ describe('GetWorkspaceStatsHandler student counters', () => {
             status: 'ACTIVE',
             role: { name: 'user' },
             userId: { not: 'owner-1' },
+            user: { isTester: false },
         }
         const wheres = memberCount.mock.calls.map(([a]) => JSON.stringify(a.where))
         // students, active, with abonement, attended 7d/30d, not attended 30d,

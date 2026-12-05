@@ -9,6 +9,7 @@ import {
     type VisitAbonement,
 } from '../../domains/subscriptions/visit-abonement'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { ownGroupsWhere } from '../../shared/services/rbac.service'
 import { awaitingPaymentWhere } from '../../domains/subscriptions/renewal-rules'
 import { localDateInTz } from './attendance-utils'
@@ -77,6 +78,7 @@ const loadBookingBlock = async (
             bookings: {
                 where: {
                     status: { in: ['BOOKED', 'ATTENDED', 'NO_SHOW', 'WAITLISTED'] },
+                    user: visibleUserWhere,
                 },
                 select: {
                     id: true,
@@ -113,7 +115,8 @@ const loadBookingBlock = async (
 // Builds the roster for a session: group members pre-populated with a
 // present flag, plus any marked users not in the group (guests / event
 // attendees). Shared by the mark/unmark handlers and the roster read so the
-// three always return the same shape.
+// three always return the same shape. Platform testers never appear
+// (shared/access/tester.ts).
 export const buildRoster = async (
     prisma: PrismaService,
     s: SessionLike,
@@ -121,7 +124,7 @@ export const buildRoster = async (
     viewer: RosterViewer,
 ): Promise<SessionRosterOutput> => {
     const records = await prisma.attendanceRecord.findMany({
-        where: { sessionId: s.id },
+        where: { sessionId: s.id, user: visibleUserWhere },
         select: { userId: true, isGuest: true, usedSubscriptionId: true },
     })
     const present = new Map(records.map((r) => [r.userId, r.isGuest]))
@@ -147,7 +150,7 @@ export const buildRoster = async (
     const booking = await loadBookingBlock(prisma, s)
     if (s.groupId && !booking) {
         const members = await prisma.groupMember.findMany({
-            where: { groupId: s.groupId },
+            where: { groupId: s.groupId, user: visibleUserWhere },
             select: {
                 userId: true,
                 user: {

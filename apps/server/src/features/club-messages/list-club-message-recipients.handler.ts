@@ -2,6 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import type { PushSkip } from '../../domains/messages/kinds'
 import { Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { RbacService } from '../../shared/services/rbac.service'
 import { displayName } from '../attendance/schemas'
 import { memberGuardiansSelect } from '../dependents/schemas'
@@ -34,6 +35,7 @@ export class ListClubMessageRecipientsHandler
         const inScope = viewer.isLead ? null : await this.rbac.ownGroupMemberIds(viewer.ctx)
         const where: Prisma.ClubMessageRecipientWhereInput = {
             messageId: f.messageId,
+            user: visibleUserWhere,
             ...(inScope ? { userId: { in: inScope } } : {}),
             ...(f.payload.read === true ? { readAt: { not: null } } : {}),
             ...(f.payload.read === false ? { readAt: null } : {}),

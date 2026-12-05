@@ -170,8 +170,12 @@ describe('ListOpenRequestsHandler', () => {
             'purchase:b1',
         ])
         expect(out).toMatchObject({ total: 5, curPage: 1, perPage: 50 })
-        // A club admin also decides staff applicants.
-        expect(whereOf(prisma.workspaceMember.findMany)).toEqual({ workspaceId: 'w1', status: 'INVITED' })
+        // A club admin also decides staff applicants; never a platform tester.
+        expect(whereOf(prisma.workspaceMember.findMany)).toEqual({
+            workspaceId: 'w1',
+            status: 'INVITED',
+            user: { isTester: false },
+        })
         expect(whereOf(prisma.personalTrainingRequest.findMany)).not.toHaveProperty('coachId')
     })
 

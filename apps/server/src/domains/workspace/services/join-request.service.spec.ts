@@ -152,6 +152,21 @@ describe('JoinRequestService.requestMembership', () => {
         expect(notifications.notifyUser).not.toHaveBeenCalled()
     })
 
+    it('accepts a platform tester at once and tells nobody', async () => {
+        const { service, prisma, notifications, featuresBus } = build()
+        prisma.user.findUnique.mockResolvedValue({ isTester: true } as never)
+        const out = await service.requestMembership({
+            userId: 'u1',
+            workspace: ws,
+            autoApprove: false,
+            audience: 'staff',
+        })
+        expect(out).toEqual({ kind: 'created', status: 'ACTIVE', membershipId: 'm1' })
+        expect(prisma.workspaceMember.create.mock.calls[0][0].data.status).toBe('ACTIVE')
+        expect(notifications.notifyUser).not.toHaveBeenCalled()
+        expect(featuresBus.execute).not.toHaveBeenCalled()
+    })
+
     it('leaves a waiting request alone when approval is still required', async () => {
         const { service, prisma } = build()
         prisma.workspaceMember.findUnique.mockResolvedValue({

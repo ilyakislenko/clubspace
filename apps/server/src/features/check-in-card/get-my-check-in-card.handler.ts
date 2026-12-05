@@ -1,6 +1,7 @@
 import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import { NotFoundError } from '../../shared/errors/shared.errors'
 import {
     GetMyCheckInCardFeature,
@@ -9,7 +10,8 @@ import {
 import { CARD_HOLDER_SELECT, serializeCheckInCard } from './schemas'
 
 // The card is for the club's members (the owner has no member row): a super
-// admin passing the guard without one gets no card.
+// admin passing the guard without one gets no card. A platform tester never
+// checks in (shared/access/tester.ts), so he gets none either.
 @Feature(GetMyCheckInCardFeature)
 export class GetMyCheckInCardHandler
     implements
@@ -18,6 +20,7 @@ export class GetMyCheckInCardHandler
     constructor(private readonly prisma: PrismaService) {}
 
     async execute({ workspaceId, userId }: GetMyCheckInCardFeature) {
+        await assertNotTester(this.prisma, userId)
         const [workspace, membership] = await Promise.all([
             this.prisma.workspace.findUnique({
                 where: { id: workspaceId },

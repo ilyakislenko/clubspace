@@ -61,7 +61,7 @@ export function PersonalTrainingScreen({ route }: Props) {
   const styles = useThemedStyles(makeStyles)
   const scrollRef = useRef<ScrollViewInstance>(null)
   const keyboardScroll = useKeepFocusedInputVisible(scrollRef)
-  const { workspace } = useAuth()
+  const { workspace, isTester } = useAuth()
   const { coach, session, personalSession } = useVocabulary()
   const { showToast } = useToast()
   const workspaceId = workspace?.workspaceId
@@ -468,7 +468,7 @@ export function PersonalTrainingScreen({ route }: Props) {
                     {proposeToggle}
                     {proposePanel}
                   </>
-                ) : (
+                ) : isTester ? null : (
                   <Button
                     label="Создать новую заявку"
                     onPress={() => navigation.navigate("PersonalTrainingRequest")}

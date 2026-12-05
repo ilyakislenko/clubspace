@@ -11,7 +11,8 @@ const HEAD_COACH_ROLE: RoleName = 'head_coach'
  * «Новый разбор: <name>» to the coaches of the member's groups plus the
  * club's head coaches and owner. A member in no coached group falls back to
  * all the club's staff. Never the member who sent it; the owner gets their
- * own copy below (usually no member row), so they're excluded here.
+ * own copy below (usually no member row), so they're excluded here. A
+ * platform tester's review tells nobody (shared/access/tester.ts).
  */
 export async function notifyCoachesOfReview(
     notifications: NotificationProducerService,
@@ -24,7 +25,7 @@ export async function notifyCoachesOfReview(
         title: string
     },
 ): Promise<void> {
-    const [workspace, groupCoaches] = await Promise.all([
+    const [workspace, groupCoaches, member] = await Promise.all([
         prisma.workspace.findUnique({
             where: { id: p.workspaceId },
             select: { ownerId: true },
@@ -38,7 +39,12 @@ export async function notifyCoachesOfReview(
             },
             select: { userId: true },
         }),
+        prisma.user.findUnique({
+            where: { id: p.memberUserId },
+            select: { isTester: true },
+        }),
     ])
+    if (member?.isTester) return
     const ownerId = workspace?.ownerId ?? null
     const coachIds = [...new Set(groupCoaches.map((c) => c.userId))]
     // A colon, not «от <name>»: names aren't declined server-side.

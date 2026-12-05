@@ -3,6 +3,7 @@ import {
     sessionDirectionSelect,
 } from '../../domains/directions/direction-scope'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { weekIndex } from '../attendance-leaderboard/leaderboard-math'
 import {
     countUnlockedBy,
@@ -32,8 +33,9 @@ export const buildAchievementList = async (
             },
             orderBy: [{ order: 'asc' }, { threshold: 'asc' }],
         }),
+        // Platform testers never count (shared/access/tester.ts).
         prisma.attendanceRecord.findMany({
-            where: { workspaceId },
+            where: { workspaceId, ...visibleMemberWhere },
             select: {
                 userId: true,
                 markedAt: true,

@@ -8,7 +8,7 @@ import {
     ListSessionsFeature,
     ListSessionsFeatureResponse,
 } from './list-sessions.feature'
-import { serializeSession } from './schemas'
+import { serializeSession, sessionAttendeeCountInclude } from './schemas'
 
 @Feature(ListSessionsFeature)
 export class ListSessionsHandler
@@ -52,7 +52,7 @@ export class ListSessionsHandler
         const [rows, total] = await Promise.all([
             this.prisma.attendanceSession.findMany({
                 where,
-                include: { _count: { select: { records: true } } },
+                include: sessionAttendeeCountInclude,
                 orderBy: { startAt: 'desc' },
                 skip: (curPage - 1) * perPage,
                 take: perPage,

@@ -80,6 +80,8 @@ describe('GetWorkspaceScheduleHandler — bookedGuests', () => {
                     workspaceMemberships: {
                         some: { workspaceId: 'w1', status: 'ACTIVE' },
                     },
+                    // A platform tester is never a counted guest.
+                    isTester: false,
                 },
             },
             select: { occurrenceKey: true, groupId: true, userId: true },

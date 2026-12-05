@@ -133,6 +133,7 @@ export class AuthGuard {
                 workspaceId: workspaceId,
                 isSuperAdmin,
                 superAdminMfaMissing: platformAccount && !isSuperAdmin,
+                isTester: !actor && user.isTester,
                 guardianId: actor ? decodedToken.sub : null,
             }
 

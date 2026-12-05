@@ -54,8 +54,15 @@ const launchPaymentId = isWeb
 export function AccessExpiredScreen() {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { signOut, refresh, workspace, workspaces, switchWorkspace, actingAs } =
-    useAuth()
+  const {
+    signOut,
+    refresh,
+    workspace,
+    workspaces,
+    switchWorkspace,
+    actingAs,
+    isTester,
+  } = useAuth()
   const { coach } = useVocabulary()
   const { showToast } = useToast()
   const [me, setMe] = useState<Me | null>(null)
@@ -153,14 +160,14 @@ export function AccessExpiredScreen() {
             2026-11-26-parent-pays-for-child.md); the guardian pays its
             abonement here. A lapsed member can still refuse autopay here
             (376-ФЗ). */}
-        {workspace && !actingAs && (
+        {workspace && !actingAs && !isTester && (
           <AutopayCard
             key={`autopay:${workspace.workspaceId}`}
             workspaceId={workspace.workspaceId}
             onChanged={handleAutopayChanged}
           />
         )}
-        {workspace && (
+        {workspace && !isTester && (
           <OnlinePurchaseSection
             key={`${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
             workspaceId={workspace.workspaceId}
@@ -170,7 +177,7 @@ export function AccessExpiredScreen() {
             onPaid={handlePaid}
           />
         )}
-        {workspace && (
+        {workspace && !isTester && (
           <PurchaseRequestSection
             key={`purchase:${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
             workspaceId={workspace.workspaceId}

@@ -69,6 +69,8 @@ describe('ListPendingFreezeRequestsHandler', () => {
                 OR: [{ endDate: null }, { endDate: { gt: expect.any(Date) } }],
                 workspaceMember: { status: 'ACTIVE' },
             },
+            // A platform tester's request never reaches staff.
+            user: { isTester: false },
         })
         expect(orderBy).toEqual({ createdAt: 'asc' })
         expect(take).toBe(100)
@@ -98,6 +100,7 @@ describe('ListPendingFreezeRequestsHandler', () => {
         const { where } = whereOf(prisma)
         expect(where.userId).toEqual({ not: 'inv' })
         expect(where.user).toEqual({
+            isTester: false,
             groupMemberships: {
                 some: {
                     group: { workspaceId: 'w1', ...ownGroupsWhere('inv') },

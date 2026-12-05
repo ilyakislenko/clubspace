@@ -9,6 +9,7 @@ import {
     Prisma,
     PrismaService,
 } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { publicMemberName } from '../../shared/utils/person-name'
 import {
     GetAttendanceLeaderboardFeature,
@@ -138,7 +139,12 @@ export class GetAttendanceLeaderboardHandler
                 _count: { _all: true },
             }),
             this.prisma.workspaceMember.findMany({
-                where: { workspaceId, status: MemberStatus.ACTIVE },
+                // Platform testers are never ranked (shared/access/tester.ts).
+                where: {
+                    workspaceId,
+                    status: MemberStatus.ACTIVE,
+                    ...visibleMemberWhere,
+                },
                 select: {
                     userId: true,
                     hideFromLeaderboard: true,

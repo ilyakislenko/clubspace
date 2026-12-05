@@ -5,7 +5,7 @@ jest.mock('./check-in-card-qr', () => ({
     buildCheckInCardPngDataUrl: jest.fn(async (card: string) => `data:image/png;base64,${card}`),
 }))
 
-import { NotFoundError } from '../../shared/errors/shared.errors'
+import { NotFoundError, TesterReadOnlyError } from '../../shared/errors/shared.errors'
 import { verifyCheckInCard } from './check-in-card-utils'
 import { GetMyCheckInCardFeature } from './get-my-check-in-card.feature'
 import { GetMyCheckInCardHandler } from './get-my-check-in-card.handler'
@@ -57,6 +57,15 @@ describe('GetMyCheckInCardHandler', () => {
     it('is NotFound for someone with no member row who is not the owner', async () => {
         const { run, prisma } = setup({ member: false })
         await expect(run()).rejects.toBeInstanceOf(NotFoundError)
-        expect(prisma.user.findUnique).not.toHaveBeenCalled()
+        // Only the tester check read the account; the card holder was never loaded.
+        expect(prisma.user.findUnique).toHaveBeenCalledTimes(1)
+        expect(prisma.user.findUnique.mock.calls[0][0].select).toEqual({ isTester: true })
+    })
+
+    it('gives a platform tester no card', async () => {
+        const { run, prisma } = setup()
+        prisma.user.findUnique.mockResolvedValue({ isTester: true } as never)
+        await expect(run()).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.workspaceMember.findFirst).not.toHaveBeenCalled()
     })
 })

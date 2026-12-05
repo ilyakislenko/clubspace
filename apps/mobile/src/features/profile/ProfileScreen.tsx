@@ -67,8 +67,14 @@ const initialsOf = (me: Me): string => {
 export function ProfileScreen({ navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace, workspaces, switchWorkspace, actingAs, dependents } =
-    useAuth()
+  const {
+    workspace,
+    workspaces,
+    switchWorkspace,
+    actingAs,
+    dependents,
+    isTester,
+  } = useAuth()
   const { sizeClass } = useResponsive()
   const [editingName, setEditingName] = useState(false)
   const offlineDownloads = useOfflineDownloadsAllowed()
@@ -227,6 +233,7 @@ export function ProfileScreen({ navigation }: Props) {
             screens list the screen in the sidebar. */}
         {sizeClass === "compact" &&
           me &&
+          !isTester &&
           (actingAs || membership?.role === "user") &&
           isFeatureEnabled(workspace, "attendance") && (
             <View style={styles.actionsBlock}>

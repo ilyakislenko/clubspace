@@ -76,18 +76,28 @@ export class JoinRequestService {
     // tells the owner and the admins; the unauthenticated sign-in e-mail path
     // tells only the owner, so a public club key can't be used to ping every
     // admin and head coach.
+    //
+    // A platform tester (shared/access/tester.ts) is hidden from the club's
+    // staff, so nobody could approve him from the pending list: his request is
+    // always accepted at once and nobody is told.
     async requestMembership(p: {
         userId: string
         workspace: JoinWorkspaceRef
         autoApprove: boolean
         audience: 'staff' | 'owner'
     }): Promise<JoinOutcome> {
+        const requester = await this.prisma.user.findUnique({
+            where: { id: p.userId },
+            select: { isTester: true },
+        })
+        const isTester = requester?.isTester === true
+        const autoApprove = p.autoApprove || isTester
         const found = await this.findExisting(p.userId, p.workspace)
         if (found?.kind === 'existing' && found.status === 'INVITED') {
             // Asked earlier, and the club has since switched on «принимать без
             // подтверждения»: coming back with the code settles it now rather
             // than leaving the request waiting for an admin.
-            if (p.autoApprove) {
+            if (autoApprove) {
                 return this.approveWaiting(p.userId, p.workspace, found)
             }
         }
@@ -104,7 +114,7 @@ export class JoinRequestService {
             })
         }
 
-        const status = p.autoApprove ? 'ACTIVE' : 'INVITED'
+        const status = autoApprove ? 'ACTIVE' : 'INVITED'
         let membershipId: string
         try {
             const created = await this.prisma.workspaceMember.create({
@@ -133,13 +143,15 @@ export class JoinRequestService {
             this.realtime.joinWorkspaceRoom([p.userId], p.workspace.id)
         }
 
-        await this.notifyStaff({
-            userId: p.userId,
-            workspace: p.workspace,
-            membershipId,
-            status,
-            audience: p.audience,
-        })
+        if (!isTester) {
+            await this.notifyStaff({
+                userId: p.userId,
+                workspace: p.workspace,
+                membershipId,
+                status,
+                audience: p.audience,
+            })
+        }
 
         return { kind: 'created', status, membershipId }
     }

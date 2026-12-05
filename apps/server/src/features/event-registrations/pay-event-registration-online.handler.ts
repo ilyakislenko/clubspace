@@ -7,6 +7,7 @@ import {
 } from '../../domains/billing/module-entitlement'
 import { PaymentGatewayClient } from '../../domains/payments/payment-gateway.client'
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import {
     BadRequestError,
     ModuleNotEntitledError,
@@ -53,6 +54,10 @@ export class PayEventRegistrationOnlineHandler
     async execute(
         f: PayEventRegistrationOnlineFeature,
     ): Promise<PayEventRegistrationOnlineFeatureResponse> {
+        await assertNotTester(this.prisma, f.invokerUserId)
+        if (f.actorUserId !== f.invokerUserId) {
+            await assertNotTester(this.prisma, f.actorUserId)
+        }
         const [workspace, settings, registration] = await Promise.all([
             this.prisma.workspace.findUnique({
                 where: { id: f.workspaceId },

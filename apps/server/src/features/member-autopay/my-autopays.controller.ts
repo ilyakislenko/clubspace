@@ -87,6 +87,14 @@ export class MyAutopaysController {
         return this.bus.execute<
             AcceptMyAutopayTermsFeature,
             AcceptMyAutopayTermsFeatureResponse
-        >(new AcceptMyAutopayTermsFeature(body, workspaceId, autopayId, user.userId))
+        >(
+            new AcceptMyAutopayTermsFeature(
+                body,
+                workspaceId,
+                autopayId,
+                user.userId,
+                user.guardianId ?? null,
+            ),
+        )
     }
 }

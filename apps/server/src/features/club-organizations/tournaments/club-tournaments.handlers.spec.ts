@@ -18,6 +18,7 @@ import {
     BadRequestError,
     ForbiddenError,
     NotFoundError,
+    TesterReadOnlyError,
 } from '../../../shared/errors/shared.errors'
 import { RbacService } from '../../../shared/services/rbac.service'
 import { ConfirmTournamentEntryHandler } from './confirm-tournament-entry.handler'
@@ -724,6 +725,26 @@ describe('declareTournamentEntry', () => {
         }
     }
     const declared = () => mockedDeclare.mock.calls[0][1]
+
+    it('refuses a platform tester entering himself', async () => {
+        const prisma = makePrisma()
+        prisma.user.findUnique.mockImplementation(
+            async ({ where }: { where: { id: string } }) => ({ isTester: where.id === 'stu' }) as never,
+        )
+        const { result } = run(prisma)
+        await expect(result).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(mockedDeclare).not.toHaveBeenCalled()
+    })
+
+    it('refuses a tester guardian entering a child', async () => {
+        const prisma = makePrisma()
+        prisma.user.findUnique.mockImplementation(
+            async ({ where }: { where: { id: string } }) => ({ isTester: where.id === 'parent' }) as never,
+        )
+        const { result } = run(prisma, {}, { guardianId: 'parent' })
+        await expect(result).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(mockedDeclare).not.toHaveBeenCalled()
+    })
 
     it('lets a member declare themself: DECLARED, birth year from the profile', async () => {
         const prisma = makePrisma()

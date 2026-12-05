@@ -59,7 +59,7 @@ const fmtTime = (iso: string): string =>
 export function CheckInScreen({ navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace } = useAuth()
+  const { workspace, isTester } = useAuth()
   const vocabulary = useVocabulary()
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
@@ -87,8 +87,9 @@ export function CheckInScreen({ navigation }: Props) {
     useCallback(async () => await fetchMe(), []),
   )
   const meId = me.data?.id ?? null
+  // A platform tester never checks in: no card is fetched or shown.
   const cardRes = useCachedResource(
-    workspaceId && meId ? checkInCardKey(meId) : null,
+    workspaceId && meId && !isTester ? checkInCardKey(meId) : null,
     useCallback(
       async () => await getMyCheckInCard({ workspaceId: workspaceId! }),
       [workspaceId],
@@ -248,6 +249,7 @@ export function CheckInScreen({ navigation }: Props) {
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
           >
+            {!isTester && (
             <View style={styles.cardBlock}>
               <Text style={styles.sectionTitle}>Моя карта</Text>
               {cardView === "card" && card ? (
@@ -274,7 +276,9 @@ export function CheckInScreen({ navigation }: Props) {
                 </Text>
               )}
             </View>
+            )}
 
+            {!isTester && (
             <View ref={formRef} style={styles.form} collapsable={false}>
               <Text style={styles.sectionTitle}>Или введите код занятия</Text>
               <TextInput
@@ -311,6 +315,7 @@ export function CheckInScreen({ navigation }: Props) {
                 )}
               </Pressable>
             </View>
+            )}
           </ScrollView>
         </KeyboardAvoidingContainer>
       )}
