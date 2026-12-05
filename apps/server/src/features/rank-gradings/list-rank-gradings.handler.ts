@@ -1,6 +1,7 @@
 import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { RbacService } from '../../shared/services/rbac.service'
 import {
     ListRankGradingsFeature,
@@ -39,7 +40,11 @@ export class ListRankGradingsHandler
             include: {
                 ladder: { select: { name: true } },
                 gym: { select: { id: true, name: true } },
-                candidates: { select: { result: true, paidAt: true } },
+                // Platform testers are never counted (shared/access/tester.ts).
+                candidates: {
+                    where: visibleMemberWhere,
+                    select: { result: true, paidAt: true },
+                },
             },
         })
         return { data: rows.map(serializeGradingSummary) }

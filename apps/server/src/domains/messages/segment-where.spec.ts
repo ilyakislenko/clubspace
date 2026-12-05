@@ -94,13 +94,14 @@ describe('segmentMemberWhere', () => {
         }
     })
 
-    it('never lets a named member past the owner exclusion or the student role', () => {
+    it('never lets a named member past the owner exclusion, the student role or the tester filter', () => {
         const w = where({ segment: 'MEMBERS', memberIds: ['owner'] }, CLUB) as { AND: unknown[] }
         expect(w.AND[0]).toEqual({
             workspaceId: 'w1',
             status: 'ACTIVE',
             role: { name: 'user' },
             userId: { not: 'owner' },
+            user: { isTester: false },
         })
     })
 })

@@ -199,6 +199,7 @@ const build = (
         consentVersion?: string | null
         handler?: () => void
         isSuperAdmin?: boolean
+        isTester?: boolean
     } = {},
 ) => {
     const adminRole = { ...role('admin', false), isWorkspaceOwner: undefined }
@@ -216,6 +217,7 @@ const build = (
             getUserById: jest.fn().mockResolvedValue({
                 status: 'ACTIVE',
                 isSuperAdmin: opts.isSuperAdmin ?? false,
+                isTester: opts.isTester ?? false,
                 sessionVersion: opts.sessionVersion ?? 0,
                 personalDataConsentVersion:
                     opts.consentVersion === undefined
@@ -238,6 +240,27 @@ const build = (
     }
     return { guard, rolesService, req, context }
 }
+
+// `req` is a plain record in these specs; the guard wrote a CurrentUserPayload.
+type TesterUser = { isTester: boolean }
+
+describe('AuthGuard platform tester flag', () => {
+    it('carries the account flag onto the request user', async () => {
+        const { guard, req, context } = build(role('user', false), {
+            isTester: true,
+        })
+        await guard.canActivate(context as never)
+        const user = req.user as TesterUser
+        expect(user.isTester).toBe(true)
+    })
+
+    it('is false for an ordinary account', async () => {
+        const { guard, req, context } = build(role('user', false))
+        await guard.canActivate(context as never)
+        const user = req.user as TesterUser
+        expect(user.isTester).toBe(false)
+    })
+})
 
 describe('AuthGuard personal-data consent gate', () => {
     it('refuses an account that never accepted the consent', async () => {

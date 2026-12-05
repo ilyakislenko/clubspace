@@ -142,6 +142,7 @@ const make = (o: { rows?: Agreement[]; member?: boolean; failures?: unknown[] } 
             findMany: jest
                 .fn()
                 .mockResolvedValue([{ id: 'hc1', firstname: 'Олег', lastname: 'Тренеров', email: null }]),
+            findUnique: jest.fn().mockResolvedValue({ isTester: false }),
         },
     }
     // The agreements writer: cancelling is its job (token wipe, audit, notice).

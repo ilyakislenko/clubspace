@@ -126,7 +126,11 @@ describe('club_overview requests', () => {
     it('the owner: every kind, staff applicants included', async () => {
         const { requests, counts, groupMember } = await run(OWNER)
         expect(requests).toEqual({ join: 1, freeze: 2, purchase: 5, personal: 3, video: 4 })
-        expect(joinWhere(counts.workspaceMember)).toEqual({ workspaceId: 'w1', status: 'INVITED' })
+        expect(joinWhere(counts.workspaceMember)).toEqual({
+            workspaceId: 'w1',
+            status: 'INVITED',
+            user: { isTester: false },
+        })
         expect(whereOf(counts.personalTrainingRequest)).not.toHaveProperty('coachId')
         expect(groupMember.findMany).not.toHaveBeenCalled()
     })

@@ -5,6 +5,7 @@ import {
     countAwaitingPaymentMembers,
 } from '../../domains/subscriptions/renewal-rules'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { assertSportLead } from '../../shared/access/assert-admin-scope'
 import { RbacService } from '../../shared/services/rbac.service'
 import {
@@ -55,10 +56,14 @@ export class ListAwaitingPaymentHandler
         const curPage = f.payload.curPage ?? 1
         const perPage = f.payload.perPage ?? AWAITING_DEFAULT_PER_PAGE
 
-        // Same rows as the dashboard receivable.
+        // Same rows as the dashboard receivable; platform testers never show
+        // (shared/access/tester.ts).
         const where = {
             ...awaitingPaymentWhere(f.workspaceId),
-            ...(scope.groupIds === null ? {} : { workspaceMember: memberWhere }),
+            workspaceMember:
+                scope.groupIds === null
+                    ? visibleMemberWhere
+                    : { AND: [visibleMemberWhere, memberWhere] },
         }
         const [total, members, subs, autopayAttention] = await Promise.all([
             this.prisma.subscription.count({ where }),

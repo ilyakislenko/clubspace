@@ -110,7 +110,8 @@ describe('McpScope', () => {
         expect(scope.sessions()).toEqual({ workspaceId: 'w1' })
         expect(scope.allowsDirection(null)).toBe(true)
         expect(scope.students()).toMatchObject({ workspaceId: 'w1', NOT: expect.any(Array) })
-        expect(scope.students()).not.toHaveProperty('user')
+        // Platform testers are hidden from the club, the assistant included.
+        expect(scope.students().user).toEqual({ isTester: false })
     })
 
     it('narrows a direction manager to their directions, club-wide rows excluded', () => {
@@ -135,7 +136,10 @@ describe('McpScope', () => {
             ],
         })
         expect(scope.students()).toMatchObject({
-            user: { groupMemberships: { some: { group: { workspaceId: 'w1', directionId: { in: ['bjj'] } } } } },
+            user: {
+                isTester: false,
+                groupMemberships: { some: { group: { workspaceId: 'w1', directionId: { in: ['bjj'] } } } },
+            },
         })
     })
 })

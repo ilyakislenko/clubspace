@@ -108,7 +108,7 @@ export function OccurrenceSheet({
   const styles = useThemedStyles(makeStyles)
   const insets = useSafeAreaInsets()
   const { sizeClass, height } = useResponsive()
-  const { workspace } = useAuth()
+  const { workspace, isTester } = useAuth()
   const vocabulary = useVocabulary()
   const { session: sessionNoun } = vocabulary
   const { showToast } = useToast()
@@ -362,7 +362,7 @@ export function OccurrenceSheet({
                 {cap(vocabulary.coach.nom)} знает, что вы придёте.
               </Text>
             )}
-            {state === "can_book" && (
+            {state === "can_book" && !isTester && (
               <Text style={styles.muted}>
                 Занятие спишется с абонемента, только когда вас отметят на{" "}
                 {sessionNoun.prep}.
@@ -410,7 +410,7 @@ export function OccurrenceSheet({
                 Если место освободится, вас запишут автоматически по очереди.
               </Text>
             )}
-            {action === "book" && (
+            {action === "book" && !isTester && (
               <Text style={styles.muted}>
                 Бесплатно отменить можно до {deadline}. Занятие спишется с
                 абонемента, когда вас отметят на {sessionNoun.prep}.
@@ -437,7 +437,7 @@ export function OccurrenceSheet({
                 onChanged={staff.onChanged}
               />
             )}
-            {state === "can_book" && (
+            {state === "can_book" && !isTester && (
               <Pressable
                 onPress={() => void book()}
                 disabled={busy}
@@ -453,7 +453,7 @@ export function OccurrenceSheet({
                 )}
               </Pressable>
             )}
-            {(action === "book" || action === "waitlist") && (
+            {!isTester && (action === "book" || action === "waitlist") && (
               <Pressable
                 onPress={() => void bookPlace()}
                 disabled={busy}

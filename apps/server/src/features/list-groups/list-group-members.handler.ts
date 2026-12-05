@@ -8,6 +8,7 @@ import {
 } from '../../domains/subscriptions/current-subscriptions'
 import { userSearchWhere } from '../../domains/users/user-search'
 import { Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { NotFoundError } from '../../shared/errors/shared.errors'
 import { RbacService } from '../../shared/services/rbac.service'
 import { resolveGroupAccess } from './group-access'
@@ -59,8 +60,10 @@ export class ListGroupMembersHandler
 
         const curPage = f.payload.curPage ?? 1
         const perPage = f.payload.perPage ?? GROUP_MEMBERS_DEFAULT_PER_PAGE
+        // Platform testers are never on a roster (shared/access/tester.ts).
         const where: Prisma.GroupMemberWhereInput = {
             groupId: group.id,
+            ...visibleMemberWhere,
             ...(f.payload.q && {
                 AND: userSearchWhere(f.payload.q).map((user) => ({ user })),
             }),

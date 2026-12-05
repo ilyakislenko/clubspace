@@ -163,6 +163,17 @@ describe('ListWorkspaceMembersHandler', () => {
         expect(groupMemberFindMany).not.toHaveBeenCalled()
     })
 
+    it('hides platform testers from the roster and its total', async () => {
+        const { prisma, run } = make([], 'coach_own_only')
+        await run('coach-b', 'coach', { q: 'ив' })
+        const { where } = prisma.workspaceMember.findMany.mock.calls[0][0]
+        expect(where.AND[0]).toMatchObject({
+            workspaceId: 'w1',
+            user: { isTester: false },
+        })
+        expect(prisma.workspaceMember.count.mock.calls[0][0].where).toBe(where)
+    })
+
     it('reads only current abonements, ending soonest first, with their scope', async () => {
         const { prisma, run } = make([])
         await run()

@@ -10,6 +10,7 @@ import { WEEKDAYS_RU } from '../../../domains/analytics/occupancy'
 import { sessionInDirectionWhere } from '../../../domains/directions/direction-scope'
 import { addDaysYmd } from '../../../domains/subscriptions/freeze-dates'
 import type { Prisma } from '../../../infrastructure/prisma'
+import { visibleUserWhere } from '../../../shared/access/tester'
 import { localMinuteInTz, wallClockToUtc } from '../../attendance/attendance-utils'
 import { GetWorkspaceScheduleFeature } from '../../get-workspace-schedule/get-workspace-schedule.feature'
 import { aggregateAttendance } from '../mcp-aggregates'
@@ -171,7 +172,7 @@ export const attendanceStatsTool = defineTool({
                 },
             }),
             prisma.attendanceRecord.findMany({
-                where: { workspaceId: scope.workspaceId, session: sessionWhere },
+                where: { workspaceId: scope.workspaceId, session: sessionWhere, user: visibleUserWhere },
                 select: { sessionId: true, userId: true, isGuest: true },
             }),
         ])

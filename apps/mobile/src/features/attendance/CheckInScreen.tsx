@@ -59,7 +59,7 @@ const fmtTime = (iso: string): string =>
 export function CheckInScreen({ navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace } = useAuth()
+  const { workspace, isTester } = useAuth()
   const vocabulary = useVocabulary()
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
@@ -275,6 +275,7 @@ export function CheckInScreen({ navigation }: Props) {
               )}
             </View>
 
+            {!isTester && (
             <View ref={formRef} style={styles.form} collapsable={false}>
               <Text style={styles.sectionTitle}>Или введите код занятия</Text>
               <TextInput
@@ -311,6 +312,7 @@ export function CheckInScreen({ navigation }: Props) {
                 )}
               </Pressable>
             </View>
+            )}
           </ScrollView>
         </KeyboardAvoidingContainer>
       )}

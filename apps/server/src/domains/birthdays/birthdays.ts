@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { vocabularyForWorkspaceType } from '../../shared/utils/club-vocabulary'
 
 // Birthdays of club members (docs/design/2026-11-26-door-checkin-and-birthdays.md §3.3):
@@ -55,10 +56,12 @@ export type BirthdayMember = {
 
 // Active students of the club (role `user`, active account) whose birthday is
 // `ymd`. Staff are not greeted and not listed. Clubs are a few hundred
-// members, so the month-day filter runs here rather than in SQL.
+// members, so the month-day filter runs here rather than in SQL. `listed`:
+// the staff list, which never shows a platform tester (the greeting goes to
+// him like to anyone).
 export const loadBirthdayMembers = async (
     prisma: Pick<PrismaService, 'workspaceMember'>,
-    p: { workspaceId: string; ymd: string; userIds?: string[] },
+    p: { workspaceId: string; ymd: string; userIds?: string[]; listed?: boolean },
 ): Promise<BirthdayMember[]> => {
     const rows = await prisma.workspaceMember.findMany({
         where: {
@@ -66,7 +69,11 @@ export const loadBirthdayMembers = async (
             status: 'ACTIVE',
             role: { name: 'user' },
             ...(p.userIds ? { userId: { in: p.userIds } } : {}),
-            user: { status: 'ACTIVE', dateOfBirth: { not: null } },
+            user: {
+                status: 'ACTIVE',
+                dateOfBirth: { not: null },
+                ...(p.listed ? visibleUserWhere : {}),
+            },
         },
         select: {
             user: {

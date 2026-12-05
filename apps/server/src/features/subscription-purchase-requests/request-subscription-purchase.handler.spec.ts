@@ -9,6 +9,7 @@ jest.mock('../../domains/directions/direction-scope', () => ({
 }))
 
 import { loadMemberDirectionIds } from '../../domains/directions/direction-scope'
+import { TesterReadOnlyError } from '../../shared/errors/shared.errors'
 import { clubTakesOnlinePayments, loadBuyer } from '../online-payments/load-buyer'
 import { RequestSubscriptionPurchaseFeature } from './request-subscription-purchase.feature'
 import { RequestSubscriptionPurchaseHandler } from './request-subscription-purchase.handler'
@@ -65,12 +66,16 @@ const build = (
         coaches?: string[]
         activeCoaches?: string[]
         leads?: string[]
+        tester?: boolean
     } = {},
 ) => {
     jest.mocked(loadBuyer).mockResolvedValue((o.buyer ?? buyer()) as never)
     jest.mocked(clubTakesOnlinePayments).mockResolvedValue(o.online ?? false)
     jest.mocked(loadMemberDirectionIds).mockResolvedValue(new Set(o.directions ?? []))
     const prisma = {
+        user: {
+            findUnique: jest.fn().mockResolvedValue({ isTester: o.tester ?? false }),
+        },
         plan: { findMany: jest.fn().mockResolvedValue(o.plans ?? [plan()]) },
         subscriptionPurchaseRequest: {
             create: o.createError
@@ -111,6 +116,18 @@ const feature = (payload: Record<string, unknown> = {}, invoker = 'm1') =>
     )
 
 describe('RequestSubscriptionPurchaseHandler', () => {
+    it('refuses a platform tester before anything is read or written', async () => {
+        const { handler, prisma, notifications } = build({ tester: true })
+        await expect(handler.execute(feature())).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.user.findUnique).toHaveBeenCalledWith({
+            where: { id: 'm1' },
+            select: { isTester: true },
+        })
+        expect(loadBuyer).not.toHaveBeenCalled()
+        expect(prisma.subscriptionPurchaseRequest.create).not.toHaveBeenCalled()
+        expect(notifications.notifyUser).not.toHaveBeenCalled()
+    })
+
     it('refuses when the abonement section is off', async () => {
         const { handler, prisma } = build({
             buyer: buyer({ subscriptionEnabled: false }),

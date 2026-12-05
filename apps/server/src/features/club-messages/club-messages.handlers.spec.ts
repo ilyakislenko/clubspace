@@ -204,12 +204,15 @@ describe('ListClubMessageRecipientsHandler', () => {
         await expect(make().recipients(COACH, 'm2')).rejects.toBeInstanceOf(NotFoundError)
     })
 
-    it('a sport lead sees every recipient, with the confirmed guardians of a child', async () => {
+    it('a sport lead sees every recipient but platform testers, with the confirmed guardians of a child', async () => {
         const { recipients, prisma } = make()
         prisma.clubMessageRecipient.findMany.mockResolvedValue([RECIPIENT])
         prisma.clubMessageRecipient.count.mockResolvedValue(1)
         const res = await recipients(OWNER, 'm2')
-        expect(prisma.clubMessageRecipient.findMany.mock.calls[0][0].where).toEqual({ messageId: 'm2' })
+        expect(prisma.clubMessageRecipient.findMany.mock.calls[0][0].where).toEqual({
+            messageId: 'm2',
+            user: { isTester: false },
+        })
         expect(prisma.groupMember.findMany).not.toHaveBeenCalled()
         expect(res).toEqual({
             data: [
@@ -234,6 +237,7 @@ describe('ListClubMessageRecipientsHandler', () => {
         await recipients(COACH, 'm1', { read: false })
         expect(prisma.clubMessageRecipient.findMany.mock.calls[0][0].where).toEqual({
             messageId: 'm1',
+            user: { isTester: false },
             userId: { in: ['s1'] },
             readAt: null,
         })

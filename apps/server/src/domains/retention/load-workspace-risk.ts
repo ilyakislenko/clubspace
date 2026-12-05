@@ -9,6 +9,7 @@ import {
     serializeMemberGuardians,
 } from '../../features/dependents/schemas'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import {
     addDaysYmd,
     dbDateToYmd,
@@ -108,7 +109,8 @@ export const loadWorkspaceRisk = async (
                 not: workspace.ownerId,
                 ...(p.userIds ? { in: p.userIds } : {}),
             },
-            user: { deletedAt: null },
+            // Platform testers are never flagged (shared/access/tester.ts).
+            user: { deletedAt: null, ...visibleUserWhere },
         },
         select: {
             userId: true,

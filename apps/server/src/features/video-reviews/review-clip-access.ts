@@ -1,4 +1,5 @@
 import type { Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { ForbiddenError } from '../../shared/errors/shared.errors'
 import type { CoachContext, RbacService } from '../../shared/services/rbac.service'
 
@@ -40,15 +41,17 @@ export const uncoachedMemberWhere = (workspaceId: string) => ({
  * The member scope of the staff «Разборы» lists (club list, requests inbox):
  * club-wide viewers (owner, admins, head coaches) the whole club; a coach the
  * members of their own groups plus members no group coach looks after (the
- * same people the request notification goes to).
+ * same people the request notification goes to). A platform tester's clips
+ * never reach staff (shared/access/tester.ts).
  */
 export async function reviewStaffMemberWhere(scope: {
     workspaceId: string
     clubWide: boolean
     ownGroupMemberIds: () => Promise<string[]>
 }): Promise<Prisma.VideoReviewRequestWhereInput> {
-    if (scope.clubWide) return {}
+    if (scope.clubWide) return { member: visibleUserWhere }
     return {
+        member: visibleUserWhere,
         OR: [
             { memberUserId: { in: await scope.ownGroupMemberIds() } },
             { member: uncoachedMemberWhere(scope.workspaceId) },

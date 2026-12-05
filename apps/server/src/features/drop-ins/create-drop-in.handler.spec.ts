@@ -75,6 +75,7 @@ const makePrisma = () => ({
     scheduleException: { findMany: jest.fn().mockResolvedValue([]) },
     subscriptionFreeze: { findMany: jest.fn().mockResolvedValue([]) },
     user: {
+        findUnique: jest.fn().mockResolvedValue({ isTester: false }),
         findUniqueOrThrow: jest.fn().mockResolvedValue({
             firstname: 'Ann',
             lastname: null,

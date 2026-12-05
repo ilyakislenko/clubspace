@@ -462,7 +462,10 @@ describe('createPayment', () => {
     it('refuses an adult without an e-mail', async () => {
         const prisma = prismaFor({ emails: { 'u-1': null } })
         await expect(run(prisma)).rejects.toMatchObject({ statusCode: 400 })
-        expect(prisma.user.findUnique).not.toHaveBeenCalled()
+        // Only the tester check reads the user; the guardian's e-mail is never asked.
+        expect(prisma.user.findUnique).not.toHaveBeenCalledWith(
+            expect.objectContaining({ select: { email: true } }),
+        )
         expect(prisma.payment.create).not.toHaveBeenCalled()
     })
 

@@ -74,7 +74,7 @@ const statusLabelFor = (s: { status: string; endDate: string | null }): string =
 export function MySubscriptionScreen() {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace, actingAs } = useAuth()
+  const { workspace, actingAs, isTester } = useAuth()
   const vocabulary = useVocabulary()
   const scrollRef = useRef<ScrollViewInstance>(null)
   const keyboardScroll = useKeepFocusedInputVisible(scrollRef)
@@ -194,7 +194,7 @@ export function MySubscriptionScreen() {
         {/* Autopay isn't offered for a child (the card would be the
             guardian's): its abonement renews by purchase, which the guardian
             pays here (docs/design/2026-11-26-parent-pays-for-child.md). */}
-        {!actingAs && (
+        {!actingAs && !isTester && (
           <AutopayCard
             key={`autopay:${workspace.workspaceId}`}
             workspaceId={workspace.workspaceId}
@@ -204,19 +204,23 @@ export function MySubscriptionScreen() {
             onChanged={reloadPayments}
           />
         )}
-        <OnlinePurchaseSection
-          key={`${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
-          workspaceId={workspace.workspaceId}
-          active={focused}
-          reloadKey={paymentsReload}
-          onPaid={handleRefresh}
-        />
-        <PurchaseRequestSection
-          key={`purchase:${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
-          workspaceId={workspace.workspaceId}
-          reloadKey={paymentsReload}
-          onChanged={refetch}
-        />
+        {!isTester && (
+          <OnlinePurchaseSection
+            key={`${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
+            workspaceId={workspace.workspaceId}
+            active={focused}
+            reloadKey={paymentsReload}
+            onPaid={handleRefresh}
+          />
+        )}
+        {!isTester && (
+          <PurchaseRequestSection
+            key={`purchase:${workspace.workspaceId}:${actingAs?.id ?? "me"}`}
+            workspaceId={workspace.workspaceId}
+            reloadKey={paymentsReload}
+            onChanged={refetch}
+          />
+        )}
 
         {data?.coach ? (
           <Text style={styles.meta}>

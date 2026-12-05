@@ -2,6 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { AuditService } from '../../domains/audit/services/audit.service'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { BadRequestError } from '../../shared/errors/shared.errors'
 import { RbacService } from '../../shared/services/rbac.service'
 import { cap, loadClubVocabulary } from '../../shared/utils/club-vocabulary'
@@ -54,8 +55,10 @@ export class SyncGroupMembersHandler
                 // touch rows from a group with the same id in another
                 // workspace (UUIDs make that improbable, but the explicit
                 // scope matches what every other groupMember query does).
+                // Platform testers are left out: the roster the coach edits
+                // never shows them, so a save must not drop them either.
                 const current = await tx.groupMember.findMany({
-                    where: { groupId, group: { workspaceId } },
+                    where: { groupId, group: { workspaceId }, ...visibleMemberWhere },
                     select: { userId: true },
                 })
                 const currentSet = new Set(current.map((m) => m.userId))

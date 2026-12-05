@@ -58,7 +58,7 @@ export function OrgTournamentScreen({ route, navigation }: Props) {
   const { workspaceId, eventId } = route.params
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
-  const { workspace, actingAs } = useAuth()
+  const { workspace, actingAs, isTester } = useAuth()
   const { showToast } = useToast()
   const staff = isStaffWorkspace(workspace)
   const forChild = actingAs !== null
@@ -170,7 +170,7 @@ export function OrgTournamentScreen({ route, navigation }: Props) {
                   .join(" · ")}
               </Text>
 
-              {sections.declare && !entry && (
+              {sections.declare && !entry && !isTester && (
                 <Pressable onPress={declare} accessibilityRole="button" style={styles.row}>
                   <View style={styles.rowText}>
                     <Text style={styles.accentText}>Заявка: укажите вес</Text>

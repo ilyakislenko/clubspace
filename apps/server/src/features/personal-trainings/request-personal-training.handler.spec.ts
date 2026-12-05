@@ -16,6 +16,7 @@ const person = (id: string, firstname: string) => ({
 })
 
 const makePrisma = () => ({
+    user: { findUnique: jest.fn().mockResolvedValue({ isTester: false }) },
     personalTrainingCoach: {
         findMany: jest.fn().mockResolvedValue([
             { userId: 'c1', user: { firstname: 'Bob', lastname: null, email: 'c1@x' } },

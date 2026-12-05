@@ -4,6 +4,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 import { NotificationProducerService } from '../../domains/notifications/services/notification-producer.service'
 import { RealtimeEmitter } from '../../domains/realtime/realtime-emitter.service'
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import { loadClubVocabulary } from '../../shared/utils/club-vocabulary'
 import {
     BadRequestError,
@@ -49,6 +50,7 @@ export class RequestPersonalTrainingHandler
         workspaceId,
         invokerUserId,
     }: RequestPersonalTrainingFeature) {
+        await assertNotTester(this.prisma, invokerUserId)
         const v = await loadClubVocabulary(this.prisma, workspaceId)
         if (payload.coachId === invokerUserId) {
             throw new BadRequestError({

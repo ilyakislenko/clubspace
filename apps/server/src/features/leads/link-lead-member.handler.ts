@@ -4,6 +4,7 @@ import { AuditService } from '../../domains/audit/services/audit.service'
 import { RealtimeEmitter } from '../../domains/realtime/realtime-emitter.service'
 import { PrismaService } from '../../infrastructure/prisma'
 import { assertSportLead } from '../../shared/access/assert-admin-scope'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { BadRequestError, ConflictError } from '../../shared/errors/shared.errors'
 import { RbacService } from '../../shared/services/rbac.service'
 import { LEAD_SPORT_LEAD_ONLY, leadCaller, findLeadOr404, loadLeadClub, serializeOneLead } from './leads-utils'
@@ -41,9 +42,16 @@ export class LinkLeadMemberHandler
         if (current.convertedUserId) throw new ConflictError({ message: LEAD_LINKED_ELSEWHERE })
 
         // A student of this club (a child counts: dependents are `user`
-        // members too); never staff, never another club's person.
+        // members too); never staff, never another club's person, never a
+        // platform tester (hidden from the club).
         const member = await this.prisma.workspaceMember.findFirst({
-            where: { workspaceId, userId, status: 'ACTIVE', role: { name: 'user' } },
+            where: {
+                workspaceId,
+                userId,
+                status: 'ACTIVE',
+                role: { name: 'user' },
+                ...visibleMemberWhere,
+            },
             select: { id: true },
         })
         if (!member) throw new BadRequestError({ message: LEAD_LINK_NOT_STUDENT })

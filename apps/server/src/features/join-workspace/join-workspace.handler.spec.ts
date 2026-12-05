@@ -186,6 +186,17 @@ describe('joinWorkspace — existing relationship', () => {
         })
         await expect(run(handler)).resolves.toMatchObject({ status: 'pending' })
     })
+
+    it('settles a platform tester\'s waiting request even without auto-approve', async () => {
+        const { handler, joinRequests } = build({
+            ws: { ...WS, joinAutoApprove: false },
+            existing: { kind: 'existing', status: 'INVITED', membershipId: 'm' },
+            user: { firstname: 'Ann', lastname: 'Lee', isTester: true },
+            outcome: { kind: 'created', status: 'ACTIVE', membershipId: 'm' },
+        })
+        await expect(run(handler)).resolves.toMatchObject({ status: 'active' })
+        expect(joinRequests.requestMembership).toHaveBeenCalledTimes(1)
+    })
 })
 
 describe('joinWorkspace — names', () => {

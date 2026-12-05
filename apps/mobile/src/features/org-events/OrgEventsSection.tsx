@@ -49,7 +49,7 @@ export function OrgEventsSection({ workspaceId }: { workspaceId: string }) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const navigation = useNavigation<AppNavigation>()
-  const { workspace, actingAs } = useAuth()
+  const { workspace, actingAs, isTester } = useAuth()
   const { showToast } = useToast()
   const staff = isStaffWorkspace(workspace)
   const forChild = actingAs !== null
@@ -175,7 +175,7 @@ export function OrgEventsSection({ workspaceId }: { workspaceId: string }) {
                   )}
                 </>
               )}
-              {action.kind === "register" && (
+              {action.kind === "register" && !isTester && (
                 <>
                   <Pressable
                     onPress={() => signUp(event)}

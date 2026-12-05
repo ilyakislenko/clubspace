@@ -51,6 +51,7 @@ const makePrisma = (o: {
     entries?: unknown[]
 } = {}) => {
     const prisma = {
+        user: { findUnique: jest.fn().mockResolvedValue({ isTester: false }) },
         workspace: { findUnique: jest.fn().mockResolvedValue({ ownerId: o.ownerId ?? 'owner' }) },
         organizationEvent: {
             findFirst: jest.fn().mockResolvedValue(o.event === undefined ? eventRow() : o.event),
@@ -446,6 +447,8 @@ describe('listOrgEventStudents', () => {
         const where = prisma.groupMember.findMany.mock.calls[0][0].where
         expect(where.group.workspaceId).toBe(W)
         expect(where.group.OR).toBeDefined()
+        // Platform testers are never offered for registration.
+        expect(where.user.isTester).toBe(false)
     })
 
     it('refuses a member', async () => {

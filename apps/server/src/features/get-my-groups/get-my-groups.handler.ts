@@ -3,6 +3,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 import { findActiveClubUserIds } from '../../domains/subscriptions/member-coach'
 import { directionRefSelect } from '../../domains/directions/direction-ref'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { COACHING_ROLES } from '../../shared/decorators/roles.decorator'
 import {
     GetMyGroupsFeature,
@@ -62,7 +63,8 @@ export class GetMyGroupsHandler
                     'asc' | 'desc'
                 >,
             },
-            _count: { select: { members: true } },
+            // Platform testers are never counted (shared/access/tester.ts).
+            _count: { select: { members: { where: visibleMemberWhere } } },
         }
 
         // Coached query goes through GroupCoach junction so we catch

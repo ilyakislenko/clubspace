@@ -17,6 +17,7 @@
 // dashboard receivable, the class roster's «ждёт оплаты» and the AI tools.
 import { memberGuardiansSelect } from '../../features/dependents/schemas'
 import type { Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { studentsIn } from '../metrics/students'
 import {
     currentSubscriptionOrderBy,
@@ -316,7 +317,8 @@ export const owesPaymentWhere = {
     },
 } as const satisfies Prisma.WorkspaceMemberWhereInput
 
-// People who owe (the «Ожидают оплаты» header and the dashboard tile).
+// People who owe (the «Ожидают оплаты» header and the dashboard tile);
+// platform testers never count (shared/access/tester.ts).
 export const countAwaitingPaymentMembers = (
     prisma: Pick<PrismaService, 'workspaceMember'>,
     workspaceId: string,
@@ -324,6 +326,11 @@ export const countAwaitingPaymentMembers = (
 ): Promise<number> =>
     prisma.workspaceMember.count({
         where: {
-            AND: [{ workspaceId }, owesPaymentWhere, opts.memberWhere ?? {}],
+            AND: [
+                { workspaceId },
+                owesPaymentWhere,
+                visibleMemberWhere,
+                opts.memberWhere ?? {},
+            ],
         },
     })

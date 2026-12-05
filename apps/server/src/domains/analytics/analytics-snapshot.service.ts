@@ -7,6 +7,7 @@ import {
     wallClockToUtc,
 } from '../../features/attendance/attendance-utils'
 import { type Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { COACHING_ROLES } from '../../shared/decorators/roles.decorator'
 import { vocabularyForWorkspaceType } from '../../shared/utils/club-vocabulary'
 import { effectiveCapacity } from '../class-bookings/class-booking-rules'
@@ -127,7 +128,8 @@ export class AnalyticsSnapshotService {
                            COUNT(*)::int AS "visits"
                     FROM "AttendanceRecord" r
                     JOIN "AttendanceSession" s ON s.id = r."sessionId"
-                    WHERE r."workspaceId" = ${workspaceId}::uuid
+                    JOIN "User" u ON u.id = r."userId"
+                    WHERE r."workspaceId" = ${workspaceId}::uuid AND u."isTester" = false
                     GROUP BY 1, 2
                 `,
                 this.prisma.groupScheduleSlot.findMany({
@@ -159,7 +161,7 @@ export class AnalyticsSnapshotService {
                 }),
                 this.prisma.groupMember.groupBy({
                     by: ['groupId'],
-                    where: { group: { workspaceId } },
+                    where: { group: { workspaceId }, user: visibleUserWhere },
                     _count: { _all: true },
                 }),
                 this.prisma.attendanceSession.findMany({
@@ -168,10 +170,17 @@ export class AnalyticsSnapshotService {
                         slotId: { not: null },
                         sessionDate: { gte: ymdToDbDate(earliestYmd) },
                     },
-                    select: { occurrenceKey: true, records: { select: { userId: true } } },
+                    select: {
+                        occurrenceKey: true,
+                        records: { where: { user: visibleUserWhere }, select: { userId: true } },
+                    },
                 }),
                 this.prisma.dropInBooking.findMany({
-                    where: { workspaceId, sessionDate: { gte: ymdToDbDate(earliestYmd) } },
+                    where: {
+                        workspaceId,
+                        sessionDate: { gte: ymdToDbDate(earliestYmd) },
+                        user: visibleUserWhere,
+                    },
                     select: { occurrenceKey: true, userId: true },
                 }),
                 this.prisma.classOccurrence.findMany({
@@ -180,7 +189,10 @@ export class AnalyticsSnapshotService {
                         occurrenceKey: true,
                         capacity: true,
                         bookings: {
-                            where: { status: { in: ['BOOKED', 'ATTENDED', 'NO_SHOW'] } },
+                            where: {
+                                status: { in: ['BOOKED', 'ATTENDED', 'NO_SHOW'] },
+                                user: visibleUserWhere,
+                            },
                             select: { userId: true },
                         },
                     },
@@ -300,7 +312,7 @@ export class AnalyticsSnapshotService {
                 status: 'ACTIVE',
                 role: { name: 'user' },
                 userId: { not: ws.ownerId },
-                user: { deletedAt: null },
+                user: { deletedAt: null, ...visibleUserWhere },
             },
             select: {
                 userId: true,

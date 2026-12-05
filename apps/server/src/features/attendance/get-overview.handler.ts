@@ -1,6 +1,7 @@
 import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { Prisma, PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { ownGroupsWhere, RbacService } from '../../shared/services/rbac.service'
 import {
     GetAttendanceOverviewFeature,
@@ -44,9 +45,11 @@ export class GetAttendanceOverviewHandler
             startAt: { gte: since, lte: now },
             ...(ownGroups ? { group: ownGroups } : {}),
         }
+        // Platform testers' visits never count (shared/access/tester.ts).
         const recordWhere: Prisma.AttendanceRecordWhereInput = {
             workspaceId: f.workspaceId,
             markedAt: { gte: since },
+            ...visibleMemberWhere,
             ...(ownGroups ? { session: { group: ownGroups } } : {}),
         }
 

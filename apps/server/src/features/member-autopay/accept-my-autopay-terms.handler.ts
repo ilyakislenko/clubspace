@@ -4,6 +4,7 @@ import { AuditService } from '../../domains/audit/services/audit.service'
 import { AUTOPAY_CONSENT_VERSION } from '../../domains/autopay/autopay-consent'
 import { autopayRenewalPrice } from '../../domains/autopay/autopay-offer'
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import {
     BadRequestError,
     ConflictError,
@@ -33,6 +34,7 @@ export class AcceptMyAutopayTermsHandler
     ) {}
 
     async execute(f: AcceptMyAutopayTermsFeature): Promise<AcceptMyAutopayTermsFeatureResponse> {
+        await assertNotTester(this.prisma, f.invokerUserId)
         const now = new Date()
         const load = () =>
             loadAutopayViews(this.prisma, {

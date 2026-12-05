@@ -161,6 +161,8 @@ const build = (
         groupCoaches?: string[]
         // The club's groups (who may see a member's reviews).
         groups?: { coaches: string[]; members: string[] }[]
+        // Platform testers (User.isTester).
+        testers?: string[]
     } = {},
 ) => {
     const groups = o.groups ?? [{ coaches: [COACH, COACH2], members: [A, B] }]
@@ -204,6 +206,9 @@ const build = (
             ].map((userId) => ({ userId }))),
         },
         user: {
+            findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
+                isTester: (o.testers ?? []).includes(where.id),
+            })),
             // uncoachedMemberWhere: the member is in no group that has a coach.
             findFirst: jest.fn(
                 async ({
@@ -530,6 +535,14 @@ describe('CompleteMyVideoReviewUploadHandler', () => {
         expect(arg.memberWhere.userId.notIn).toContain(COACH)
     })
 
+    it("tells nobody of a platform tester's review", async () => {
+        const d = build({ ...uploading(), groupCoaches: [COACH], testers: [A] })
+        await complete(d)
+        expect(d.transcode.enqueueReviewClip).toHaveBeenCalledWith('clip-r1')
+        expect(d.notifications.notifyWorkspace).not.toHaveBeenCalled()
+        expect(d.notifications.notifyUser).not.toHaveBeenCalled()
+    })
+
     it.each([
         ['another member', B],
         ['a coach', COACH],
@@ -682,6 +695,18 @@ describe('ListClubVideoReviewsHandler', () => {
             'b',
             'c',
         ])
+    })
+
+    it("never lists a platform tester's reviews to any staff scope", async () => {
+        const d = build({ groups: SPLIT_GROUPS })
+        await list(d, STAFF, undefined, COACH)
+        await list(d, { roleName: 'head_coach', isSuperAdmin: false }, undefined, 'head')
+        for (const [args] of d.prisma.videoReviewRequest.findMany.mock.calls as unknown as [
+            [{ where: { member: unknown } }],
+        ]) {
+            expect(args.where.member).toEqual({ isTester: false })
+        }
+        expect(d.prisma.videoReviewRequest.findMany).toHaveBeenCalledTimes(2)
     })
 })
 

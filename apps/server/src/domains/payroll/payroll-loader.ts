@@ -5,6 +5,7 @@ import { displayName } from '../../features/attendance/schemas'
 import { localDateInTz } from '../../features/attendance/attendance-utils'
 import { coachCandidatesWhere } from '../../features/class-substitutions/class-substitution-access'
 import type { PrismaTransactionClientType } from '../../infrastructure/prisma'
+import { visibleUserWhere } from '../../shared/access/tester'
 import { NotFoundError } from '../../shared/errors/shared.errors'
 import { FORMER_STAFF_NAME } from '../discounts/priced-by'
 import {
@@ -66,7 +67,11 @@ export const loadPayrollSessions = async (
             workspaceEventId: true,
             coachId: true,
             group: { select: { name: true, coachId: true, coaches: { select: { userId: true } } } },
-            records: { select: { userId: true, usedSubscriptionId: true } },
+            // A platform tester's visit is nobody's class or pay.
+            records: {
+                where: { user: visibleUserWhere },
+                select: { userId: true, usedSubscriptionId: true },
+            },
         },
     })
     return rows.map((s) => ({

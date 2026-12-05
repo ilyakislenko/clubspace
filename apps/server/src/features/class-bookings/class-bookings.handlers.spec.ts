@@ -2,6 +2,7 @@ import {
     BadRequestError,
     ForbiddenError,
     NotFoundError,
+    TesterReadOnlyError,
 } from '../../shared/errors/shared.errors'
 import { AddClassBookingFeature } from './add-class-booking.feature'
 import { AddClassBookingHandler } from './add-class-booking.handler'
@@ -97,10 +98,18 @@ const build = (scope: 'admin' | 'coach_own_only' | 'coach_read_all' = 'admin') =
 
 const staff = [params, 'ws-1', 'coach-1', 'coach', false] as const
 
+const testerPrisma = (testers: string[] = []) => ({
+    user: {
+        findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
+            isTester: testers.includes(where.id),
+        })),
+    },
+})
+
 describe('member class-booking handlers', () => {
     it('book: the place is for the member (the child under act-as), written by the actor', async () => {
         const { classBookings } = build()
-        await new BookClassHandler(classBookings as never).execute(
+        await new BookClassHandler(testerPrisma() as never, classBookings as never).execute(
             new BookClassFeature(params, 'ws-1', 'child-1', 'parent-1'),
         )
         expect(classBookings.book).toHaveBeenCalledWith({
@@ -110,6 +119,31 @@ describe('member class-booking handlers', () => {
             slotId: params.slotId,
             sessionDate: params.sessionDate,
         })
+    })
+
+    it('book: a platform tester is refused before the service is called', async () => {
+        const { classBookings } = build()
+        const prisma = testerPrisma(['tester-1'])
+        await expect(
+            new BookClassHandler(prisma as never, classBookings as never).execute(
+                new BookClassFeature(params, 'ws-1', 'tester-1', 'tester-1'),
+            ),
+        ).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(prisma.user.findUnique).toHaveBeenCalledWith({
+            where: { id: 'tester-1' },
+            select: { isTester: true },
+        })
+        expect(classBookings.book).not.toHaveBeenCalled()
+    })
+
+    it('book: a tester guardian cannot book for a child either', async () => {
+        const { classBookings } = build()
+        await expect(
+            new BookClassHandler(testerPrisma(['tester-1']) as never, classBookings as never).execute(
+                new BookClassFeature(params, 'ws-1', 'child-1', 'tester-1'),
+            ),
+        ).rejects.toBeInstanceOf(TesterReadOnlyError)
+        expect(classBookings.book).not.toHaveBeenCalled()
     })
 
     it('cancel: only the invoker’s own booking is passed on', async () => {

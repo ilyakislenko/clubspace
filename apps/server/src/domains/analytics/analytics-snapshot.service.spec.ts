@@ -153,6 +153,25 @@ describe('AnalyticsSnapshotService.refreshHistory', () => {
             '2026-10-21',
         ])
     })
+
+    it('leaves platform testers out of visit spans, rosters, classes and bookings', async () => {
+        const prisma = makePrisma()
+        prisma.workspaceMember.findMany.mockResolvedValue([])
+        prisma.$queryRaw.mockResolvedValue([])
+        await new AnalyticsSnapshotService(prisma as never).refreshHistory('ws', NOW)
+        expect(prisma.$queryRaw.mock.calls[0][0].join('?')).toContain('u."isTester" = false')
+        expect(prisma.groupMember.groupBy.mock.calls[0][0].where).toEqual({
+            group: { workspaceId: 'ws' },
+            user: { isTester: false },
+        })
+        expect(prisma.attendanceSession.findMany.mock.calls[0][0].select.records.where).toEqual({
+            user: { isTester: false },
+        })
+        expect(prisma.dropInBooking.findMany.mock.calls[0][0].where.user).toEqual({ isTester: false })
+        expect(prisma.classOccurrence.findMany.mock.calls[0][0].select.bookings.where.user).toEqual({
+            isTester: false,
+        })
+    })
 })
 
 describe('AnalyticsSnapshotService.refreshRisk', () => {
@@ -256,6 +275,16 @@ describe('AnalyticsSnapshotService.refreshRisk', () => {
         // (5000 − 2000) over the two months since the payment.
         expect(byUser('part')).toMatchObject({ monthlySpend: 1500, potential30: 3000 })
         expect(byUser('full')).toMatchObject({ monthlySpend: 0, potential30: 0 })
+    })
+
+    it('scores no platform tester', async () => {
+        const prisma = makePrisma()
+        prisma.workspaceMember.findMany.mockResolvedValue([])
+        await new AnalyticsSnapshotService(prisma as never).refreshRisk('ws', NOW)
+        expect(prisma.workspaceMember.findMany.mock.calls[0][0].where.user).toEqual({
+            deletedAt: null,
+            isTester: false,
+        })
     })
 
     it('takes the club’s renewal share over every abonement, the ones of members who left included', async () => {

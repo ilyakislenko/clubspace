@@ -46,6 +46,11 @@ describe('ExportService.membersCsv', () => {
         expect(csv).toContain(
             'Иван Петров;ivan@x;user;ACTIVE;2026-08-01;8 занятий;3;8;2026-01-15',
         )
+        // Platform testers are not on the club's roster.
+        expect(prisma.workspaceMember.findMany.mock.calls[0][0].where).toEqual({
+            workspaceId: 'w1',
+            user: { isTester: false },
+        })
     })
 
     it('leaves sub/access columns empty for a member without a pack', async () => {
@@ -386,7 +391,11 @@ describe('ExportService date-range filters', () => {
         })
         expect(findMany).toHaveBeenCalledWith(
             expect.objectContaining({
-                where: { workspaceId: 'w1', session: { startAt: { gte: from } } },
+                where: {
+                    workspaceId: 'w1',
+                    user: { isTester: false },
+                    session: { startAt: { gte: from } },
+                },
             }),
         )
     })
@@ -427,7 +436,7 @@ describe('ExportService date-range filters', () => {
         const findMany = jest.fn().mockResolvedValue([])
         await svc({ attendanceRecord: { findMany } }).attendanceCsv('w1', {})
         expect(findMany).toHaveBeenCalledWith(
-            expect.objectContaining({ where: { workspaceId: 'w1' } }),
+            expect.objectContaining({ where: { workspaceId: 'w1', user: { isTester: false } } }),
         )
     })
 })

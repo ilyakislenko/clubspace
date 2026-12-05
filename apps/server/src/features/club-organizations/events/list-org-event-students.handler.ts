@@ -2,6 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { consentedPersonIds } from '../../../domains/organizations/consent'
 import { PrismaService } from '../../../infrastructure/prisma'
+import { visibleUserWhere } from '../../../shared/access/tester'
 import { fullNameWithoutEmail } from '../../../shared/utils/person-name'
 import { RbacService, ownGroupsWhere } from '../../../shared/services/rbac.service'
 import { loadVisibleOrgEvent } from './club-org-events'
@@ -43,6 +44,7 @@ export class ListOrgEventStudentsHandler
                     ...(this.rbac.canWriteAllGroups(ctx) ? {} : ownGroupsWhere(f.invokerUserId)),
                 },
                 user: {
+                    ...visibleUserWhere,
                     workspaceMemberships: {
                         some: { workspaceId: f.workspaceId, status: 'ACTIVE' },
                     },

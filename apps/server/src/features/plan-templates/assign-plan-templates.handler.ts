@@ -2,6 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { NotificationProducerService } from '../../domains/notifications/services/notification-producer.service'
 import { PrismaService } from '../../infrastructure/prisma'
+import { visibleMemberWhere } from '../../shared/access/tester'
 import { BadRequestError, NotFoundError } from '../../shared/errors/shared.errors'
 import { RbacService } from '../../shared/services/rbac.service'
 import { cap, loadClubVocabulary } from '../../shared/utils/club-vocabulary'
@@ -62,9 +63,11 @@ export class AssignPlanTemplatesHandler
         for (const groupId of groupIds) {
             await this.rbac.assertCanWriteGroup(ctx, groupId)
         }
+        // A group's students, never a platform tester (shared/access/tester.ts):
+        // the coach sees how many got the plan.
         const inGroups = groupIds.length
             ? await this.prisma.groupMember.findMany({
-                  where: { groupId: { in: groupIds } },
+                  where: { groupId: { in: groupIds }, ...visibleMemberWhere },
                   distinct: ['userId'],
                   select: { userId: true },
               })

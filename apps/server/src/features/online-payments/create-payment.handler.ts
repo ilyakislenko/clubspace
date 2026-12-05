@@ -12,6 +12,7 @@ import {
 import { PaymentGatewayClient } from '../../domains/payments/payment-gateway.client'
 import { scopeDirectionIds } from '../../domains/subscriptions/current-subscriptions'
 import { PrismaService } from '../../infrastructure/prisma'
+import { assertNotTester } from '../../shared/access/tester'
 import {
     BadRequestError,
     ConflictError,
@@ -58,6 +59,9 @@ export class CreatePaymentHandler
     ) {}
 
     async execute(f: CreatePaymentFeature): Promise<CreatePaymentFeatureResponse> {
+        // The holder and whoever pays for him (a guardian via X-Act-As).
+        await assertNotTester(this.prisma, f.userId)
+        if (f.actorUserId !== f.userId) await assertNotTester(this.prisma, f.actorUserId)
         const { workspace, member } = await loadBuyer(this.prisma, f)
         if (!workspace.subscriptionEnabled) throw sectionDisabledError()
         if (!isWorkspaceEntitled(workspace)) throw onlinePaymentsUnavailableError()

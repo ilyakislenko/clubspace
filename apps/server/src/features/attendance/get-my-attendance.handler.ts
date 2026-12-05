@@ -7,7 +7,7 @@ import {
     GetMyAttendanceFeature,
     GetMyAttendanceFeatureResponse,
 } from './get-my-attendance.feature'
-import { serializeSession } from './schemas'
+import { serializeSession, sessionAttendeeCountInclude } from './schemas'
 
 @Feature(GetMyAttendanceFeature)
 export class GetMyAttendanceHandler
@@ -40,7 +40,7 @@ export class GetMyAttendanceHandler
                 where: rangeWhere,
                 include: {
                     session: {
-                        include: { _count: { select: { records: true } } },
+                        include: sessionAttendeeCountInclude,
                     },
                 },
                 orderBy: { session: { startAt: 'desc' } },

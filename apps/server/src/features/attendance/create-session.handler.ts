@@ -21,14 +21,14 @@ import {
     CreateAttendanceSessionFeature,
     CreateAttendanceSessionFeatureResponse,
 } from './create-session.feature'
-import { serializeSession } from './schemas'
+import { serializeSession, sessionAttendeeCountInclude } from './schemas'
 
 const isP2002 = (e: unknown): boolean =>
     typeof e === 'object' &&
     e !== null &&
     (e as { code?: string }).code === 'P2002'
 
-const INCLUDE = { include: { _count: { select: { records: true } } } }
+const INCLUDE = { include: sessionAttendeeCountInclude }
 
 @Feature(CreateAttendanceSessionFeature)
 export class CreateAttendanceSessionHandler

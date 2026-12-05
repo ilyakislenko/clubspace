@@ -2,7 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { PrismaService } from '../../infrastructure/prisma'
 import { RbacService } from '../../shared/services/rbac.service'
-import { serializeSession } from './schemas'
+import { serializeSession, sessionAttendeeCountInclude } from './schemas'
 import { loadSessionForWrite } from './session-access'
 import {
     UpdateSessionFeature,
@@ -39,7 +39,7 @@ export class UpdateSessionHandler
         const updated = await this.prisma.attendanceSession.update({
             where: { id: session.id },
             data: { notes: trimmed ? trimmed : null },
-            include: { _count: { select: { records: true } } },
+            include: sessionAttendeeCountInclude,
         })
         return serializeSession(updated)
     }
