@@ -116,11 +116,13 @@ const UNKNOWN_LANGUAGE = 'und'
 // The members' language: every video with speech gets a track in it.
 const MEMBERS_LANGUAGE = 'ru'
 
-// One ffmpeg or whisper-cli run: a second per second of video (a full decode,
-// or speech recognition on a few CPU cores, takes well under that), within
-// 5 minutes to an hour; half an hour when the length is unknown.
+// One ffmpeg or whisper-cli run: three seconds per second of video, within
+// 10 minutes and 3 hours; 90 minutes when the length is unknown. On a home
+// box whisper-cli shares the CPU with transcoding and often runs slower than
+// real time — at one second per second about half the club's videos were
+// killed and got no subtitles.
 export const chapterStepTimeoutMs = (durationSec: number | null) =>
-    Math.min(60 * 60_000, Math.max(5 * 60_000, (durationSec ?? 30 * 60) * 1000))
+    Math.min(3 * 60 * 60_000, Math.max(10 * 60_000, (durationSec ?? 30 * 60) * 3000))
 
 /**
  * The video's own title and its courses' (context for the model), the

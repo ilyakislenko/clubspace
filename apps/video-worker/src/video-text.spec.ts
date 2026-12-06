@@ -164,11 +164,11 @@ beforeEach(() => {
 })
 
 describe('chapterStepTimeoutMs', () => {
-    it('allows a second per second of video, within 5 minutes and an hour', () => {
-        expect(chapterStepTimeoutMs(600)).toBe(600_000)
-        expect(chapterStepTimeoutMs(30)).toBe(5 * 60_000)
-        expect(chapterStepTimeoutMs(4 * 60 * 60)).toBe(60 * 60_000)
-        expect(chapterStepTimeoutMs(null)).toBe(30 * 60_000)
+    it('allows three seconds per second of video, within 10 minutes and 3 hours', () => {
+        expect(chapterStepTimeoutMs(600)).toBe(1_800_000)
+        expect(chapterStepTimeoutMs(30)).toBe(10 * 60_000)
+        expect(chapterStepTimeoutMs(4 * 60 * 60)).toBe(3 * 60 * 60_000)
+        expect(chapterStepTimeoutMs(null)).toBe(90 * 60_000)
     })
 })
 
@@ -255,7 +255,7 @@ describe('processVideoText: transcript', () => {
             inputArgs: ['-f', 'mov'],
             inputPath: '/tmp/work/source',
             workdir: '/tmp/work',
-            timeoutMs: 600_000,
+            timeoutMs: 1_800_000,
         })
         expect(videoTranscript.upsert).toHaveBeenCalledWith({
             where: { videoId: 'vid-1' },
@@ -424,7 +424,7 @@ describe('processVideoText: chapters', () => {
             inputArgs: ['-f', 'mov'],
             inputPath: '/tmp/work/source',
             workdir: '/tmp/work',
-            timeoutMs: 600_000,
+            timeoutMs: 1_800_000,
         })
         expect(reviewTitlesMock).toHaveBeenCalledWith(LLM, CONTEXT, TITLES)
         expect(createMany.mock.calls[0]).toEqual([
