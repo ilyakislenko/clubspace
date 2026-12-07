@@ -1,4 +1,4 @@
-import React, { useEffect, useState, type ReactNode } from "react"
+import React, { useEffect, useRef, useState, type ReactNode } from "react"
 import { Linking, Platform, StyleSheet, Text, View } from "react-native"
 
 import { runningRuntimeVersion } from "../../shared/app-update"
@@ -47,28 +47,37 @@ const checkForUpdate = async (url: string): Promise<AppUpdatePrompt | null> => {
 }
 
 // Once per app start: a remount (sign out and back in) reuses the answer, and
-// a prompt already shown this launch is not shown again.
+// a prompt already closed this launch is not shown again.
 let launchCheck: Promise<AppUpdatePrompt | null> | null = null
-let promptedThisLaunch = false
+let closedThisLaunch: "updating" | "dismissed" | null = null
 
 const updateUrl = Platform.OS === "android" ? environment.appUpdateUrl : undefined
 
 type Phase =
   | { kind: "checking" }
   | { kind: "prompt"; prompt: AppUpdatePrompt }
+  // «Обновить» tapped: the member is off installing the new APK, so this
+  // launch shows no other sheet.
+  | { kind: "updating" }
   | { kind: "done" }
+
+const initialPhase = (): Phase => {
+  if (closedThisLaunch === "updating") return { kind: "updating" }
+  if (!updateUrl || closedThisLaunch === "dismissed") return { kind: "done" }
+  return { kind: "checking" }
+}
 
 /**
  * «Доступна новая версия» once per launch, when this APK's native runtime is
  * listed as outdated in the public app-update JSON (`EXPO_PUBLIC_APP_UPDATE_URL`;
  * Android only). `children` — the next launch sheet («Что нового») — renders
- * once this check is settled and its sheet closed, so two sheets never stack.
+ * once this check is settled and its sheet dismissed, so two sheets never
+ * stack; after «Обновить» it doesn't render this launch. Any close other than
+ * «Обновить» (Позже, back, tap outside) hides the prompt for 24 h.
  * Render where «Что нового» renders: signed in, past consent and lock screens.
  */
 export function AppUpdateOnLaunch({ children }: { children: ReactNode }) {
-  const [phase, setPhase] = useState<Phase>(() =>
-    updateUrl && !promptedThisLaunch ? { kind: "checking" } : { kind: "done" },
-  )
+  const [phase, setPhase] = useState<Phase>(initialPhase)
 
   useEffect(() => {
     if (phase.kind !== "checking" || !updateUrl) return
@@ -83,13 +92,21 @@ export function AppUpdateOnLaunch({ children }: { children: ReactNode }) {
     }
   }, [phase.kind])
 
-  if (phase.kind === "checking") return null
+  if (phase.kind === "checking" || phase.kind === "updating") return null
   if (phase.kind === "prompt") {
     return (
       <AppUpdateSheet
         prompt={phase.prompt}
-        onClosed={() => {
-          promptedThisLaunch = true
+        onClosed={(updating) => {
+          if (updating) {
+            closedThisLaunch = "updating"
+            setPhase({ kind: "updating" })
+            return
+          }
+          closedThisLaunch = "dismissed"
+          void kvSet(APP_UPDATE_SNOOZE_KEY, String(Date.now())).catch(
+            () => undefined,
+          )
           setPhase({ kind: "done" })
         }}
       />
@@ -103,19 +120,22 @@ function AppUpdateSheet({
   onClosed,
 }: {
   prompt: AppUpdatePrompt
-  onClosed: () => void
+  /** `updating`: closed by «Обновить», not by «Позже» / back / tap outside. */
+  onClosed: (updating: boolean) => void
 }) {
   const styles = useThemedStyles(makeStyles)
-  const sheet = useSheetAction({ initiallyOpen: true, onClosed })
+  const updating = useRef(false)
+  const sheet = useSheetAction({
+    initiallyOpen: true,
+    onClosed: () => onClosed(updating.current),
+  })
 
+  // Opens the download at once, then closes (Android drops the modal
+  // immediately); ignored while the sheet is already closing.
   const update = () =>
-    sheet.run(() => {
-      void Linking.openURL(prompt.url).catch(() => undefined)
-    })
-
-  const later = () =>
     sheet.apply(() => {
-      void kvSet(APP_UPDATE_SNOOZE_KEY, String(Date.now())).catch(() => undefined)
+      updating.current = true
+      void Linking.openURL(prompt.url).catch(() => undefined)
     })
 
   return (
@@ -141,7 +161,7 @@ function AppUpdateSheet({
         <Text style={styles.hint}>
           Скачается файл — откройте его и нажмите «Установить». Данные сохранятся.
         </Text>
-        <Pressable onPress={later} accessibilityRole="button" style={styles.link}>
+        <Pressable onPress={sheet.close} accessibilityRole="button" style={styles.link}>
           <Text style={styles.linkText}>Позже</Text>
         </Pressable>
       </View>
