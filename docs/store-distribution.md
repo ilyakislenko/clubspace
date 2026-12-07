@@ -60,7 +60,7 @@ App Store и RuStore — в [`docs/store/`](store/README.md).
 ### Ссылки `https://app.<домен>/join/<код>`
 
 Приложение заявляет `applinks:<хост EXPO_PUBLIC_WEB_URL>` (iOS) и intent-filter
-`https://<хост>/join/*` с `autoVerify` (Android). Чтобы ссылка открывала
+`https://<хост>/join/*` и `/video/*` с `autoVerify` (Android). Чтобы ссылка открывала
 приложение, а не браузер, веб-сервер `app.<домен>` (`apps/client`) отдаёт
 `/.well-known/apple-app-site-association` и `/.well-known/assetlinks.json` из
 переменных окружения контейнера `client`:
@@ -125,7 +125,7 @@ APK, `/download` показывает, как добавить PWA (`PWA_URL`) �
 
    Сертификаты iOS и APNs-ключ создаются в команде Apple клуба
    (`npx eas credentials`). Первую загрузку в Play делают вручную.
-4. **Ссылки.** Брендовое приложение заявляет `/join/*` на хосте своего
+4. **Ссылки.** Брендовое приложение заявляет `/join/*` и `/video/*` на хосте своего
    `EXPO_PUBLIC_WEB_URL`. На общем хосте платформы в `.well-known` указывайте
    только ClubSpace: `APPLE_TEAM_ID` там один, а Team ID у клуба свой.
    Брендовому приложению нужен собственный хост (своя инсталляция или домен
@@ -352,7 +352,7 @@ STORE_REVIEW_WORKSPACE_KEY=<ключ демо-клуба>
       RuStore.
 - [ ] В проекте EAS клуба заданы все переменные из раздела 3; иконки свои.
 - [ ] Bundle ID клуба не `com.clubspace.*`; схема не `clubspace`.
-- [ ] Ссылки `/join/*` заявлены только на собственном хосте клуба.
+- [ ] Ссылки `/join/*` и `/video/*` заявлены только на собственном хосте клуба.
 
 ## 9. Проверка iOS на симуляторе (без окна Simulator)
 

@@ -50,7 +50,7 @@ with no env at all; the release check refuses that for a real build.
 
 ### Both modes
 
-- Links: the app claims `https://<EXPO_PUBLIC_WEB_URL host>/join/*` (universal
+- Links: the app claims `https://<EXPO_PUBLIC_WEB_URL host>/join/*` and `/video/*` (universal
   links / App Links). The host must serve `apple-app-site-association` and
   `assetlinks.json` naming the app; until verified, links open the PWA, which
   also joins.

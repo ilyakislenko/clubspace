@@ -932,7 +932,7 @@ out:
   per request; recording and publishing: `docs/guides.md`). Without
   `GUIDES_BASE_URL`, or while the manifest is unreachable, a short notice.
 - `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`
-  — Universal Links / App Links for `/join/*`, `application/json`, 404 until
+  — Universal Links / App Links for `/join/*` and `/video/*`, `application/json`, 404 until
   configured.
 
 These read the **client container's runtime environment** (no rebuild:

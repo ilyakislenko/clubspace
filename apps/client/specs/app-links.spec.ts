@@ -175,7 +175,7 @@ describe("buildAppleAppSiteAssociation", () => {
     ).toBeNull()
   })
 
-  it("claims /join/* for every bundle in both formats", () => {
+  it("claims /join/* and /video/* for every bundle in both formats", () => {
     const aasa = buildAppleAppSiteAssociation({
       APPLE_TEAM_ID: "ABCDE12345",
       IOS_BUNDLE_ID: "com.clubspace.app, com.myclub.app",
@@ -189,10 +189,10 @@ describe("buildAppleAppSiteAssociation", () => {
               "ABCDE12345.com.clubspace.app",
               "ABCDE12345.com.myclub.app",
             ],
-            components: [{ "/": "/join/*" }],
+            components: [{ "/": "/join/*" }, { "/": "/video/*" }],
           },
-          { appID: "ABCDE12345.com.clubspace.app", paths: ["/join/*"] },
-          { appID: "ABCDE12345.com.myclub.app", paths: ["/join/*"] },
+          { appID: "ABCDE12345.com.clubspace.app", paths: ["/join/*", "/video/*"] },
+          { appID: "ABCDE12345.com.myclub.app", paths: ["/join/*", "/video/*"] },
         ],
       },
     })

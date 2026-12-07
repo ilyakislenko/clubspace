@@ -87,7 +87,7 @@ describe("resolveAppConfig — the neutral ClubSpace app", () => {
     expect(out.icon).toBe("./assets/images/icon.png")
   })
 
-  it("claims /join/ links on the web host", () => {
+  it("claims /join/ and /video/ links on the web host", () => {
     const out = resolveAppConfig({
       ...CANONICAL_ENV,
       EXPO_PUBLIC_WEB_URL: "https://app.club.test:8443/",
@@ -95,6 +95,7 @@ describe("resolveAppConfig — the neutral ClubSpace app", () => {
     expect(out.ios.associatedDomains).toEqual(["applinks:app.club.test"])
     expect(out.android.intentFilters?.[0].data).toEqual([
       { scheme: "https", host: "app.club.test", pathPrefix: "/join/" },
+      { scheme: "https", host: "app.club.test", pathPrefix: "/video/" },
     ])
   })
 
