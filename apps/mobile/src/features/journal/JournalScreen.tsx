@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
 } from "react-native"
 import { showAlert } from "../../shared/alert"
+import { Icon } from "../../shared/components/Icon"
 import { Pressable } from "../../shared/components/Pressable"
 import { TextInput } from "../../shared/components/TextInput"
 import { SafeAreaView } from "react-native-safe-area-context"
@@ -99,9 +100,19 @@ export function JournalScreen() {
   }
 
   const startEdit = (entry: JournalEntry) => {
-    if (savingEdit) return
+    // One entry at a time: Save or Cancel the open one first, so a stray tap
+    // never drops an unsaved edit.
+    if (editing) return
     setError(null)
+    // A fresh keyboard show for the entry's field, so it scrolls into view
+    // even when the composer had the keyboard open.
+    Keyboard.dismiss()
     setEditing({ id: entry.id, draft: entry.body })
+  }
+
+  const cancelEdit = () => {
+    setEditing(null)
+    if (failedAction === "edit") setError(null)
   }
 
   const saveEdit = async () => {
@@ -178,7 +189,7 @@ export function JournalScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.subtitle}>
-          Личные заметки после {vocabulary.session.genPl} — видны только вам. Нажмите на запись, чтобы её исправить.
+          Личные заметки после {vocabulary.session.genPl} — видны только вам.
         </Text>
 
         <View style={styles.composer}>
@@ -205,12 +216,10 @@ export function JournalScreen() {
           </Pressable>
         </View>
 
-        {error && (
+        {error && failedAction !== "edit" && (
           <ErrorRetry
             message={error}
-            onRetry={() =>
-              void (failedAction === "save" ? add() : failedAction === "edit" ? saveEdit() : load())
-            }
+            onRetry={() => void (failedAction === "save" ? add() : load())}
           />
         )}
 
@@ -237,9 +246,12 @@ export function JournalScreen() {
                     style={styles.input}
                     accessibilityLabel="Текст записи"
                   />
+                  {error && failedAction === "edit" && (
+                    <Text style={styles.editError}>{error}</Text>
+                  )}
                   <View style={styles.editActions}>
                     <Pressable
-                      onPress={() => setEditing(null)}
+                      onPress={cancelEdit}
                       disabled={savingEdit}
                       style={styles.cancelBtn}
                     >
@@ -263,18 +275,27 @@ export function JournalScreen() {
                 <View key={entry.id} style={styles.card}>
                   <View style={styles.cardHead}>
                     <Text style={styles.cardDate}>{fmtDate(entry.entryDate)}</Text>
-                    <Pressable
-                      onPress={() => remove(entry)}
-                      hitSlop={8}
-                      accessibilityLabel="Удалить запись"
-                    >
-                      <Text style={styles.delete}>✕</Text>
-                    </Pressable>
+                    <View style={styles.cardActions}>
+                      <Pressable
+                        onPress={() => startEdit(entry)}
+                        hitSlop={8}
+                        accessibilityLabel="Изменить запись"
+                      >
+                        <Icon name="create-outline" size={18} color={theme.colors.muted} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => remove(entry)}
+                        hitSlop={8}
+                        accessibilityLabel="Удалить запись"
+                      >
+                        <Text style={styles.delete}>✕</Text>
+                      </Pressable>
+                    </View>
                   </View>
                   <Pressable
                     onPress={() => startEdit(entry)}
                     accessibilityRole="button"
-                    accessibilityLabel="Изменить запись"
+                    accessibilityHint="Изменить запись"
                   >
                     <Text style={styles.cardBody}>{entry.body}</Text>
                   </Pressable>
@@ -362,6 +383,8 @@ const makeStyles = (theme: Theme) =>
       justifyContent: "center",
     },
     cancelText: { color: theme.colors.muted, fontWeight: "600", fontSize: 14 },
+    editError: { color: theme.colors.danger, fontSize: 13, lineHeight: 18 },
+    cardActions: { flexDirection: "row", alignItems: "center", gap: theme.spacing(4) },
     cardBody: {
       color: theme.colors.text,
       fontSize: 15,
