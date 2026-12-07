@@ -76,6 +76,40 @@ export const appJoinUrl = (code: string) =>
 export const pwaJoinUrl = (links: StoreLinks, code: string): string | null =>
   links.pwa ? `${links.pwa}/join/${encodeURIComponent(code)}` : null
 
+// A lesson shared from the app («Поделиться», «Поделиться моментом»):
+// `/video/<id>`, optionally `?startAt=<sec>&loopEndAt=<sec>`. Only the shapes
+// the app builds survive; anything else is dropped rather than passed on.
+export type SharedVideo = { id: string; startAt: number | null; loopEndAt: number | null }
+
+const VIDEO_ID = /^[A-Za-z0-9-]{1,64}$/
+
+const wholeSeconds = (raw: string | string[] | undefined): number | null => {
+  const v = Array.isArray(raw) ? raw[0] : raw
+  if (v == null || !/^\d{1,6}$/.test(v)) return null
+  return Number(v)
+}
+
+export const parseSharedVideo = (
+  id: string,
+  query: Record<string, string | string[] | undefined>,
+): SharedVideo | null => {
+  if (!VIDEO_ID.test(id)) return null
+  const startAt = wholeSeconds(query.startAt)
+  const end = wholeSeconds(query.loopEndAt)
+  return { id, startAt, loopEndAt: startAt != null && end != null && end > startAt ? end : null }
+}
+
+const videoPath = (v: SharedVideo) => {
+  const query = v.startAt == null ? "" : `?startAt=${v.startAt}${v.loopEndAt == null ? "" : `&loopEndAt=${v.loopEndAt}`}`
+  return `video/${encodeURIComponent(v.id)}${query}`
+}
+
+// The installed app reads it like a join link (pending-moment.ts).
+export const appVideoUrl = (v: SharedVideo) => `clubspace://${videoPath(v)}`
+
+export const pwaVideoUrl = (links: StoreLinks, v: SharedVideo): string | null =>
+  links.pwa ? `${links.pwa}/${videoPath(v)}` : null
+
 export type SiteLinks = {
   // This site's public address (canonical URLs, sitemap, Open Graph).
   site: string | null

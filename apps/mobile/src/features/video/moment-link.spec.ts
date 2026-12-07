@@ -1,4 +1,4 @@
-import { buildMomentLink, momentShareText, parseMomentLink } from "./moment-link"
+import { buildMomentLink, buildVideoLink, momentShareText, parseMomentLink } from "./moment-link"
 
 const ID = "4f8a2c1e-0b7d-4e3a-9c55-1d2e3f4a5b6c"
 
@@ -25,6 +25,14 @@ describe("buildMomentLink", () => {
     expect(buildMomentLink("clubspace://", { videoId: ID, startSec: 10.2, endSec: 9 })).toBe(
       `clubspace://video/${ID}?startAt=10`,
     )
+  })
+})
+
+describe("buildVideoLink", () => {
+  it("links the lesson without a moment, web and app scheme alike", () => {
+    expect(buildVideoLink("https://app.club.test/", ID)).toBe(`https://app.club.test/video/${ID}`)
+    expect(buildVideoLink("clubspace://", ID)).toBe(`clubspace://video/${ID}`)
+    expect(parseMomentLink(buildVideoLink("https://app.club.test", ID))).toEqual({ videoId: ID })
   })
 })
 
