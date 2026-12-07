@@ -17,7 +17,7 @@
 //   branded build that still carries the canonical identity. Unset values fall
 //   back to the canonical ones so `expo start` works without any env.
 //
-// Both claim https://<EXPO_PUBLIC_WEB_URL host>/join/* (universal links / App
+// Both claim https://<EXPO_PUBLIC_WEB_URL host>/join/* and /video/* (universal links / App
 // Links), so a club's invite link or QR code opens the app with the code in.
 
 const CANONICAL = {

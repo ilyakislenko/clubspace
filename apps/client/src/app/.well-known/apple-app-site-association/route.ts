@@ -1,6 +1,6 @@
 import { buildAppleAppSiteAssociation } from "../../../shared/lib/app-links"
 
-// iOS fetches this (through Apple's CDN) to let the app open /join/* links.
+// iOS fetches this (through Apple's CDN) to let the app open /join/* and /video/* links.
 // Served without an extension, as application/json, with no redirect.
 export const dynamic = "force-dynamic"
 
