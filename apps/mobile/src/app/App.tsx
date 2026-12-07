@@ -84,6 +84,7 @@ import {
 import { useRealtime } from '../shared/realtime/realtime';
 import { useNetworkReconnect } from '../shared/cache/useNetworkReconnect';
 import { SettingsScreen } from '../features/profile/SettingsScreen';
+import { AppUpdateOnLaunch } from '../features/app-update/AppUpdateOnLaunch';
 import { WhatsNewOnLaunch } from '../features/whats-new/WhatsNewOnLaunch';
 import { WhatsNewScreen } from '../features/whats-new/WhatsNewScreen';
 import { DrillProvider } from '../features/video/DrillMode';
@@ -573,9 +574,14 @@ function RootStack({ activeRoute }: { activeRoute?: string }) {
               />
             )}
           </Stack.Navigator>
-          {/* After an update, its news once (the sheet links to «WhatsNew»,
-              a screen of the member stack). */}
-          {authed && workspace && <WhatsNewOnLaunch />}
+          {/* On an outdated APK, «Доступна новая версия» first; then, after
+              an update, its news once (the sheet links to «WhatsNew», a
+              screen of the member stack). */}
+          {authed && workspace && (
+            <AppUpdateOnLaunch>
+              <WhatsNewOnLaunch />
+            </AppUpdateOnLaunch>
+          )}
         </View>
       </ShellInsetContext.Provider>
     </View>

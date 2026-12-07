@@ -12,6 +12,7 @@ const PUBLIC_ENV: Record<string, string | undefined> = {
   EXPO_PUBLIC_WEB_URL: process.env.EXPO_PUBLIC_WEB_URL,
   EXPO_PUBLIC_SUPPORT_EMAIL: process.env.EXPO_PUBLIC_SUPPORT_EMAIL,
   EXPO_PUBLIC_APP_NAME: process.env.EXPO_PUBLIC_APP_NAME,
+  EXPO_PUBLIC_APP_UPDATE_URL: process.env.EXPO_PUBLIC_APP_UPDATE_URL,
 }
 
 const fromExpoExtra = (key: string): string | undefined => {
@@ -76,4 +77,7 @@ export const environment = {
   supportEmail: optionalEnv("EXPO_PUBLIC_SUPPORT_EMAIL"),
   // A branded build's own name (src/app-variant.js gives it to the launcher).
   appName: optionalEnv("EXPO_PUBLIC_APP_NAME"),
+  // Public JSON naming outdated native runtimes and the APK that replaces
+  // them (features/app-update). Unset = no «Доступна новая версия» prompt.
+  appUpdateUrl: optionalEnv("EXPO_PUBLIC_APP_UPDATE_URL"),
 }
