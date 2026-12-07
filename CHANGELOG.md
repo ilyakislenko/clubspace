@@ -5,6 +5,14 @@
 
 ## Unreleased
 
+### Ссылки на уроки открывают приложение сразу (новая сборка APK)
+- Android-приложение заявляет `https://<EXPO_PUBLIC_WEB_URL>/video/*` рядом с
+  `/join/*` (intent-filter с `autoVerify`), AASA и `assetlinks.json` — тоже
+  `/video/*`. Нативное изменение: нужен новый APK (новый runtimeVersion);
+  `assetlinks.json` отдаётся при заданных `ANDROID_PACKAGE` и
+  `ANDROID_CERT_SHA256` (отпечаток ключа подписи EAS). Сборки без него
+  по-прежнему открывают урок через кнопку на странице `/video/<id>`.
+
 ### Ссылки «Поделиться» на видео
 - «Поделиться» в уроке отправляет название и ссылку `<EXPO_PUBLIC_WEB_URL>/video/<id>`
   (раньше — только название и имя приложения).

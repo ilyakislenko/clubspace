@@ -134,7 +134,9 @@ function resolveAppIdentity(env) {
   }
 }
 
-function joinLinkClaims(host) {
+// Links the app opens instead of the browser: join links and shared lessons
+// (pending-join.ts, pending-moment.ts hold them until sign-in).
+function appLinkClaims(host) {
   if (!host) return { ios: {}, android: {} }
   return {
     ios: { associatedDomains: [`applinks:${host}`] },
@@ -143,7 +145,10 @@ function joinLinkClaims(host) {
         {
           action: "VIEW",
           autoVerify: true,
-          data: [{ scheme: "https", host, pathPrefix: "/join/" }],
+          data: [
+            { scheme: "https", host, pathPrefix: "/join/" },
+            { scheme: "https", host, pathPrefix: "/video/" },
+          ],
           category: ["BROWSABLE", "DEFAULT"],
         },
       ],
@@ -188,7 +193,7 @@ function updatesConfig(projectId) {
 function resolveAppConfig(env) {
   const id = resolveAppIdentity(env)
   const asset = (file) => `${id.assetsDir}/${file}`
-  const links = joinLinkClaims(id.webHost)
+  const links = appLinkClaims(id.webHost)
   const projectId = trimmed(env.EAS_PROJECT_ID)
   const googleServicesFile = trimmed(env.GOOGLE_SERVICES_FILE)
   // A demo APK aimed at a laptop on the LAN (http://192.168.…:3000) needs

@@ -131,9 +131,10 @@ export const apiBaseUrl = (env: Env = process.env): string =>
     "http://localhost:3000"
   ).replace(/\/+$/, "")
 
-// The path the apps claim: only join links open the app, everything else on
-// this host (legal pages, club pages) stays in the browser.
-export const APP_LINK_PATHS = ["/join/*"]
+// The paths the apps claim: join links and shared lessons open the app (a
+// build without these claims gets the page's «Открыть в приложении» instead);
+// everything else on this host (legal pages, club pages) stays in the browser.
+export const APP_LINK_PATHS = ["/join/*", "/video/*"]
 
 // apple-app-site-association: iOS Universal Links. APPLE_TEAM_ID plus one or
 // more comma-separated IOS_BUNDLE_ID values (the canonical app and any
