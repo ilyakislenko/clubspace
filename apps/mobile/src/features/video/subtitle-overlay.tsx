@@ -31,8 +31,8 @@ type Props = {
   getCurrentTime: () => number | undefined
   // The video track's pixel size, to keep cues inside the picture's width.
   getVideoSize: () => { width: number; height: number } | null
-  // Height of the player controls covering the bottom (0 while hidden): the
-  // cue rides above them.
+  // How far above the player's bottom edge the cue sits: the picture's own
+  // foot, clear of the controls covering it (subtitleLift); 0 on web.
   bottomInset: number
 }
 
