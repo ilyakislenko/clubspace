@@ -1,5 +1,6 @@
 import {
   clampSeek,
+  continuesSeekRun,
   continuesTapRun,
   DOUBLE_TAP_MS,
   frameStepTarget,
@@ -183,5 +184,25 @@ describe("continuesTapRun", () => {
 
   it("claims nothing before the first tap", () => {
     expect(continuesTapRun(INITIAL_TAP_STATE, "left", 0)).toBe(false)
+  })
+})
+
+describe("continuesSeekRun", () => {
+  it("does not claim the second tap of a double tap", () => {
+    const first = registerTap(INITIAL_TAP_STATE, "left", 0)
+    expect(continuesSeekRun(first.state, "left", 100)).toBe(false)
+  })
+
+  it("claims further quick taps once a seek was made", () => {
+    let s = registerTap(INITIAL_TAP_STATE, "left", 0).state
+    s = registerTap(s, "left", 200).state
+    expect(continuesSeekRun(s, "left", 450)).toBe(true)
+  })
+
+  it("lets go after a pause or on the other side", () => {
+    let s = registerTap(INITIAL_TAP_STATE, "right", 0).state
+    s = registerTap(s, "right", 200).state
+    expect(continuesSeekRun(s, "right", 200 + DOUBLE_TAP_MS + 1)).toBe(false)
+    expect(continuesSeekRun(s, "left", 300)).toBe(false)
   })
 })

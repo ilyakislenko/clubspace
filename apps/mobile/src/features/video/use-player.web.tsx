@@ -55,6 +55,12 @@ const systemPlayerShowing = (video: HTMLVideoElement): boolean =>
 // SubtitleOverlay, the up-next card — goes fullscreen with it.
 const PLAYER_FRAME = "data-player-frame"
 
+// A dblclick this soon after a finger lifted off the player is a double tap.
+const TOUCH_DBLCLICK_MS = 500
+// After the iPhone's fullscreen player closes, a resize this soon is the
+// rotation back from it (see the scroll reset below).
+const ROTATION_WAIT_MS = 1000
+
 function useSystemPlayerSubtitles(
   elRef: React.RefObject<HTMLVideoElement | null>,
   subtitle: PlayerSurfaceProps["subtitle"],
@@ -198,10 +204,18 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     ensurePlyrAssets()
     let destroyed = false
     let plyr: { destroy: () => void } | null = null
+    // When a finger last lifted off the player: a double-click right after
+    // one is a double tap (a seek), not a fullscreen request.
+    const frame = video.parentElement
+    let lastTouchEnd = Number.NEGATIVE_INFINITY
+    const onTouchEnd = () => {
+      lastTouchEnd = Date.now()
+    }
+    frame?.addEventListener("touchend", onTouchEnd, { passive: true })
     void import("plyr")
       .then((mod) => {
         if (destroyed) return
-        video.parentElement?.setAttribute(PLAYER_FRAME, "")
+        frame?.setAttribute(PLAYER_FRAME, "")
         const PlyrCtor = ((mod as { default?: unknown }).default ??
           mod) as new (
           el: unknown,
@@ -240,12 +254,11 @@ export function usePlayer(uri: string | null): UsePlayerResult {
             container: `[${PLAYER_FRAME}]`,
           },
           // A double tap left or right of the centre seeks (PlayerTouchArea),
-          // so on touch screens a double tap no longer goes fullscreen;
-          // a mouse double-click still does.
+          // so a double tap no longer goes fullscreen; a mouse double-click
+          // (no touch just before it) still does.
           listeners: {
-            fullscreen(this: { touch?: boolean }, event: Event) {
-              return !(event.type === "dblclick" && this.touch === true)
-            },
+            fullscreen: (event: Event) =>
+              !(event.type === "dblclick" && Date.now() - lastTouchEnd < TOUCH_DBLCLICK_MS),
           },
           // Local sprite (bundled) — no CDN. blankVideo is what destroy()
           // loads to cancel the stream; Plyr's default is on its CDN, which
@@ -258,6 +271,7 @@ export function usePlayer(uri: string | null): UsePlayerResult {
 
     return () => {
       destroyed = true
+      frame?.removeEventListener("touchend", onTouchEnd)
       try {
         plyr?.destroy()
       } catch {
@@ -270,22 +284,29 @@ export function usePlayer(uri: string | null): UsePlayerResult {
   // ScrollView), but coming back from the iPhone's own fullscreen player —
   // rotated to landscape in it especially — Safari can leave it scrolled,
   // the lesson's header and its back arrow pushed above the screen's top.
-  // Put it back on leaving, and once more on the rotation that follows.
+  // Put it back on leaving, and once more on the rotation right after.
   useEffect(() => {
     const video = videoEl
     if (!video) return
+    let rotationWait: ReturnType<typeof setTimeout> | undefined
     const toTop = () => {
       const page = document.scrollingElement
       if (page && (page.scrollTop !== 0 || page.scrollLeft !== 0)) window.scrollTo(0, 0)
     }
+    const stopWaiting = () => {
+      clearTimeout(rotationWait)
+      window.removeEventListener("resize", toTop)
+    }
     const onEnd = () => {
       toTop()
+      stopWaiting()
       window.addEventListener("resize", toTop, { once: true })
+      rotationWait = setTimeout(stopWaiting, ROTATION_WAIT_MS)
     }
     video.addEventListener("webkitendfullscreen", onEnd)
     return () => {
       video.removeEventListener("webkitendfullscreen", onEnd)
-      window.removeEventListener("resize", toTop)
+      stopWaiting()
     }
   }, [videoEl])
 

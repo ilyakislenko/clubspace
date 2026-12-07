@@ -77,14 +77,22 @@ export const INITIAL_TAP_STATE: TapState = {
 }
 
 // Whether a tap in `zone` at `now` would continue the side-tap run in
-// progress (be the second tap of a double tap, or add another ±10 s). Such a
-// tap belongs to the seek even when a player button has come up under it.
+// progress: be the second tap of a double tap, or add another ±10 s.
 export const continuesTapRun = (
   state: TapState,
   zone: TapZone,
   now: number,
 ): boolean =>
   zone !== "center" && zone === state.zone && now - state.at <= DOUBLE_TAP_MS
+
+// Whether such a tap would add to a seek already made (third tap on). Only
+// those belong to the seek even when a player button is under the finger;
+// a lone earlier tap may have been a near miss beside that button.
+export const continuesSeekRun = (
+  state: TapState,
+  zone: TapZone,
+  now: number,
+): boolean => state.streak !== 0 && continuesTapRun(state, zone, now)
 
 export type TapDecision =
   // Toggle the controls right away (a center tap — it can't be a double tap).

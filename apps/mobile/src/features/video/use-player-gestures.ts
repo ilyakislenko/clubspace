@@ -3,6 +3,7 @@ import { Platform, type GestureResponderEvent, type LayoutChangeEvent } from "re
 
 import { haptics } from "../../shared/haptics"
 import {
+  continuesSeekRun,
   continuesTapRun,
   DOUBLE_TAP_MS,
   INITIAL_TAP_STATE,
@@ -17,11 +18,10 @@ const BOOST_RATE = 2
 const HOLD_MS = 450
 // A finger that drifts further than this (px) is swiping, not holding/tapping.
 const MOVE_TOLERANCE = 12
-// Web: Plyr's control bar (seek bar, time, fullscreen) runs along the bottom
-// edge; holding or tapping there is scrubbing, never a boost or a seek.
-// Natively the overlay's own seek bar sits above the gesture layer and takes
-// those touches itself.
-const CONTROLS_EDGE = 72
+// Web: Plyr's controls (seek bar, time, settings menu) are scrubbing and
+// menus, never a boost or a seek. Natively the overlay's own controls sit
+// above the gesture layer and take those touches themselves.
+const PLYR_CONTROLS = ".plyr__controls"
 // How long the «+10 с» ripple stays after the last seek tap.
 const SEEK_FEEDBACK_MS = 700
 
@@ -49,6 +49,7 @@ type Point = { x: number; y: number; pageX: number; pageY: number }
 // The parts of a DOM Touch and element read on web (no DOM lib here).
 type DomTouch = { clientX: number; clientY: number }
 type DomElement = { getBoundingClientRect: () => { left: number; top: number } }
+type DomNode = { closest?: (selector: string) => unknown }
 
 // Native events carry the touch's position in the view. On web the raw DOM
 // TouchEvent comes through (no locationX/pageX), so it is measured against
@@ -70,6 +71,13 @@ const pointOf = (e: GestureResponderEvent): Point => {
     pageX: touch.clientX,
     pageY: touch.clientY,
   }
+}
+
+// Web: the touch began on Plyr's control bar or its settings menu.
+const onPlyrControls = (e: GestureResponderEvent): boolean => {
+  // react-native-web passes the touched DOM node through as the target.
+  const node = e.target as unknown as DomNode
+  return typeof node.closest === "function" && node.closest(PLYR_CONTROLS) != null
 }
 
 // Touch handling for the picture: hold → 2x, tap → onTap, double tap left or
@@ -94,6 +102,9 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
     pageY: number
     moved: boolean
     held: boolean
+    // When the finger came down: a tap's place in a double tap counts from
+    // here, however long the finger then stays.
+    at: number
   } | null>(null)
   const size = useRef({ width: 0, height: 0 })
   // The picture's top-left corner on screen, learned from the gesture
@@ -129,23 +140,22 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
     endBoost()
   }
 
-  const begin = (
-    e: GestureResponderEvent,
-    point: Point,
-    skipBottomEdge: boolean,
-  ) => {
+  const begin = (e: GestureResponderEvent, point: Point) => {
     // A second finger (pinch) is neither a hold nor a tap.
     if (e.nativeEvent.touches.length > 1) return cancel()
-    const { height } = size.current
-    if (skipBottomEdge && height > 0 && point.y > height - CONTROLS_EDGE) {
-      return
-    }
+    const at = Date.now()
     touch.current = {
       x: point.x,
       pageX: point.pageX,
       pageY: point.pageY,
       moved: false,
       held: false,
+      at,
+    }
+    // The next tap of a double tap is down: the first one's single-tap
+    // action must not fire under it.
+    if (continuesTapRun(tapState.current, tapZone(point.x, size.current.width), at)) {
+      clearTimeout(tapTimer.current)
     }
     clearTimeout(holdTimer.current)
     holdTimer.current = setTimeout(() => {
@@ -162,10 +172,10 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
   }
 
   // The gesture layer's own touch: also where the picture sits on screen.
-  const beginOnPicture = (e: GestureResponderEvent, skipBottomEdge: boolean) => {
+  const beginOnPicture = (e: GestureResponderEvent) => {
     const point = pointOf(e)
     origin.current = { x: point.pageX - point.x, y: point.pageY - point.y }
-    begin(e, point, skipBottomEdge)
+    begin(e, point)
   }
 
   const move = (e: GestureResponderEvent) => {
@@ -189,7 +199,7 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
     const { state, decision } = registerTap(
       tapState.current,
       tapZone(current.x, size.current.width),
-      Date.now(),
+      current.at,
     )
     tapState.current = state
     clearTimeout(tapTimer.current)
@@ -237,27 +247,27 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
     // that reaches it (the controls above it take their own touches first).
     responderProps: {
       onStartShouldSetResponder: () => true,
-      onResponderGrant: (e: GestureResponderEvent) => beginOnPicture(e, false),
+      onResponderGrant: beginOnPicture,
       onResponderMove: move,
       onResponderRelease: end,
       onResponderTerminate: cancel,
       onLayout,
     },
-    // Native: spread on the overlay's root, which holds the controls. The
-    // second (and every further) quick tap of a double tap is the seek's even
-    // when it lands on a control — the controls that came up after the first
-    // tap, or just a button in that spot, would otherwise swallow it.
+    // Native: spread on the overlay's root, which holds the controls. Once a
+    // double tap has seeked, every further quick tap on that side is the
+    // seek's even when it lands on a control (a button in that spot would
+    // otherwise swallow it). The second tap of a double tap is not claimed:
+    // a near miss next to «Кадр назад» followed by the button stays a press.
     captureProps: {
       onStartShouldSetResponderCapture: (e: GestureResponderEvent) =>
         !!latest.current.onSeekBy &&
         e.nativeEvent.touches.length <= 1 &&
-        continuesTapRun(
+        continuesSeekRun(
           tapState.current,
           tapZone(pointOnPicture(e).x, size.current.width),
           Date.now(),
         ),
-      onResponderGrant: (e: GestureResponderEvent) =>
-        begin(e, pointOnPicture(e), false),
+      onResponderGrant: (e: GestureResponderEvent) => begin(e, pointOnPicture(e)),
       onResponderMove: move,
       onResponderRelease: end,
       onResponderTerminate: cancel,
@@ -265,7 +275,9 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
     // Web: spread on the View wrapping Plyr. Raw touch props observe touches
     // without becoming the responder, so Plyr still gets every tap.
     passiveProps: {
-      onTouchStart: (e: GestureResponderEvent) => beginOnPicture(e, true),
+      onTouchStart: (e: GestureResponderEvent) => {
+        if (!onPlyrControls(e)) beginOnPicture(e)
+      },
       onTouchMove: move,
       onTouchEnd: end,
       onTouchCancel: cancel,
