@@ -2933,6 +2933,20 @@ export const SeedDefaultAchievementsInputSchema = {
     default: {}
 } as const;
 
+export const UpdateJournalEntryInputSchema = {
+    type: 'object',
+    properties: {
+        body: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 5000
+        }
+    },
+    required: [
+        'body'
+    ]
+} as const;
+
 export const CreateJournalEntryInputSchema = {
     type: 'object',
     properties: {

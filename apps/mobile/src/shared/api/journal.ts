@@ -33,6 +33,17 @@ export const createJournalEntry = async (params: {
     },
   })
 
+export const updateJournalEntry = async (params: {
+  workspaceId: string
+  entryId: string
+  body: string
+}): Promise<JournalEntry> =>
+  await getApiClient().request<JournalEntry, { body: string }>({
+    method: "patch",
+    url: `${base(params.workspaceId)}/${params.entryId}`,
+    data: { body: params.body },
+  })
+
 export const deleteJournalEntry = async (params: {
   workspaceId: string
   entryId: string

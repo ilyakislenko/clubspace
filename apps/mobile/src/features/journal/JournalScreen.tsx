@@ -21,6 +21,7 @@ import {
   createJournalEntry,
   deleteJournalEntry,
   getMyJournal,
+  updateJournalEntry,
   type JournalEntry,
 } from "../../shared/api/journal"
 import { useAuth } from "../../shared/auth-context"
@@ -53,7 +54,10 @@ export function JournalScreen() {
   const [error, setError] = useState<string | null>(null)
   // What the ErrorRetry button re-runs: a failed save must retry the save
   // (the draft is still in the box), not reload the list.
-  const [failedAction, setFailedAction] = useState<"load" | "save">("load")
+  const [failedAction, setFailedAction] = useState<"load" | "save" | "edit">("load")
+  // The one entry being edited in place (tap an entry), and its draft.
+  const [editing, setEditing] = useState<{ id: string; draft: string } | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
 
   const load = useCallback(async () => {
     if (!workspace) return
@@ -91,6 +95,41 @@ export function JournalScreen() {
       setError(errorMessage(err, "Не удалось сохранить запись"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const startEdit = (entry: JournalEntry) => {
+    if (savingEdit) return
+    setError(null)
+    setEditing({ id: entry.id, draft: entry.body })
+  }
+
+  const saveEdit = async () => {
+    if (!workspace || !editing || savingEdit) return
+    const text = editing.draft.trim()
+    const current = entries?.find((e) => e.id === editing.id)
+    if (!text) return
+    if (current && current.body === text) {
+      setEditing(null)
+      return
+    }
+    setSavingEdit(true)
+    setError(null)
+    try {
+      const updated = await updateJournalEntry({
+        workspaceId: workspace.workspaceId,
+        entryId: editing.id,
+        body: text,
+      })
+      setEntries((list) => (list ?? []).map((e) => (e.id === updated.id ? updated : e)))
+      setEditing(null)
+      Keyboard.dismiss()
+    } catch (err) {
+      // The draft stays open, so «Повторить» saves it again.
+      setFailedAction("edit")
+      setError(errorMessage(err, "Не удалось сохранить изменения"))
+    } finally {
+      setSavingEdit(false)
     }
   }
 
@@ -139,7 +178,7 @@ export function JournalScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.subtitle}>
-          Личные заметки после {vocabulary.session.genPl} — видны только вам.
+          Личные заметки после {vocabulary.session.genPl} — видны только вам. Нажмите на запись, чтобы её исправить.
         </Text>
 
         <View style={styles.composer}>
@@ -169,7 +208,9 @@ export function JournalScreen() {
         {error && (
           <ErrorRetry
             message={error}
-            onRetry={() => void (failedAction === "save" ? add() : load())}
+            onRetry={() =>
+              void (failedAction === "save" ? add() : failedAction === "edit" ? saveEdit() : load())
+            }
           />
         )}
 
@@ -183,21 +224,63 @@ export function JournalScreen() {
           </Text>
         ) : (
           <View style={styles.rows}>
-            {entries?.map((entry) => (
-              <View key={entry.id} style={styles.card}>
-                <View style={styles.cardHead}>
+            {entries?.map((entry) =>
+              editing?.id === entry.id ? (
+                <View key={entry.id} style={styles.card}>
                   <Text style={styles.cardDate}>{fmtDate(entry.entryDate)}</Text>
+                  <TextInput
+                    value={editing.draft}
+                    onChangeText={(draft) => setEditing({ id: entry.id, draft })}
+                    multiline
+                    autoFocus
+                    maxLength={5000}
+                    style={styles.input}
+                    accessibilityLabel="Текст записи"
+                  />
+                  <View style={styles.editActions}>
+                    <Pressable
+                      onPress={() => setEditing(null)}
+                      disabled={savingEdit}
+                      style={styles.cancelBtn}
+                    >
+                      <Text style={styles.cancelText}>Отмена</Text>
+                    </Pressable>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.addBtn,
+                        (pressed || savingEdit || !editing.draft.trim()) && styles.addBtnDim,
+                      ]}
+                      onPress={() => void saveEdit()}
+                      disabled={savingEdit || !editing.draft.trim()}
+                    >
+                      <Text style={styles.addBtnText}>
+                        {savingEdit ? "Сохраняем…" : "Сохранить"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <View key={entry.id} style={styles.card}>
+                  <View style={styles.cardHead}>
+                    <Text style={styles.cardDate}>{fmtDate(entry.entryDate)}</Text>
+                    <Pressable
+                      onPress={() => remove(entry)}
+                      hitSlop={8}
+                      accessibilityLabel="Удалить запись"
+                    >
+                      <Text style={styles.delete}>✕</Text>
+                    </Pressable>
+                  </View>
                   <Pressable
-                    onPress={() => remove(entry)}
-                    hitSlop={8}
-                    accessibilityLabel="Удалить запись"
+                    onPress={() => startEdit(entry)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Изменить запись"
                   >
-                    <Text style={styles.delete}>✕</Text>
+                    <Text style={styles.cardBody}>{entry.body}</Text>
                   </Pressable>
                 </View>
-                <Text style={styles.cardBody}>{entry.body}</Text>
-              </View>
-            ))}
+              ),
+            )}
           </View>
         )}
       </ScrollView>
@@ -266,6 +349,19 @@ const makeStyles = (theme: Theme) =>
     },
     cardDate: { ...theme.typography.label, color: theme.colors.muted },
     delete: { color: theme.colors.muted, fontSize: 16, fontWeight: "700" },
+    editActions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      alignItems: "center",
+      gap: theme.spacing(2),
+    },
+    cancelBtn: {
+      paddingHorizontal: theme.spacing(3),
+      paddingVertical: theme.spacing(2),
+      minHeight: 44,
+      justifyContent: "center",
+    },
+    cancelText: { color: theme.colors.muted, fontWeight: "600", fontSize: 14 },
     cardBody: {
       color: theme.colors.text,
       fontSize: 15,
