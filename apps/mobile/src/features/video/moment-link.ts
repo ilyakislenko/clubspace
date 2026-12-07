@@ -64,6 +64,12 @@ export const buildMomentLink = (
   return `${root}video/${encodeURIComponent(moment.videoId)}?startAt=${startAt}${loop}`
 }
 
+/** The lesson itself, from its usual start: «Поделиться» on the lesson. */
+export const buildVideoLink = (base: string, videoId: string): string => {
+  const root = base.endsWith("://") ? base : `${base.replace(/\/+$/, "")}/`
+  return `${root}video/${encodeURIComponent(videoId)}`
+}
+
 /** The moment in a shared link, or null when the URL isn't a lesson link. */
 export const parseMomentLink = (url: string): MomentLink | null => {
   const match = VIDEO_PATH.exec(url)

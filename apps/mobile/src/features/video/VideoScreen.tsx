@@ -42,7 +42,6 @@ import {
 } from "../../shared/api/videos"
 import { useAuth } from "../../shared/auth-context"
 import { errorMessage } from "../../shared/error-message"
-import { brand } from "../../shared/brand"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import type { Theme } from "../../shared/theme"
 import {
@@ -100,7 +99,7 @@ import {
   type DownloadAction,
   type DownloadState,
 } from "./download-status"
-import { buildMomentLink, momentShareText } from "./moment-link"
+import { buildMomentLink, buildVideoLink, momentShareText } from "./moment-link"
 import { momentLinkBase } from "./pending-moment"
 import type { ShownDrawing } from "./drawing-math"
 import { formatClock, isDrillRunning, useDrill } from "./drill-context"
@@ -1041,11 +1040,9 @@ export function VideoScreen({ route, navigation }: Props) {
 
   const handleShare = async () => {
     if (!video) return
+    const url = buildVideoLink(momentLinkBase(), videoId)
     const feedback = shareFeedback(
-      await shareText({
-        title: video.title,
-        message: `${video.title} — ${brand.displayName}`,
-      }),
+      await shareText({ title: video.title, message: `${video.title}\n${url}` }),
     )
     if (feedback) showToast(feedback)
   }
