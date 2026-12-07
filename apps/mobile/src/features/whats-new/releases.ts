@@ -26,6 +26,11 @@ export type Release = {
  */
 export const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-07-2",
+    date: "2026-12-07",
+    items: ["Дневник: записи можно исправлять — нажмите на запись."],
+  },
+  {
     id: "2026-12-07",
     date: "2026-12-07",
     items: [

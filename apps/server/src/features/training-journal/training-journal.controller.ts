@@ -4,6 +4,7 @@ import {
     Delete,
     Get,
     Param,
+    Patch,
     Post,
     Query,
     UseGuards,
@@ -37,6 +38,12 @@ import {
     ListJournalOutputSchema,
     type ListJournalFeatureResponse,
 } from './list-journal.feature'
+import {
+    UpdateJournalEntryFeature,
+    UpdateJournalEntryInputSchema,
+    UpdateJournalEntryOutputSchema,
+    type UpdateJournalEntryFeatureResponse,
+} from './update-journal-entry.feature'
 
 class ListJournalQuery extends createZodDto(ListJournalInputSchema) {}
 class ListJournalOutput extends createZodDto(ListJournalOutputSchema) {}
@@ -48,6 +55,12 @@ class CreateJournalEntryOutput extends createZodDto(
 ) {}
 class DeleteJournalEntryOutput extends createZodDto(
     DeleteJournalEntryOutputSchema,
+) {}
+class UpdateJournalEntryInput extends createZodDto(
+    UpdateJournalEntryInputSchema,
+) {}
+class UpdateJournalEntryOutput extends createZodDto(
+    UpdateJournalEntryOutputSchema,
 ) {}
 
 // A member's own training journal — member-scoped, no @Roles.
@@ -80,6 +93,20 @@ export class TrainingJournalController {
             CreateJournalEntryFeature,
             CreateJournalEntryFeatureResponse
         >(new CreateJournalEntryFeature(body, workspaceId, user.userId))
+    }
+
+    @Patch(':entryId')
+    @ZodResponse({ type: UpdateJournalEntryOutput })
+    async updateJournalEntry(
+        @Param('workspaceId') workspaceId: string,
+        @Param('entryId') entryId: string,
+        @Body() body: UpdateJournalEntryInput,
+        @CurrentUser() user: CurrentUserPayload,
+    ) {
+        return this.bus.execute<
+            UpdateJournalEntryFeature,
+            UpdateJournalEntryFeatureResponse
+        >(new UpdateJournalEntryFeature(body, workspaceId, user.userId, entryId))
     }
 
     @Delete(':entryId')

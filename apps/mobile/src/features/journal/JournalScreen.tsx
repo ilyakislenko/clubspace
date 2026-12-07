@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
 } from "react-native"
 import { showAlert } from "../../shared/alert"
+import { Icon } from "../../shared/components/Icon"
 import { Pressable } from "../../shared/components/Pressable"
 import { TextInput } from "../../shared/components/TextInput"
 import { SafeAreaView } from "react-native-safe-area-context"
@@ -21,6 +22,7 @@ import {
   createJournalEntry,
   deleteJournalEntry,
   getMyJournal,
+  updateJournalEntry,
   type JournalEntry,
 } from "../../shared/api/journal"
 import { useAuth } from "../../shared/auth-context"
@@ -53,7 +55,10 @@ export function JournalScreen() {
   const [error, setError] = useState<string | null>(null)
   // What the ErrorRetry button re-runs: a failed save must retry the save
   // (the draft is still in the box), not reload the list.
-  const [failedAction, setFailedAction] = useState<"load" | "save">("load")
+  const [failedAction, setFailedAction] = useState<"load" | "save" | "edit">("load")
+  // The one entry being edited in place (tap an entry), and its draft.
+  const [editing, setEditing] = useState<{ id: string; draft: string } | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
 
   const load = useCallback(async () => {
     if (!workspace) return
@@ -91,6 +96,51 @@ export function JournalScreen() {
       setError(errorMessage(err, "Не удалось сохранить запись"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const startEdit = (entry: JournalEntry) => {
+    // One entry at a time: Save or Cancel the open one first, so a stray tap
+    // never drops an unsaved edit.
+    if (editing) return
+    setError(null)
+    // A fresh keyboard show for the entry's field, so it scrolls into view
+    // even when the composer had the keyboard open.
+    Keyboard.dismiss()
+    setEditing({ id: entry.id, draft: entry.body })
+  }
+
+  const cancelEdit = () => {
+    setEditing(null)
+    if (failedAction === "edit") setError(null)
+  }
+
+  const saveEdit = async () => {
+    if (!workspace || !editing || savingEdit) return
+    const text = editing.draft.trim()
+    const current = entries?.find((e) => e.id === editing.id)
+    if (!text) return
+    if (current && current.body === text) {
+      setEditing(null)
+      return
+    }
+    setSavingEdit(true)
+    setError(null)
+    try {
+      const updated = await updateJournalEntry({
+        workspaceId: workspace.workspaceId,
+        entryId: editing.id,
+        body: text,
+      })
+      setEntries((list) => (list ?? []).map((e) => (e.id === updated.id ? updated : e)))
+      setEditing(null)
+      Keyboard.dismiss()
+    } catch (err) {
+      // The draft stays open, so «Повторить» saves it again.
+      setFailedAction("edit")
+      setError(errorMessage(err, "Не удалось сохранить изменения"))
+    } finally {
+      setSavingEdit(false)
     }
   }
 
@@ -166,7 +216,7 @@ export function JournalScreen() {
           </Pressable>
         </View>
 
-        {error && (
+        {error && failedAction !== "edit" && (
           <ErrorRetry
             message={error}
             onRetry={() => void (failedAction === "save" ? add() : load())}
@@ -183,21 +233,75 @@ export function JournalScreen() {
           </Text>
         ) : (
           <View style={styles.rows}>
-            {entries?.map((entry) => (
-              <View key={entry.id} style={styles.card}>
-                <View style={styles.cardHead}>
+            {entries?.map((entry) =>
+              editing?.id === entry.id ? (
+                <View key={entry.id} style={styles.card}>
                   <Text style={styles.cardDate}>{fmtDate(entry.entryDate)}</Text>
+                  <TextInput
+                    value={editing.draft}
+                    onChangeText={(draft) => setEditing({ id: entry.id, draft })}
+                    multiline
+                    autoFocus
+                    maxLength={5000}
+                    style={styles.input}
+                    accessibilityLabel="Текст записи"
+                  />
+                  {error && failedAction === "edit" && (
+                    <Text style={styles.editError}>{error}</Text>
+                  )}
+                  <View style={styles.editActions}>
+                    <Pressable
+                      onPress={cancelEdit}
+                      disabled={savingEdit}
+                      style={styles.cancelBtn}
+                    >
+                      <Text style={styles.cancelText}>Отмена</Text>
+                    </Pressable>
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.addBtn,
+                        (pressed || savingEdit || !editing.draft.trim()) && styles.addBtnDim,
+                      ]}
+                      onPress={() => void saveEdit()}
+                      disabled={savingEdit || !editing.draft.trim()}
+                    >
+                      <Text style={styles.addBtnText}>
+                        {savingEdit ? "Сохраняем…" : "Сохранить"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <View key={entry.id} style={styles.card}>
+                  <View style={styles.cardHead}>
+                    <Text style={styles.cardDate}>{fmtDate(entry.entryDate)}</Text>
+                    <View style={styles.cardActions}>
+                      <Pressable
+                        onPress={() => startEdit(entry)}
+                        hitSlop={8}
+                        accessibilityLabel="Изменить запись"
+                      >
+                        <Icon name="create-outline" size={18} color={theme.colors.muted} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => remove(entry)}
+                        hitSlop={8}
+                        accessibilityLabel="Удалить запись"
+                      >
+                        <Text style={styles.delete}>✕</Text>
+                      </Pressable>
+                    </View>
+                  </View>
                   <Pressable
-                    onPress={() => remove(entry)}
-                    hitSlop={8}
-                    accessibilityLabel="Удалить запись"
+                    onPress={() => startEdit(entry)}
+                    accessibilityRole="button"
+                    accessibilityHint="Изменить запись"
                   >
-                    <Text style={styles.delete}>✕</Text>
+                    <Text style={styles.cardBody}>{entry.body}</Text>
                   </Pressable>
                 </View>
-                <Text style={styles.cardBody}>{entry.body}</Text>
-              </View>
-            ))}
+              ),
+            )}
           </View>
         )}
       </ScrollView>
@@ -266,6 +370,21 @@ const makeStyles = (theme: Theme) =>
     },
     cardDate: { ...theme.typography.label, color: theme.colors.muted },
     delete: { color: theme.colors.muted, fontSize: 16, fontWeight: "700" },
+    editActions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      alignItems: "center",
+      gap: theme.spacing(2),
+    },
+    cancelBtn: {
+      paddingHorizontal: theme.spacing(3),
+      paddingVertical: theme.spacing(2),
+      minHeight: 44,
+      justifyContent: "center",
+    },
+    cancelText: { color: theme.colors.muted, fontWeight: "600", fontSize: 14 },
+    editError: { color: theme.colors.danger, fontSize: 13, lineHeight: 18 },
+    cardActions: { flexDirection: "row", alignItems: "center", gap: theme.spacing(4) },
     cardBody: {
       color: theme.colors.text,
       fontSize: 15,

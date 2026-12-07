@@ -5,6 +5,8 @@ import { DeleteJournalEntryFeature } from './delete-journal-entry.feature'
 import { DeleteJournalEntryHandler } from './delete-journal-entry.handler'
 import { ListJournalFeature } from './list-journal.feature'
 import { ListJournalHandler } from './list-journal.handler'
+import { UpdateJournalEntryFeature } from './update-journal-entry.feature'
+import { UpdateJournalEntryHandler } from './update-journal-entry.handler'
 
 const row = (over: Partial<Record<string, unknown>> = {}) => ({
     id: 'e1',
@@ -71,6 +73,37 @@ describe('deleteJournalEntry', () => {
         await expect(
             new DeleteJournalEntryHandler(prisma).execute(
                 new DeleteJournalEntryFeature('w1', 'u1', 'nope'),
+            ),
+        ).rejects.toBeInstanceOf(NotFoundError)
+    })
+})
+
+describe('updateJournalEntry', () => {
+    it('rewrites the trimmed body of the caller’s own entry and returns it', async () => {
+        const updateMany = jest.fn().mockResolvedValue({ count: 1 })
+        const findFirstOrThrow = jest
+            .fn()
+            .mockResolvedValue(row({ body: 'fixed', updatedAt: new Date('2026-07-21T09:00:00Z') }))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const prisma: any = { trainingJournalEntry: { updateMany, findFirstOrThrow } }
+        const out = await new UpdateJournalEntryHandler(prisma).execute(
+            new UpdateJournalEntryFeature({ body: '  fixed  ' }, 'w1', 'u1', 'e1'),
+        )
+        expect(updateMany).toHaveBeenCalledWith({
+            where: { id: 'e1', workspaceId: 'w1', userId: 'u1' },
+            data: { body: 'fixed' },
+        })
+        expect(out).toMatchObject({ id: 'e1', body: 'fixed', entryDate: '2026-07-20' })
+    })
+
+    it('404s when nothing matched (not owned / missing)', async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const prisma: any = {
+            trainingJournalEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+        }
+        await expect(
+            new UpdateJournalEntryHandler(prisma).execute(
+                new UpdateJournalEntryFeature({ body: 'x' }, 'w1', 'u1', 'nope'),
             ),
         ).rejects.toBeInstanceOf(NotFoundError)
     })

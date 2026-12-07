@@ -7003,6 +7003,18 @@ export type CreateJournalEntryOutputOutput = {
     updatedAt: string;
 };
 
+export type UpdateJournalEntryInput = {
+    body: string;
+};
+
+export type UpdateJournalEntryOutputOutput = {
+    id: string;
+    entryDate: string;
+    body: string;
+    createdAt: string;
+    updatedAt: string;
+};
+
 export type DeleteJournalEntryOutputOutput = {
     status: 'deleted';
 };
@@ -17263,6 +17275,22 @@ export type Remove9Responses = {
 };
 
 export type Remove9Response = Remove9Responses[keyof Remove9Responses];
+
+export type UpdateJournalEntryData = {
+    body: UpdateJournalEntryInput;
+    path: {
+        workspaceId: string;
+        entryId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/journal/{entryId}';
+};
+
+export type UpdateJournalEntryResponses = {
+    default: UpdateJournalEntryOutputOutput;
+};
+
+export type UpdateJournalEntryResponse = UpdateJournalEntryResponses[keyof UpdateJournalEntryResponses];
 
 export type List6Data = {
     body?: never;
