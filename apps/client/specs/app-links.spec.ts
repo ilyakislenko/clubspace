@@ -2,12 +2,46 @@ import {
   androidInstall,
   apiBaseUrl,
   appJoinUrl,
+  appVideoUrl,
   buildAppleAppSiteAssociation,
   buildAssetLinks,
   iosInstall,
+  parseSharedVideo,
   pwaJoinUrl,
+  pwaVideoUrl,
   readStoreLinks,
 } from "../src/shared/lib/app-links"
+
+describe("shared video links", () => {
+  const ID = "4f8a2c1e-0b7d-4e3a-9c55-1d2e3f4a5b6c"
+  const links = readStoreLinks({ PWA_URL: "https://app.club.test/" })
+
+  it("hands a moment on to the app and the web app unchanged", () => {
+    const v = parseSharedVideo(ID, { startAt: "221", loopEndAt: "245" })!
+    expect(appVideoUrl(v)).toBe(`clubspace://video/${ID}?startAt=221&loopEndAt=245`)
+    expect(pwaVideoUrl(links, v)).toBe(`https://app.club.test/video/${ID}?startAt=221&loopEndAt=245`)
+  })
+
+  it("passes a plain lesson link without a moment", () => {
+    const v = parseSharedVideo(ID, {})!
+    expect(appVideoUrl(v)).toBe(`clubspace://video/${ID}`)
+    expect(pwaVideoUrl(links, v)).toBe(`https://app.club.test/video/${ID}`)
+  })
+
+  it("drops a malformed moment and a loop end not after the start", () => {
+    expect(parseSharedVideo(ID, { startAt: "1e3", loopEndAt: "50" })).toEqual({ id: ID, startAt: null, loopEndAt: null })
+    expect(parseSharedVideo(ID, { startAt: "60", loopEndAt: "60" })).toEqual({ id: ID, startAt: 60, loopEndAt: null })
+  })
+
+  it("refuses an id that isn't one", () => {
+    expect(parseSharedVideo("../admin", {})).toBeNull()
+    expect(parseSharedVideo("a".repeat(65), {})).toBeNull()
+  })
+
+  it("has no web link without a PWA", () => {
+    expect(pwaVideoUrl(readStoreLinks({}), parseSharedVideo(ID, {})!)).toBeNull()
+  })
+})
 
 describe("readStoreLinks", () => {
   it("treats unset and blank values as not configured", () => {

@@ -411,7 +411,7 @@ services:
         NEXT_PUBLIC_APP_RELEASE: ${APP_RELEASE:-}
     restart: unless-stopped
     logging: *default-logging
-    # Runtime (not baked): /, /join, /download, /help, /c, /clubs, /.well-known, robots.txt and
+    # Runtime (not baked): /, /join, /video, /download, /help, /c, /clubs, /.well-known, robots.txt and
     # sitemap.xml read these per request — see deploy/README.md, "Join links,
     # club pages and app links".
     environment:
