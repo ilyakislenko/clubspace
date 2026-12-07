@@ -8,6 +8,7 @@ import {
   parseSharedVideo,
   pwaVideoUrl,
   readStoreLinks,
+  type StoreButton,
 } from "../../../shared/lib/app-links"
 
 // The web-app and APK links come from the container's environment at request
@@ -31,16 +32,29 @@ type Props = {
 }
 
 // A lesson link shared from the app. The lesson itself needs sign-in, so this
-// page only hands the link on: to the installed app, or to the web app.
-// iPhone has no native app — the web app comes first there.
+// page only hands the link on: to the installed app, or to the web app. The
+// app comes first where there is one to open — Android, or an iPhone when the
+// app is in the App Store; elsewhere (an iPhone without it, iPad, a computer)
+// the web app does.
 export default async function SharedVideoPage({ params, searchParams }: Props) {
   const video = parseSharedVideo((await params).id, await searchParams)
   if (!video) notFound()
   const links = readStoreLinks()
   const web = pwaVideoUrl(links, video)
+  const ua = (await headers()).get("user-agent") ?? ""
+  const isAndroid = /Android/i.test(ua)
+  const isIphone = /iPhone|iPod/i.test(ua)
   const android = androidInstall(links)
-  const apk = android?.kind === "apk" ? android.href : null
-  const iphone = /iPhone|iPad|iPod/i.test((await headers()).get("user-agent") ?? "")
+  const installs: StoreButton[] = isAndroid
+    ? android?.kind === "stores"
+      ? android.stores
+      : android?.kind === "apk"
+        ? [{ href: android.href, label: "Скачать для Android" }]
+        : []
+    : isIphone && links.appStore
+      ? [{ href: links.appStore, label: "App Store" }]
+      : []
+  const appFirst = isAndroid || (isIphone && !!links.appStore) || !web
 
   return (
     <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 px-6 py-10 text-center">
@@ -51,11 +65,7 @@ export default async function SharedVideoPage({ params, searchParams }: Props) {
         </p>
       </div>
 
-      {iphone && web ? (
-        <a href={web} className={primary}>
-          Открыть видео
-        </a>
-      ) : (
+      {appFirst ? (
         <div className="space-y-3">
           <a href={appVideoUrl(video)} className={primary}>
             Открыть в приложении
@@ -66,13 +76,17 @@ export default async function SharedVideoPage({ params, searchParams }: Props) {
                 Открыть в браузере
               </a>
             )}
-            {apk && (
-              <a href={apk} className={secondary}>
-                Скачать для Android
+            {installs.map((s) => (
+              <a key={s.href} href={s.href} className={secondary}>
+                {s.label}
               </a>
-            )}
+            ))}
           </div>
         </div>
+      ) : (
+        <a href={web ?? undefined} className={primary}>
+          Открыть видео
+        </a>
       )}
     </main>
   )

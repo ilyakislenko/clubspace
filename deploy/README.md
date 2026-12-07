@@ -912,6 +912,12 @@ out:
   the app is in no store) and «Открыть в браузере», and shows the code for
   manual entry.
   An unknown or rotated code gets a friendly «Приглашение не найдено» (404).
+- `/video/<id>` (optionally `?startAt=&loopEndAt=`) — where the app's
+  «Поделиться» and «Поделиться моментом» links land. No lesson data (it needs
+  sign-in): Android and an iPhone with an App Store link get «Открыть в
+  приложении» (`clubspace://video/<id>…`), «Открыть в браузере» and the
+  install button; an iPhone without one, iPad and computers go straight to
+  `${PWA_URL}/video/<id>…`.
 - `/c/<slug>` and `/clubs` — the public page and the catalog of clubs that
   enabled «Показывать клуб в каталоге» in the admin («Настройки → Профиль клуба»).
   Unlisted clubs answer 404 there and never appear in search.
@@ -939,7 +945,7 @@ out:
 |---|---|
 | `APP_STORE_URL`, `PLAY_STORE_URL`, `RUSTORE_URL` | store buttons on `/join` and `/download` (the server also puts them in e-mails) |
 | `ANDROID_APK_URL` | direct `.apk` link, «Скачать для Android» on `/download` and `/join` while neither Play nor RuStore is set |
-| `PWA_URL` | «Открыть в браузере»: opens `${PWA_URL}/join/<code>` in the installable web app; the home-screen steps on `/download` for whichever platform has no store link (nor, on Android, an APK) |
+| `PWA_URL` | «Открыть в браузере»: opens `${PWA_URL}/join/<code>` (and `${PWA_URL}/video/<id>` from `/video/<id>`) in the installable web app; the home-screen steps on `/download` for whichever platform has no store link (nor, on Android, an APK) |
 | `GUIDES_BASE_URL` | `/help`: where `guides.json` and the guide videos live (e.g. `https://s3.<domain>/clubspace/downloads/guides`); also allowed as a media origin in the page CSP |
 | `APPLE_TEAM_ID`, `IOS_BUNDLE_ID` | AASA; `IOS_BUNDLE_ID` may list several bundle ids, comma-separated |
 | `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` | `assetlinks.json`; both comma-separated (e.g. the Play app-signing key and the upload key) |
