@@ -9,6 +9,7 @@ import {
   SUBTITLE_FONT_STEPS,
   subtitleLineHeight,
   subtitleLinesFromHeight,
+  subtitleLift,
   subtitleMaxWidth,
 } from "./subtitle-layout"
 
@@ -110,5 +111,30 @@ describe("subtitleMenuOptions", () => {
         { id: "ru-auto", label: "Русский (авто)" },
       ]).map((o) => o.label),
     ).toEqual(["Выкл", "Русский", "Русский (авто)"])
+  })
+})
+
+describe("subtitleLift", () => {
+  it("puts the cue on the bottom edge of a letterboxed picture", () => {
+    // A phone held upright, fullscreen: 16:9 picture centred on an 800 pt screen.
+    expect(subtitleLift(800, { y: 290, height: 220 }, 0)).toBe(290)
+  })
+
+  it("keeps the cue there when the controls end below the picture", () => {
+    expect(subtitleLift(800, { y: 290, height: 220 }, 240)).toBe(290)
+  })
+
+  it("lifts the cue over controls that cover the picture", () => {
+    // Inline: the picture fills the player, the control bar covers its foot.
+    expect(subtitleLift(220, { y: 0, height: 220 }, 96)).toBe(96)
+  })
+
+  it("keeps the cue clear of the system bars when nothing else covers it", () => {
+    // Landscape fullscreen: no bars under the picture, the navigation bar is.
+    expect(subtitleLift(400, { y: 0, height: 400 }, 48)).toBe(48)
+  })
+
+  it("sits at the bottom edge when the picture fills an uncovered player", () => {
+    expect(subtitleLift(220, { y: 0, height: 220 }, 0)).toBe(0)
   })
 })

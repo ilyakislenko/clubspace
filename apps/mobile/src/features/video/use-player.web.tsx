@@ -239,6 +239,14 @@ export function usePlayer(uri: string | null): UsePlayerResult {
             ),
             container: `[${PLAYER_FRAME}]`,
           },
+          // A double tap left or right of the centre seeks (PlayerTouchArea),
+          // so on touch screens a double tap no longer goes fullscreen;
+          // a mouse double-click still does.
+          listeners: {
+            fullscreen(this: { touch?: boolean }, event: Event) {
+              return !(event.type === "dblclick" && this.touch === true)
+            },
+          },
           // Local sprite (bundled) — no CDN. blankVideo is what destroy()
           // loads to cancel the stream; Plyr's default is on its CDN, which
           // the PWA's CSP (deploy/pwa.Caddyfile) does not allow.
@@ -255,6 +263,29 @@ export function usePlayer(uri: string | null): UsePlayerResult {
       } catch {
         /* ignore */
       }
+    }
+  }, [videoEl])
+
+  // The app's document never scrolls (every screen scrolls in its own
+  // ScrollView), but coming back from the iPhone's own fullscreen player —
+  // rotated to landscape in it especially — Safari can leave it scrolled,
+  // the lesson's header and its back arrow pushed above the screen's top.
+  // Put it back on leaving, and once more on the rotation that follows.
+  useEffect(() => {
+    const video = videoEl
+    if (!video) return
+    const toTop = () => {
+      const page = document.scrollingElement
+      if (page && (page.scrollTop !== 0 || page.scrollLeft !== 0)) window.scrollTo(0, 0)
+    }
+    const onEnd = () => {
+      toTop()
+      window.addEventListener("resize", toTop, { once: true })
+    }
+    video.addEventListener("webkitendfullscreen", onEnd)
+    return () => {
+      video.removeEventListener("webkitendfullscreen", onEnd)
+      window.removeEventListener("resize", toTop)
     }
   }, [videoEl])
 

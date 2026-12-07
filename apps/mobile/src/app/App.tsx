@@ -6,7 +6,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AgendaScreen } from '../features/agenda/AgendaScreen';
@@ -109,6 +109,7 @@ import { navHeaderOptions } from './nav-header-options';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { installCrashReporting } from './crash-reporting';
 import { navigationRef, type RootStackParamList } from './navigation';
+import { StackHeader } from './StackHeader';
 import { tabTitle } from './tab-routes';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -265,6 +266,10 @@ function RootStack({ activeRoute }: { activeRoute?: string }) {
                   component={VideoScreen}
                   options={({ route }) => ({
                     title: route.params.title ?? 'Видео',
+                    // Fullscreen hides the header and brings it back; the
+                    // native Android toolbar can come back under the status
+                    // bar (see StackHeader).
+                    header: Platform.OS === 'android' ? StackHeader : undefined,
                   })}
                 />
                 <Stack.Screen

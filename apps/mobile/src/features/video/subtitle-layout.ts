@@ -32,3 +32,16 @@ export const subtitleLinesFromHeight = (
   lineHeight: number,
   padding: number,
 ): number => Math.max(1, Math.round((height - padding) / lineHeight))
+
+/**
+ * How far above the player's bottom edge the cue sits: on the picture's own
+ * bottom edge — a letterboxed picture (the fullscreen player on a phone held
+ * upright) leaves bars under it, and a cue at the screen's foot would sit far
+ * from the picture, under the system navigation bar — and never under what
+ * covers the bottom (`covered` px: the controls, or the system bars).
+ */
+export const subtitleLift = (
+  containerHeight: number,
+  picture: { y: number; height: number },
+  covered: number,
+): number => Math.max(0, containerHeight - (picture.y + picture.height), covered)

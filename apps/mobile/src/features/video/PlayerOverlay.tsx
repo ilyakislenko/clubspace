@@ -9,10 +9,9 @@
 // button opens a separate system window where none of the app's tools exist.
 // One overlay everywhere makes mirror, gestures, frame step and the fullscreen
 // toolbar behave the same in both modes. The web build keeps Plyr's controls
-// (see HoldToBoostArea) and never renders this.
+// (see PlayerTouchArea) and never renders this.
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import {
-  Animated,
   BackHandler,
   StyleSheet,
   Text,
@@ -49,7 +48,9 @@ import { PLAYBACK_RATES, clampSeek, frameStepTarget, positionOnTrack } from "./p
 import { Sheet } from "../../shared/components/Sheet"
 import { useOverlayPresence } from "../../shared/overlay-presence"
 import type { PlayerHandle } from "./player-types"
-import { usePlayerGestures, type SeekFeedback } from "./use-player-gestures"
+import { SeekRipple } from "./SeekRipple"
+import { subtitleLift } from "./subtitle-layout"
+import { usePlayerGestures } from "./use-player-gestures"
 import { PlanBar, type PlanBarProps } from "../study-plans/PlanBar"
 
 // Controls fade out this long after the last touch while playing.
@@ -114,9 +115,9 @@ type Props = {
   // «Рисовать» → «Сохранить» on the frame at the current (whole) second, onto
   // `bookmarkId` when an existing drawing was edited; null removes it.
   onSaveDrawing: (drawing: BookmarkDrawing | null, bookmarkId: string | null) => void
-  // Where subtitles may go: `inset` px of controls covering the bottom (the
-  // seek bar with its chapter line), `hidden` while «Рисовать» or the
-  // fullscreen drawer takes the picture.
+  // Where subtitles may go: `inset` px above the player's bottom edge (the
+  // picture's own foot, clear of the controls and system bars covering it),
+  // `hidden` while «Рисовать» or the fullscreen drawer takes the picture.
   onSubtitleLayout: (layout: { inset: number; hidden: boolean }) => void
   // The lesson's subtitle tracks (none = no CC button) and the one shown.
   subtitles: ReadonlyArray<{ id: string; label: string }>
@@ -202,7 +203,7 @@ export function PlayerOverlay({
 
   const refresh = useCallback(() => setSnapshot(readSnapshot(player)), [player])
 
-  const { boosted, seekFeedback, responderProps } = usePlayerGestures({
+  const { boosted, seekFeedback, responderProps, captureProps } = usePlayerGestures({
     player,
     onTap: () => {
       setMenu(null)
@@ -361,12 +362,15 @@ export function PlayerOverlay({
   // Where the picture sits in the player (contain letterboxing).
   const pictureRect = containRect(size, player.videoSize)
   const showControls = controlsVisible && !drawingMode
-  const subtitleInset = showControls ? barHeight : 0
+  // What covers the player's foot: the control bar, or in fullscreen the
+  // system navigation bar the picture runs under.
+  const subtitleCovered = showControls ? barHeight : fullscreen ? insets.bottom : 0
+  const subtitleInset = subtitleLift(size.height, pictureRect, subtitleCovered)
   // The centre row (64 pt play button) sits mid-player. On a short inline
   // player, a cue lifted over the bottom bar would land on it: with less than
   // two lines of room between them, the cue waits until the controls hide.
-  const roomAboveBar = size.height / 2 - PLAY_BUTTON_SIZE / 2 - barHeight
-  const noRoomForCue = showControls && size.height > 0 && roomAboveBar < MIN_CUE_ROOM
+  const roomUnderPlay = size.height / 2 - PLAY_BUTTON_SIZE / 2 - subtitleInset
+  const noRoomForCue = showControls && size.height > 0 && roomUnderPlay < MIN_CUE_ROOM
   const subtitlesHidden = drawingMode || (drawerOpen && fullscreen) || noRoomForCue
   const subtitleLayoutRef = useRef(onSubtitleLayout)
   subtitleLayoutRef.current = onSubtitleLayout
@@ -416,6 +420,7 @@ export function PlayerOverlay({
     <View
       style={StyleSheet.absoluteFill}
       pointerEvents="box-none"
+      {...captureProps}
       onLayout={(e) =>
         setSize({
           width: e.nativeEvent.layout.width,
@@ -423,9 +428,10 @@ export function PlayerOverlay({
         })
       }
     >
-      {/* The gesture layer: tap toggles controls, double tap on a side third
-          seeks ∓10 s, hold plays at 2x. Controls drawn after it take their
-          own touches first (so scrubbing the seek bar never boosts). */}
+      {/* The gesture layer: tap toggles controls, double tap left or right of
+          the centre seeks ∓10 s, hold plays at 2x. Controls drawn after it
+          take their own touches first (so scrubbing the seek bar never
+          boosts) — except a double tap's later taps (captureProps). */}
       <View
         style={StyleSheet.absoluteFill}
         collapsable={false}
@@ -889,34 +895,6 @@ export function SeekBar({
   )
 }
 
-function SeekRipple({ feedback }: { feedback: SeekFeedback }) {
-  const styles = useThemedStyles(makeStyles)
-  const opacity = useRef(new Animated.Value(0)).current
-  useEffect(() => {
-    opacity.setValue(1)
-    Animated.timing(opacity, {
-      toValue: 0,
-      duration: 650,
-      useNativeDriver: true,
-    }).start()
-  }, [feedback.key, opacity])
-  const seconds = Math.abs(feedback.total)
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.ripple,
-        feedback.side === "left" ? styles.rippleLeft : styles.rippleRight,
-        { opacity },
-      ]}
-    >
-      <Text style={styles.rippleText}>
-        {feedback.side === "left" ? `« ${seconds} с` : `${seconds} с »`}
-      </Text>
-    </Animated.View>
-  )
-}
-
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
     topBar: {
@@ -1065,29 +1043,5 @@ const makeStyles = (theme: Theme) =>
       position: "absolute",
       borderRadius: theme.radius.full,
       backgroundColor: theme.colors.overlayStrong,
-    },
-    ripple: {
-      position: "absolute",
-      top: 0,
-      bottom: 0,
-      width: "33%",
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.colors.overlaySoft,
-    },
-    rippleLeft: {
-      left: 0,
-      borderTopRightRadius: 9999,
-      borderBottomRightRadius: 9999,
-    },
-    rippleRight: {
-      right: 0,
-      borderTopLeftRadius: 9999,
-      borderBottomLeftRadius: 9999,
-    },
-    rippleText: {
-      color: theme.colors.onOverlay,
-      fontSize: 16,
-      fontWeight: "700",
     },
   })

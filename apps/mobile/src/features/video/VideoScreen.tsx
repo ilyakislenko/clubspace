@@ -106,7 +106,7 @@ import { formatClock, isDrillRunning, useDrill } from "./drill-context"
 import { DrillModal } from "./DrillModal"
 import { MenuOption, MoreButton } from "./MenuOption"
 import { VideoStudyTools } from "./VideoStudyTools"
-import { HoldToBoostArea } from "./HoldToBoostArea"
+import { PlayerTouchArea } from "./PlayerTouchArea"
 import { NextLessonCountdown } from "./NextLessonCountdown"
 import type { StudyPlan } from "../../shared/api/study-plans"
 import { AddToPlanModal } from "../study-plans/AddToPlanModal"
@@ -336,8 +336,9 @@ export function VideoScreen({ route, navigation }: Props) {
     void setSubtitleChoice(choiceFromTrack(track))
   }
 
-  // Subtitles ride above the player's controls and step aside for drawing
-  // and the fullscreen drawer (PlayerOverlay reports both).
+  // Subtitles sit on the picture's foot, above the player's controls, and
+  // step aside for drawing and the fullscreen drawer (PlayerOverlay reports
+  // where and when).
   const [subtitleLayout, setSubtitleLayout] = useState({ inset: 0, hidden: false })
   const getVideoSize = useCallback(() => {
     try {
@@ -722,7 +723,9 @@ export function VideoScreen({ route, navigation }: Props) {
   )
 
   // Fullscreen hides the header (and with it any back gesture); Android's
-  // back button leaves fullscreen before it leaves the lesson.
+  // back button or edge swipe leaves fullscreen before it leaves the lesson.
+  // Every way out ends here with the header back (on Android React-drawn,
+  // see StackHeader).
   useEffect(() => {
     navigation.setOptions({
       headerShown: !showFullscreen,
@@ -1472,11 +1475,11 @@ export function VideoScreen({ route, navigation }: Props) {
           </View>
         </View>
       ) : builtInControls ? (
-        <HoldToBoostArea player={player} style={playerStyle}>
+        <PlayerTouchArea player={player} style={playerStyle}>
           {picture}
           {upNext}
           {planUpNextCard}
-        </HoldToBoostArea>
+        </PlayerTouchArea>
       ) : (
         <View style={playerStyle}>
           {picture}

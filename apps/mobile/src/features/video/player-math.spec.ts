@@ -1,5 +1,6 @@
 import {
   clampSeek,
+  continuesTapRun,
   DOUBLE_TAP_MS,
   frameStepTarget,
   INITIAL_TAP_STATE,
@@ -85,10 +86,17 @@ describe("positionOnTrack", () => {
 })
 
 describe("tapZone", () => {
-  it("splits the picture into thirds", () => {
+  it("counts a tap just left or right of the centre as a side tap", () => {
     expect(tapZone(10, 300)).toBe("left")
-    expect(tapZone(150, 300)).toBe("center")
+    expect(tapZone(110, 300)).toBe("left")
+    expect(tapZone(190, 300)).toBe("right")
     expect(tapZone(290, 300)).toBe("right")
+  })
+
+  it("keeps a narrow strip around the play button as the center", () => {
+    expect(tapZone(150, 300)).toBe("center")
+    expect(tapZone(125, 300)).toBe("center")
+    expect(tapZone(175, 300)).toBe("center")
   })
 
   it("treats an unmeasured surface as the center", () => {
@@ -147,5 +155,33 @@ describe("registerTap", () => {
     expect(registerTap(center.state, "right", 250).decision).toEqual({
       kind: "pending",
     })
+  })
+})
+
+describe("continuesTapRun", () => {
+  it("claims a quick second tap on the side of a pending tap", () => {
+    const first = registerTap(INITIAL_TAP_STATE, "left", 1000)
+    expect(continuesTapRun(first.state, "left", 1000 + DOUBLE_TAP_MS)).toBe(true)
+  })
+
+  it("keeps claiming taps while a seek run goes on", () => {
+    let s = registerTap(INITIAL_TAP_STATE, "right", 0).state
+    s = registerTap(s, "right", 200).state
+    expect(continuesTapRun(s, "right", 450)).toBe(true)
+  })
+
+  it("leaves a slow tap to whatever is under the finger", () => {
+    const first = registerTap(INITIAL_TAP_STATE, "left", 0)
+    expect(continuesTapRun(first.state, "left", DOUBLE_TAP_MS + 1)).toBe(false)
+  })
+
+  it("leaves a tap on the other side or the center alone", () => {
+    const first = registerTap(INITIAL_TAP_STATE, "left", 0)
+    expect(continuesTapRun(first.state, "right", 100)).toBe(false)
+    expect(continuesTapRun(first.state, "center", 100)).toBe(false)
+  })
+
+  it("claims nothing before the first tap", () => {
+    expect(continuesTapRun(INITIAL_TAP_STATE, "left", 0)).toBe(false)
   })
 })
