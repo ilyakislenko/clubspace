@@ -17733,7 +17733,9 @@ export type GetJournalFocusData = {
     path: {
         workspaceId: string;
     };
-    query?: never;
+    query?: {
+        planId?: string;
+    };
     url: '/workspaces/{workspaceId}/me/journal/focus';
 };
 
