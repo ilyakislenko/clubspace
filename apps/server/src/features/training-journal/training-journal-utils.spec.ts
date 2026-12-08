@@ -1,4 +1,12 @@
-import { excerpt, summarizeJournal, type SummaryRow } from './training-journal-utils'
+import {
+    deriveCheckResult,
+    excerpt,
+    splitCore,
+    summarizeGames,
+    summarizeJournal,
+    type GameRow,
+    type SummaryRow,
+} from './training-journal-utils'
 
 const r = (id: string, over: Partial<SummaryRow> = {}): SummaryRow => ({
     id,
@@ -14,7 +22,7 @@ describe('summarizeJournal', () => {
     it('is empty for no notes', () => {
         expect(summarizeJournal([], null)).toEqual({
             total: 0,
-            counts: { worked: 0, mistake: 0, try: 0, none: 0 },
+            counts: { worked: 0, mistake: 0, try: 0, game: 0, none: 0 },
             topPlans: [],
             openTries: [],
             lastCheck: null,
@@ -28,13 +36,14 @@ describe('summarizeJournal', () => {
                 r('b', { kind: 'worked' }),
                 r('c', { kind: 'mistake' }),
                 r('d', { kind: 'try' }),
+                r('g', { kind: 'game' }),
                 r('e'),
                 r('f', { kind: 'legacy' }),
             ],
             null,
         )
-        expect(out.total).toBe(6)
-        expect(out.counts).toEqual({ worked: 2, mistake: 1, try: 1, none: 2 })
+        expect(out.total).toBe(7)
+        expect(out.counts).toEqual({ worked: 2, mistake: 1, try: 1, game: 1, none: 2 })
     })
 
     it('ranks plans by notes, ties by title then id, at most 5', () => {
@@ -96,5 +105,70 @@ describe('excerpt', () => {
         expect(out).toHaveLength(120)
         expect(out.endsWith('…')).toBe(true)
         expect(excerpt('б'.repeat(120))).toBe('б'.repeat(120))
+    })
+})
+
+describe('deriveCheckResult', () => {
+    it.each([
+        [2, 3, 'yes'],
+        [10, 15, 'yes'],
+        [5, 5, 'yes'],
+        [1, 3, 'partly'],
+        [3, 5, 'partly'],
+        [6, 10, 'partly'],
+        [1, 4, 'no'],
+        [0, 1, 'no'],
+    ])('%i of %i → %s (exact thirds count up)', (wins, rounds, result) => {
+        expect(deriveCheckResult(wins, rounds)).toBe(result)
+    })
+})
+
+describe('splitCore', () => {
+    it('counts notes and focuses about core plans apart from the rest', () => {
+        expect(
+            splitCore(
+                [{ planIsCore: true }, { planIsCore: false }, { planIsCore: true }],
+                [{ planIsCore: false }],
+            ),
+        ).toEqual({ core: { notes: 2, focuses: 0 }, other: { notes: 1, focuses: 1 } })
+    })
+})
+
+describe('summarizeGames', () => {
+    const day = (d: number, h = 12) => new Date(Date.UTC(2026, 6, d, h))
+    const g = (id: string, createdAt: Date, over: Partial<GameRow> = {}): GameRow => ({
+        id,
+        body: `Специфика ${id}`,
+        planTitle: null,
+        createdAt,
+        lastCheckedAt: null,
+        lastScore: null,
+        winRate: null,
+        ...over,
+    })
+
+    it('orders by the latest check, else when written, at most 5', () => {
+        const out = summarizeGames([
+            g('old-played', day(1), { lastCheckedAt: day(19) }),
+            g('new', day(18)),
+            g('a', day(2)),
+            g('b', day(3)),
+            g('c', day(4)),
+            g('d', day(5)),
+        ])
+        expect(out.map((x) => x.id)).toEqual(['old-played', 'new', 'd', 'c', 'b'])
+    })
+
+    it('passes the last score and win rate through, with a short title', () => {
+        const [out] = summarizeGames([
+            g('x', day(1), { lastScore: { wins: 2, rounds: 4 }, winRate: 0.75, body: 'а'.repeat(80) }),
+        ])
+        expect(out).toEqual({
+            id: 'x',
+            title: `${'а'.repeat(59)}…`,
+            planTitle: null,
+            lastScore: { wins: 2, rounds: 4 },
+            winRate: 0.75,
+        })
     })
 })

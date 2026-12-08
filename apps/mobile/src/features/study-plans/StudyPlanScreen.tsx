@@ -16,7 +16,9 @@ import { showAlert } from "../../shared/alert"
 import {
   checkJournalFocus,
   getJournalFocuses,
-  type JournalCheckResult,
+  getMyJournal,
+  setJournalFocus,
+  type JournalCheckInput,
   type JournalEntry,
 } from "../../shared/api/journal"
 import { publishStudyPlanTemplate } from "../../shared/api/plan-templates"
@@ -43,12 +45,15 @@ import { OfflineNotice } from "../../shared/components/OfflineNotice"
 import { PlayGlyph } from "../../shared/components/PlayGlyph"
 import { Pressable } from "../../shared/components/Pressable"
 import { RefreshControl } from "../../shared/components/RefreshControl"
+import { Switch } from "../../shared/components/Switch"
 import { useToast } from "../../shared/components/Toast"
+import { errorMessage } from "../../shared/error-message"
 import { pluralRu } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { useOfflineDownloadsAllowed } from "../../shared/use-offline-downloads"
 import { PlanFocusList } from "../journal/FocusPanel"
+import { formatScore, formatWinRate, lastScore } from "../journal/game-format"
 import { JournalNotesSheet } from "../journal/JournalNotesSheet"
 import { uniqueTargets } from "../offline/bulk-download"
 import { BulkDownloadPanel } from "../offline/BulkDownloadPanel"
@@ -142,6 +147,8 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const [nextPlan, setNextPlan] = useState<PlanLink | null>(null)
   const [branch, setBranch] = useState("")
   const [counterPlan, setCounterPlan] = useState<PlanLink | null>(null)
+  // «Основа», toggled in the plan's editor, saved with the texts.
+  const [isCore, setIsCore] = useState(false)
   const [openBranches, setOpenBranches] = useState<ReadonlySet<string>>(new Set())
   // Today's picks, fixed when the plan first shows: marking one «получилось»
   // ticks it instead of swapping it for the next.
@@ -158,32 +165,50 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   // sheet.
   const journalOn = isFeatureEnabled(workspace, "journal")
   const [notesFor, setNotesFor] = useState<StudyPlanItem | null>(null)
-  // «В фокусе»: this plan's focuses from the journal, read each time the
-  // screen shows (they change there). Secondary: on failure it stays hidden.
+  // «В фокусе» and «Специфики»: this plan's focuses and positional games from
+  // the journal, read each time the screen shows (they change there).
+  // Secondary: on failure they stay hidden.
   const [planFocuses, setPlanFocuses] = useState<JournalEntry[]>([])
+  const [planGames, setPlanGames] = useState<JournalEntry[]>([])
+  const loadJournal = useCallback(
+    async (isAlive: () => boolean = () => true) => {
+      if (!journalOn || !workspaceId) return
+      const [focuses, games] = await Promise.all([
+        getJournalFocuses({ workspaceId, planId }).catch(() => undefined),
+        getMyJournal({ workspaceId, planId, kind: "game" }).catch(() => undefined),
+      ])
+      if (!isAlive()) return
+      if (focuses) setPlanFocuses(focuses)
+      if (games) setPlanGames(games.entries)
+    },
+    [journalOn, workspaceId, planId],
+  )
   useFocusEffect(
     useCallback(() => {
-      if (!journalOn || !workspaceId) return
       let alive = true
-      getJournalFocuses({ workspaceId, planId })
-        .then((list) => {
-          if (alive) setPlanFocuses(list)
-        })
-        .catch(() => undefined)
+      void loadJournal(() => alive)
       return () => {
         alive = false
       }
-    }, [journalOn, workspaceId, planId]),
+    }, [loadJournal]),
   )
   // Throws on failure: the check sheet keeps the answer and says so.
-  const checkPlanFocus = async (entry: JournalEntry, result: JournalCheckResult, note: string) => {
+  const checkPlanFocus = async (entry: JournalEntry, input: JournalCheckInput) => {
     if (!workspaceId) return
-    const updated = await checkJournalFocus({
-      workspaceId,
-      entryId: entry.id,
-      data: { result, ...(note ? { note } : {}) },
-    })
+    const updated = await checkJournalFocus({ workspaceId, entryId: entry.id, data: input })
     setPlanFocuses((list) => list.map((f) => (f.id === updated.id ? updated : f)))
+    setPlanGames((list) => list.map((g) => (g.id === updated.id ? updated : g)))
+  }
+  // «В фокус» on a game: play it at the next training.
+  const focusGame = async (game: JournalEntry) => {
+    if (!workspaceId) return
+    try {
+      await setJournalFocus({ workspaceId, entryId: game.id })
+      await loadJournal()
+      showToast("Добавлено в фокус")
+    } catch (e) {
+      showToast(errorMessage(e, "Не удалось сделать фокусом"), "error")
+    }
   }
 
   // «Дерево плана» once there is a tree: situations or links to other plans.
@@ -262,6 +287,8 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const editPlan = () => {
     if (!plan) return
     setCounterPlan(plan.counterPlan)
+    // A plan cached before «Основа» existed has no flag: not core.
+    setIsCore(plan.isCore ?? false)
     setEditing({ kind: "plan" })
   }
 
@@ -352,6 +379,7 @@ export function StudyPlanScreen({ route, navigation }: Props) {
               title,
               description: text || null,
               counterPlanId: counterPlan?.id ?? null,
+              isCore,
             },
           })
         : await updateMyStudyPlanItem({
@@ -654,6 +682,42 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                   <PlanFocusList focuses={planFocuses} onCheck={checkPlanFocus} />
                 </View>
               )}
+              {planGames.length > 0 && (
+                <View style={styles.today}>
+                  <Text style={styles.todayTitle}>Специфики</Text>
+                  {planGames.map((g) => {
+                    const score = lastScore(g.checks)
+                    const live = planFocuses.some((f) => f.id === g.id && !f.checkedAt)
+                    return (
+                      <View key={g.id} style={styles.todayRow}>
+                        <View style={styles.todayMain}>
+                          <Text style={styles.todayText} numberOfLines={2}>
+                            {g.gameStart ?? g.body}
+                          </Text>
+                          {score ? (
+                            <Text style={styles.muted}>
+                              {formatScore(score)}
+                              {g.winRate !== null ? ` · ${formatWinRate(g.winRate)}` : ""}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {live ? (
+                          <Text style={styles.muted}>в фокусе</Text>
+                        ) : (
+                          <Pressable
+                            onPress={() => void focusGame(g)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`В фокус: ${g.gameStart ?? g.body}`}
+                            style={({ pressed }) => [styles.notesLink, pressed && styles.pressed]}
+                          >
+                            <Text style={styles.nextText}>В фокус</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    )
+                  })}
+                </View>
+              )}
               {today.length > 0 && (
                 <View style={styles.today}>
                   <Text style={styles.todayTitle}>На сегодня</Text>
@@ -741,14 +805,27 @@ export function StudyPlanScreen({ route, navigation }: Props) {
             </>
           ) : null}
           {editing.kind === "plan" && workspaceId ? (
-            <PlanLinkField
-              workspaceId={workspaceId}
-              planId={plan.id}
-              label="Если это делают со мной"
-              hint="Выбрать план выходов, когда эту позицию делают с тобой"
-              value={counterPlan}
-              onChange={setCounterPlan}
-            />
+            <>
+              <PlanLinkField
+                workspaceId={workspaceId}
+                planId={plan.id}
+                label="Если это делают со мной"
+                hint="Выбрать план выходов, когда эту позицию делают с тобой"
+                value={counterPlan}
+                onChange={setCounterPlan}
+              />
+              <View style={styles.coreRow}>
+                <View style={styles.spacer}>
+                  <Text style={styles.coreLabel}>Основа</Text>
+                  <Text style={styles.muted}>Главная позиция: в списке планов — первой</Text>
+                </View>
+                <Switch
+                  value={isCore}
+                  onValueChange={setIsCore}
+                  accessibilityLabel="Основа"
+                />
+              </View>
+            </>
           ) : null}
         </PlanTextModal>
       )}
@@ -958,6 +1035,13 @@ const makeStyles = (theme: Theme) =>
     notesLink: { minHeight: 44, justifyContent: "center" },
     notesButton: { flexDirection: "row", alignItems: "center", gap: 4 },
     notesCount: { fontSize: 13, fontWeight: "600", color: theme.colors.muted },
+    coreRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing(3),
+      minHeight: 48,
+    },
+    coreLabel: { fontSize: 15, fontWeight: "600", color: theme.colors.text },
     // A situation of the tree: tap to unfold its answers.
     group: {
       flexDirection: "row",

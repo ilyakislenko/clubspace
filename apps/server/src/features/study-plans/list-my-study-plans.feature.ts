@@ -7,6 +7,8 @@ export const ListMyStudyPlansFeatureOutputSchema = z.object({
             title: z.string(),
             description: z.string().nullable(),
             itemCount: z.number().int(),
+            // «Основа»: a core position; the list puts these first.
+            isCore: z.boolean(),
             // The situations its items answer, each once, in play order (the
             // journal suggests a plan for a note by them).
             branches: z.array(z.string()),

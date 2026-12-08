@@ -2947,6 +2947,7 @@ export const UpdateJournalEntryInputSchema = {
                 'worked',
                 'mistake',
                 'try',
+                'game',
                 null
             ],
             nullable: true
@@ -2961,6 +2962,21 @@ export const UpdateJournalEntryInputSchema = {
             type: 'string',
             format: 'uuid',
             pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        },
+        gameStart: {
+            type: 'string',
+            maxLength: 200,
+            nullable: true
+        },
+        gameMyGoal: {
+            type: 'string',
+            maxLength: 200,
+            nullable: true
+        },
+        gameTheirGoal: {
+            type: 'string',
+            maxLength: 200,
             nullable: true
         }
     }
@@ -2985,6 +3001,7 @@ export const CreateJournalEntryInputSchema = {
                 'worked',
                 'mistake',
                 'try',
+                'game',
                 null
             ],
             nullable: true
@@ -2999,6 +3016,21 @@ export const CreateJournalEntryInputSchema = {
             type: 'string',
             format: 'uuid',
             pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        },
+        gameStart: {
+            type: 'string',
+            maxLength: 200,
+            nullable: true
+        },
+        gameMyGoal: {
+            type: 'string',
+            maxLength: 200,
+            nullable: true
+        },
+        gameTheirGoal: {
+            type: 'string',
+            maxLength: 200,
             nullable: true
         }
     },
@@ -3018,14 +3050,21 @@ export const CheckJournalFocusInputSchema = {
                 'no'
             ]
         },
+        rounds: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 50
+        },
+        wins: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 50
+        },
         note: {
             type: 'string',
             maxLength: 2000
         }
-    },
-    required: [
-        'result'
-    ]
+    }
 } as const;
 
 export const FreezeSubscriptionInputSchema = {
@@ -4777,6 +4816,9 @@ export const UpdateMyStudyPlanInputSchema = {
             format: 'uuid',
             pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
             nullable: true
+        },
+        isCore: {
+            type: 'boolean'
         }
     }
 } as const;

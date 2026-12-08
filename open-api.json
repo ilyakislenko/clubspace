@@ -11428,7 +11428,8 @@
               "enum": [
                 "worked",
                 "mistake",
-                "try"
+                "try",
+                "game"
               ]
             }
           },
@@ -37146,6 +37147,18 @@
                   "type": "string",
                   "nullable": true
                 },
+                "gameStart": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameMyGoal": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameTheirGoal": {
+                  "type": "string",
+                  "nullable": true
+                },
                 "focusedAt": {
                   "type": "string",
                   "format": "date-time",
@@ -37166,6 +37179,46 @@
                   "type": "string",
                   "nullable": true
                 },
+                "checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "checkedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "result": {
+                        "type": "string"
+                      },
+                      "wins": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      },
+                      "rounds": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      },
+                      "note": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "checkedAt",
+                      "result",
+                      "wins",
+                      "rounds",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time",
@@ -37179,10 +37232,14 @@
                 "kind",
                 "planTitle",
                 "planItemTitle",
+                "gameStart",
+                "gameMyGoal",
+                "gameTheirGoal",
                 "focusedAt",
                 "checkedAt",
                 "checkResult",
                 "checkNote",
+                "checks",
                 "createdAt"
               ],
               "additionalProperties": false
@@ -38863,6 +38920,9 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "isCore": {
+                  "type": "boolean"
+                },
                 "branches": {
                   "type": "array",
                   "items": {
@@ -38889,6 +38949,7 @@
                 "title",
                 "description",
                 "itemCount",
+                "isCore",
                 "branches",
                 "coverUrl",
                 "createdAt",
@@ -39087,6 +39148,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -39238,6 +39302,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -39294,6 +39359,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -39445,6 +39513,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -39469,6 +39538,9 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
+          },
+          "isCore": {
+            "type": "boolean"
           }
         }
       },
@@ -39522,6 +39594,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -39673,6 +39748,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -39794,6 +39870,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -39945,6 +40024,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -40018,6 +40098,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -40169,6 +40252,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -40264,6 +40348,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -40415,6 +40502,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -40471,6 +40559,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -40622,6 +40713,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -42056,6 +42148,9 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "nullable": true
           },
+          "isCore": {
+            "type": "boolean"
+          },
           "publishedTemplateId": {
             "type": "string",
             "format": "uuid",
@@ -42207,6 +42302,7 @@
           "updatedAt",
           "counterPlan",
           "templateId",
+          "isCore",
           "publishedTemplateId",
           "items",
           "myNotesCount"
@@ -55504,6 +55600,7 @@
                     "worked",
                     "mistake",
                     "try",
+                    "game",
                     null
                   ],
                   "nullable": true
@@ -55525,6 +55622,18 @@
                   "nullable": true
                 },
                 "planItemTitle": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameStart": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameMyGoal": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameTheirGoal": {
                   "type": "string",
                   "nullable": true
                 },
@@ -55554,6 +55663,50 @@
                   "type": "string",
                   "nullable": true
                 },
+                "checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "checkedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "result": {
+                        "type": "string",
+                        "enum": [
+                          "yes",
+                          "partly",
+                          "no"
+                        ]
+                      },
+                      "wins": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      },
+                      "rounds": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "checkedAt",
+                      "result",
+                      "wins",
+                      "rounds"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "winRate": {
+                  "type": "number",
+                  "nullable": true
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time",
@@ -55574,10 +55727,15 @@
                 "planTitle",
                 "planItemId",
                 "planItemTitle",
+                "gameStart",
+                "gameMyGoal",
+                "gameTheirGoal",
                 "focusedAt",
                 "checkedAt",
                 "checkResult",
                 "checkNote",
+                "checks",
+                "winRate",
                 "createdAt",
                 "updatedAt"
               ],
@@ -55633,6 +55791,7 @@
                     "worked",
                     "mistake",
                     "try",
+                    "game",
                     null
                   ],
                   "nullable": true
@@ -55654,6 +55813,18 @@
                   "nullable": true
                 },
                 "planItemTitle": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameStart": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameMyGoal": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "gameTheirGoal": {
                   "type": "string",
                   "nullable": true
                 },
@@ -55683,6 +55854,50 @@
                   "type": "string",
                   "nullable": true
                 },
+                "checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "checkedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "result": {
+                        "type": "string",
+                        "enum": [
+                          "yes",
+                          "partly",
+                          "no"
+                        ]
+                      },
+                      "wins": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      },
+                      "rounds": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "checkedAt",
+                      "result",
+                      "wins",
+                      "rounds"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "winRate": {
+                  "type": "number",
+                  "nullable": true
+                },
                 "createdAt": {
                   "type": "string",
                   "format": "date-time",
@@ -55703,10 +55918,15 @@
                 "planTitle",
                 "planItemId",
                 "planItemTitle",
+                "gameStart",
+                "gameMyGoal",
+                "gameTheirGoal",
                 "focusedAt",
                 "checkedAt",
                 "checkResult",
                 "checkNote",
+                "checks",
+                "winRate",
                 "createdAt",
                 "updatedAt"
               ],
@@ -55733,6 +55953,7 @@
                   "worked",
                   "mistake",
                   "try",
+                  "game",
                   null
                 ],
                 "nullable": true
@@ -55754,6 +55975,18 @@
                 "nullable": true
               },
               "planItemTitle": {
+                "type": "string",
+                "nullable": true
+              },
+              "gameStart": {
+                "type": "string",
+                "nullable": true
+              },
+              "gameMyGoal": {
+                "type": "string",
+                "nullable": true
+              },
+              "gameTheirGoal": {
                 "type": "string",
                 "nullable": true
               },
@@ -55783,6 +56016,50 @@
                 "type": "string",
                 "nullable": true
               },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "result": {
+                      "type": "string",
+                      "enum": [
+                        "yes",
+                        "partly",
+                        "no"
+                      ]
+                    },
+                    "wins": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    },
+                    "rounds": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "checkedAt",
+                    "result",
+                    "wins",
+                    "rounds"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "winRate": {
+                "type": "number",
+                "nullable": true
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -55803,10 +56080,15 @@
               "planTitle",
               "planItemId",
               "planItemTitle",
+              "gameStart",
+              "gameMyGoal",
+              "gameTheirGoal",
               "focusedAt",
               "checkedAt",
               "checkResult",
               "checkNote",
+              "checks",
+              "winRate",
               "createdAt",
               "updatedAt"
             ],
@@ -55853,6 +56135,11 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "game": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
               "none": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -55863,6 +56150,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               "none"
             ],
             "additionalProperties": false
@@ -55949,6 +56237,99 @@
             ],
             "additionalProperties": false,
             "nullable": true
+          },
+          "core": {
+            "type": "object",
+            "properties": {
+              "notes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "focuses": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "notes",
+              "focuses"
+            ],
+            "additionalProperties": false
+          },
+          "other": {
+            "type": "object",
+            "properties": {
+              "notes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "focuses": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "notes",
+              "focuses"
+            ],
+            "additionalProperties": false
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "planTitle": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "lastScore": {
+                  "type": "object",
+                  "properties": {
+                    "wins": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "rounds": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "wins",
+                    "rounds"
+                  ],
+                  "additionalProperties": false,
+                  "nullable": true
+                },
+                "winRate": {
+                  "type": "number",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "planTitle",
+                "lastScore",
+                "winRate"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -55957,7 +56338,10 @@
           "counts",
           "topPlans",
           "openTries",
-          "lastCheck"
+          "lastCheck",
+          "core",
+          "other",
+          "games"
         ],
         "additionalProperties": false
       },
@@ -55981,6 +56365,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               null
             ],
             "nullable": true
@@ -56002,6 +56387,18 @@
             "nullable": true
           },
           "planItemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameMyGoal": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameTheirGoal": {
             "type": "string",
             "nullable": true
           },
@@ -56031,6 +56428,50 @@
             "type": "string",
             "nullable": true
           },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "checkedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "yes",
+                    "partly",
+                    "no"
+                  ]
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "rounds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "checkedAt",
+                "result",
+                "wins",
+                "rounds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "winRate": {
+            "type": "number",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -56051,10 +56492,15 @@
           "planTitle",
           "planItemId",
           "planItemTitle",
+          "gameStart",
+          "gameMyGoal",
+          "gameTheirGoal",
           "focusedAt",
           "checkedAt",
           "checkResult",
           "checkNote",
+          "checks",
+          "winRate",
           "createdAt",
           "updatedAt"
         ],
@@ -56080,6 +56526,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               null
             ],
             "nullable": true
@@ -56101,6 +56548,18 @@
             "nullable": true
           },
           "planItemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameMyGoal": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameTheirGoal": {
             "type": "string",
             "nullable": true
           },
@@ -56130,6 +56589,50 @@
             "type": "string",
             "nullable": true
           },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "checkedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "yes",
+                    "partly",
+                    "no"
+                  ]
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "rounds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "checkedAt",
+                "result",
+                "wins",
+                "rounds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "winRate": {
+            "type": "number",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -56150,10 +56653,15 @@
           "planTitle",
           "planItemId",
           "planItemTitle",
+          "gameStart",
+          "gameMyGoal",
+          "gameTheirGoal",
           "focusedAt",
           "checkedAt",
           "checkResult",
           "checkNote",
+          "checks",
+          "winRate",
           "createdAt",
           "updatedAt"
         ],
@@ -56170,14 +56678,21 @@
               "no"
             ]
           },
+          "rounds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "wins": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
           "note": {
             "type": "string",
             "maxLength": 2000
           }
-        },
-        "required": [
-          "result"
-        ]
+        }
       },
       "CheckJournalFocusOutput_Output": {
         "type": "object",
@@ -56199,6 +56714,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               null
             ],
             "nullable": true
@@ -56220,6 +56736,18 @@
             "nullable": true
           },
           "planItemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameMyGoal": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameTheirGoal": {
             "type": "string",
             "nullable": true
           },
@@ -56249,6 +56777,50 @@
             "type": "string",
             "nullable": true
           },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "checkedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "yes",
+                    "partly",
+                    "no"
+                  ]
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "rounds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "checkedAt",
+                "result",
+                "wins",
+                "rounds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "winRate": {
+            "type": "number",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -56269,10 +56841,15 @@
           "planTitle",
           "planItemId",
           "planItemTitle",
+          "gameStart",
+          "gameMyGoal",
+          "gameTheirGoal",
           "focusedAt",
           "checkedAt",
           "checkResult",
           "checkNote",
+          "checks",
+          "winRate",
           "createdAt",
           "updatedAt"
         ],
@@ -56297,6 +56874,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               null
             ],
             "nullable": true
@@ -56311,6 +56889,21 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "nullable": true
+          },
+          "gameStart": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "gameMyGoal": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "gameTheirGoal": {
+            "type": "string",
+            "maxLength": 200,
             "nullable": true
           }
         },
@@ -56338,6 +56931,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               null
             ],
             "nullable": true
@@ -56359,6 +56953,18 @@
             "nullable": true
           },
           "planItemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameMyGoal": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameTheirGoal": {
             "type": "string",
             "nullable": true
           },
@@ -56388,6 +56994,50 @@
             "type": "string",
             "nullable": true
           },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "checkedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "yes",
+                    "partly",
+                    "no"
+                  ]
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "rounds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "checkedAt",
+                "result",
+                "wins",
+                "rounds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "winRate": {
+            "type": "number",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -56408,10 +57058,15 @@
           "planTitle",
           "planItemId",
           "planItemTitle",
+          "gameStart",
+          "gameMyGoal",
+          "gameTheirGoal",
           "focusedAt",
           "checkedAt",
           "checkResult",
           "checkNote",
+          "checks",
+          "winRate",
           "createdAt",
           "updatedAt"
         ],
@@ -56431,6 +57086,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               null
             ],
             "nullable": true
@@ -56445,6 +57101,21 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "nullable": true
+          },
+          "gameStart": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "gameMyGoal": {
+            "type": "string",
+            "maxLength": 200,
+            "nullable": true
+          },
+          "gameTheirGoal": {
+            "type": "string",
+            "maxLength": 200,
             "nullable": true
           }
         }
@@ -56469,6 +57140,7 @@
               "worked",
               "mistake",
               "try",
+              "game",
               null
             ],
             "nullable": true
@@ -56490,6 +57162,18 @@
             "nullable": true
           },
           "planItemTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameStart": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameMyGoal": {
+            "type": "string",
+            "nullable": true
+          },
+          "gameTheirGoal": {
             "type": "string",
             "nullable": true
           },
@@ -56519,6 +57203,50 @@
             "type": "string",
             "nullable": true
           },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "checkedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "yes",
+                    "partly",
+                    "no"
+                  ]
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                },
+                "rounds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                }
+              },
+              "required": [
+                "checkedAt",
+                "result",
+                "wins",
+                "rounds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "winRate": {
+            "type": "number",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -56539,10 +57267,15 @@
           "planTitle",
           "planItemId",
           "planItemTitle",
+          "gameStart",
+          "gameMyGoal",
+          "gameTheirGoal",
           "focusedAt",
           "checkedAt",
           "checkResult",
           "checkNote",
+          "checks",
+          "winRate",
           "createdAt",
           "updatedAt"
         ],

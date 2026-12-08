@@ -1,21 +1,17 @@
 import { z } from 'zod'
 
-import { JournalEntrySchema, JournalLinkFields } from './schemas'
+import { JournalEntrySchema, JournalGameFields, JournalLinkFields } from './schemas'
 
 // Partial: only the fields sent change; at least one is required.
 export const UpdateJournalEntryInputSchema = z
     .object({
         body: z.string().trim().min(1).max(5000).optional(),
         ...JournalLinkFields,
+        ...JournalGameFields,
     })
-    .refine(
-        (p) =>
-            p.body !== undefined ||
-            p.kind !== undefined ||
-            p.planId !== undefined ||
-            p.planItemId !== undefined,
-        { message: 'Нечего менять' },
-    )
+    .refine((p) => Object.values(p).some((v) => v !== undefined), {
+        message: 'Нечего менять',
+    })
 
 export const UpdateJournalEntryOutputSchema = JournalEntrySchema
 

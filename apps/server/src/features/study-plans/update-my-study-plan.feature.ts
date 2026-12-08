@@ -12,6 +12,8 @@ export const UpdateMyStudyPlanFeatureInputSchema = z.object({
     description: StudyPlanDescriptionSchema.optional(),
     // «Если это делают со мной → …»: another own plan; null drops the link.
     counterPlanId: z.string().uuid().nullable().optional(),
+    // «Основа»: one of the member's core positions (listed first).
+    isCore: z.boolean().optional(),
 })
 
 export const UpdateMyStudyPlanFeatureOutputSchema = StudyPlanDetailSchema

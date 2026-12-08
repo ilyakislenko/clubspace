@@ -134,7 +134,7 @@ export function StudyPlansScreen({ navigation }: Props) {
     <Pressable
       onPress={() => openPlan(item)}
       accessibilityRole="button"
-      accessibilityLabel={`План ${item.title}, ${item.itemCount} ${pluralRu(item.itemCount, "фрагмент", "фрагмента", "фрагментов")}`}
+      accessibilityLabel={`План ${item.title}${item.isCore ? ", основа" : ""}, ${item.itemCount} ${pluralRu(item.itemCount, "фрагмент", "фрагмента", "фрагментов")}`}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       {item.coverUrl ? (
@@ -149,6 +149,7 @@ export function StudyPlansScreen({ navigation }: Props) {
           {item.title}
         </Text>
         <Text style={styles.muted}>
+          {item.isCore ? <Text style={styles.core}>Основа · </Text> : null}
           {item.itemCount}{" "}
           {pluralRu(item.itemCount, "фрагмент", "фрагмента", "фрагментов")}
         </Text>
@@ -349,6 +350,7 @@ const makeStyles = (theme: Theme) =>
     cardText: { flex: 1, gap: 3 },
     title: { color: theme.colors.text, fontSize: 15, fontWeight: "600" },
     muted: { fontSize: 12, color: theme.colors.muted },
+    core: { color: theme.colors.accent, fontWeight: "600" },
     description: { fontSize: 13, color: theme.colors.textSecondary },
     rowAction: { paddingHorizontal: theme.spacing(2), paddingVertical: theme.spacing(1) },
     rowActionText: { fontSize: 16, color: theme.colors.muted, fontWeight: "600" },

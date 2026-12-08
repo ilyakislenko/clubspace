@@ -20,7 +20,7 @@ export class UpdateMyStudyPlanHandler
 
     async execute(f: UpdateMyStudyPlanFeature): Promise<UpdateMyStudyPlanFeatureResponse> {
         const plan = await loadOwnPlan(this.prisma, f)
-        const { title, description, counterPlanId } = f.payload
+        const { title, description, counterPlanId, isCore } = f.payload
         if (counterPlanId) await assertLinkablePlan(this.prisma, plan, counterPlanId)
         const updated = await this.prisma.studyPlan.update({
             where: { id: plan.id },
@@ -28,6 +28,7 @@ export class UpdateMyStudyPlanHandler
                 ...(title !== undefined && { title }),
                 ...(description !== undefined && { description: description || null }),
                 ...(counterPlanId !== undefined && { counterPlanId }),
+                ...(isCore !== undefined && { isCore }),
             },
         })
         return await loadPlanDetail(this.prisma, this.courseAccess, updated)

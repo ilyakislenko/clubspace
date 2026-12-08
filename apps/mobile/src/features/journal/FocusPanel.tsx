@@ -1,7 +1,11 @@
 import React, { useEffect, useState, type ReactNode } from "react"
 import { StyleSheet, Text, View } from "react-native"
 
-import type { JournalCheckResult, JournalEntry } from "../../shared/api/journal"
+import type {
+  JournalCheckInput,
+  JournalCheckResult,
+  JournalEntry,
+} from "../../shared/api/journal"
 import { Icon } from "../../shared/components/Icon"
 import { Pressable } from "../../shared/components/Pressable"
 import { Sheet, useSheetAction } from "../../shared/components/Sheet"
@@ -19,8 +23,16 @@ import {
   KIND_LABEL,
 } from "./journal-format"
 import { groupFocuses, NO_POSITION } from "./focus-groups"
+import {
+  clampScore,
+  DEFAULT_GAME_ROUNDS,
+  deriveCheckResult,
+  formatScore,
+  lastScore,
+  MAX_GAME_ROUNDS,
+} from "./game-format"
 
-type OnCheck = (entry: JournalEntry, result: JournalCheckResult, note: string) => Promise<void>
+type OnCheck = (entry: JournalEntry, input: JournalCheckInput) => Promise<void>
 
 /**
  * The shared part of the journal's panel and the plan screen's «В фокусе»:
@@ -30,9 +42,11 @@ type OnCheck = (entry: JournalEntry, result: JournalCheckResult, note: string) =
  */
 function useFocusChecks(focuses: readonly JournalEntry[], onCheck: OnCheck) {
   const sheet = useSheetAction()
-  const [checking, setChecking] = useState<{ entry: JournalEntry; result: JournalCheckResult } | null>(
-    null,
-  )
+  // A plain note opens with the answer tapped; a game (result null) with its score.
+  const [checking, setChecking] = useState<{
+    entry: JournalEntry
+    result: JournalCheckResult | null
+  } | null>(null)
   const [tick, setTick] = useState(0)
   const now = Date.now()
   const nextCheckAt = Math.min(
@@ -47,16 +61,17 @@ function useFocusChecks(focuses: readonly JournalEntry[], onCheck: OnCheck) {
     return () => clearTimeout(timer)
   }, [nextCheckAt, tick])
 
-  const startCheck = (entry: JournalEntry, result: JournalCheckResult) => {
+  const startCheck = (entry: JournalEntry, result: JournalCheckResult | null) => {
     setChecking({ entry, result })
     sheet.open()
   }
   const checkSheet: ReactNode =
     sheet.mounted && checking ? (
       <CheckSheet
-        initial={checking.result}
-        onSave={async (result, note) => {
-          await onCheck(checking.entry, result, note)
+        game={checking.entry.kind === "game"}
+        initial={checking.result ?? "yes"}
+        onSave={async (input) => {
+          await onCheck(checking.entry, input)
           sheet.close()
         }}
         sheetProps={sheet.sheetProps}
@@ -76,11 +91,12 @@ function FocusDetails({
   focus: JournalEntry
   meta: string | null
   now: number
-  onStartCheck: (entry: JournalEntry, result: JournalCheckResult) => void
+  onStartCheck: (entry: JournalEntry, result: JournalCheckResult | null) => void
   onClear?: (entry: JournalEntry) => void
 }) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
+  const score = focus.kind === "game" ? lastScore(focus.checks) : null
   return (
     <>
       {meta ? (
@@ -94,22 +110,33 @@ function FocusDetails({
           <Text style={[styles.resultValue, resultColor(theme, focus.checkResult)]}>
             {CHECK_LABEL[focus.checkResult]}
           </Text>
+          {score ? ` · ${formatScore(score)}` : ""}
           {focus.checkNote ? ` — ${focus.checkNote}` : ""}
         </Text>
       ) : canCheckFocus(focus, now) ? (
         <View style={styles.checkRow}>
           <Text style={styles.ask}>Проверил?</Text>
-          {CHECK_RESULTS.map((result) => (
+          {focus.kind === "game" ? (
             <Pressable
-              key={result}
-              onPress={() => onStartCheck(focus, result)}
+              onPress={() => onStartCheck(focus, null)}
               accessibilityRole="button"
-              accessibilityLabel={`Проверил: ${CHECK_LABEL[result]}`}
               style={styles.answer}
             >
-              <Text style={styles.answerText}>{CHECK_LABEL[result]}</Text>
+              <Text style={styles.answerText}>Записать счёт</Text>
             </Pressable>
-          ))}
+          ) : (
+            CHECK_RESULTS.map((result) => (
+              <Pressable
+                key={result}
+                onPress={() => onStartCheck(focus, result)}
+                accessibilityRole="button"
+                accessibilityLabel={`Проверил: ${CHECK_LABEL[result]}`}
+                style={styles.answer}
+              >
+                <Text style={styles.answerText}>{CHECK_LABEL[result]}</Text>
+              </Pressable>
+            ))
+          )}
         </View>
       ) : null}
       {onClear ? (
@@ -303,18 +330,27 @@ const resultColor = (theme: Theme, result: JournalCheckResult) => ({
         : theme.colors.danger,
 })
 
+/**
+ * «Проверил?»: the answer (a plain note) or, for a «Специфика», the score —
+ * «Раундов» and «Выиграл» steppers, the answer they give shown under them —
+ * plus an optional short note.
+ */
 function CheckSheet({
+  game,
   initial,
   onSave,
   sheetProps,
 }: {
+  game: boolean
   initial: JournalCheckResult
-  onSave: (result: JournalCheckResult, note: string) => Promise<void>
+  onSave: (input: JournalCheckInput) => Promise<void>
   sheetProps: { visible: boolean; onClose: () => void; onDismiss: () => void }
 }) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const [result, setResult] = useState(initial)
+  const [rounds, setRounds] = useState(DEFAULT_GAME_ROUNDS)
+  const [wins, setWins] = useState(0)
   const [note, setNote] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -323,8 +359,12 @@ function CheckSheet({
     if (saving) return
     setSaving(true)
     setError(null)
+    const text = note.trim()
     try {
-      await onSave(result, note.trim())
+      await onSave({
+        ...(game ? { wins, rounds } : { result }),
+        ...(text ? { note: text } : {}),
+      })
     } catch (err) {
       setError(errorMessage(err, "Не удалось сохранить проверку"))
     } finally {
@@ -332,24 +372,70 @@ function CheckSheet({
     }
   }
 
+  const stepper = (
+    label: string,
+    value: number,
+    min: number,
+    max: number,
+    onChange: (next: number) => void,
+  ) => (
+    <View style={styles.stepper}>
+      <Text style={styles.stepperLabel}>{label}</Text>
+      <Pressable
+        onPress={() => onChange(clampScore(value - 1, min, max))}
+        disabled={value <= min}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: меньше`}
+        style={[styles.stepButton, value <= min && styles.dim]}
+      >
+        <Icon name="remove" size={20} color={theme.colors.text} />
+      </Pressable>
+      <Text style={styles.stepValue} accessibilityLabel={`${label}: ${value}`}>
+        {value}
+      </Text>
+      <Pressable
+        onPress={() => onChange(clampScore(value + 1, min, max))}
+        disabled={value >= max}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: больше`}
+        style={[styles.stepButton, value >= max && styles.dim]}
+      >
+        <Icon name="add" size={20} color={theme.colors.text} />
+      </Pressable>
+    </View>
+  )
+
   return (
-    <Sheet title="Проверил?" {...sheetProps}>
-      <View style={styles.segments}>
-        {CHECK_RESULTS.map((r, i) => (
-          <Pressable
-            key={r}
-            onPress={() => setResult(r)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: result === r }}
-            accessibilityLabel={CHECK_LABEL[r]}
-            style={[styles.segment, i > 0 && styles.divider, result === r && styles.segmentOn]}
-          >
-            <Text style={[styles.segmentText, result === r && styles.segmentTextOn]}>
-              {CHECK_LABEL[r]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+    <Sheet title={game ? "Счёт специфики" : "Проверил?"} {...sheetProps}>
+      {game ? (
+        <View style={styles.steppers}>
+          {stepper("Раундов", rounds, 1, MAX_GAME_ROUNDS, (next) => {
+            setRounds(next)
+            setWins((w) => Math.min(w, next))
+          })}
+          {stepper("Выиграл", wins, 0, rounds, setWins)}
+          <Text style={styles.derived}>
+            Это «{CHECK_LABEL[deriveCheckResult(wins, rounds)]}»
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.segments}>
+          {CHECK_RESULTS.map((r, i) => (
+            <Pressable
+              key={r}
+              onPress={() => setResult(r)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: result === r }}
+              accessibilityLabel={CHECK_LABEL[r]}
+              style={[styles.segment, i > 0 && styles.divider, result === r && styles.segmentOn]}
+            >
+              <Text style={[styles.segmentText, result === r && styles.segmentTextOn]}>
+                {CHECK_LABEL[r]}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <TextInput
         value={note}
         onChangeText={setNote}
@@ -451,4 +537,25 @@ const makeStyles = (theme: Theme) =>
     },
     dim: { opacity: 0.5 },
     saveText: { color: theme.colors.accentText, fontWeight: "700", fontSize: 15 },
+    steppers: { gap: theme.spacing(2) },
+    stepper: { flexDirection: "row", alignItems: "center", gap: theme.spacing(3) },
+    stepperLabel: { flex: 1, color: theme.colors.text, fontSize: 15 },
+    stepButton: {
+      width: 44,
+      height: 44,
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    stepValue: {
+      minWidth: 32,
+      textAlign: "center",
+      color: theme.colors.text,
+      fontSize: 18,
+      fontWeight: "700",
+      fontVariant: ["tabular-nums"],
+    },
+    derived: { color: theme.colors.muted, fontSize: 13 },
   })

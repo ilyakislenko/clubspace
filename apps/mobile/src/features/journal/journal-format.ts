@@ -12,9 +12,12 @@ export const KIND_LABEL: Record<JournalKind, string> = {
   worked: "Сработало",
   mistake: "Ошибка",
   try: "Попробовать",
+  game: "Специфика",
 }
 // The order the composer and the filter offer them.
-export const KINDS: readonly JournalKind[] = ["worked", "mistake", "try"]
+export const KINDS: readonly JournalKind[] = ["worked", "mistake", "try", "game"]
+// The filter names a group of notes: «Специфики», the rest as in the composer.
+export const KIND_FILTER_LABEL: Record<JournalKind, string> = { ...KIND_LABEL, game: "Специфики" }
 
 export const CHECK_LABEL: Record<JournalCheckResult, string> = {
   yes: "Да",
