@@ -37,7 +37,7 @@ export const comboOf = (
   const next = items[target]
   return {
     index: target,
-    label: techniqueLabel(next.title || next.video?.title || "", categories),
+    label: techniqueLabel(next.title || next.video?.title || "Без названия", categories),
     reaction: step.comboReaction?.trim() || null,
   }
 }

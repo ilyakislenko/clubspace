@@ -221,8 +221,8 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     }
   }
 
-  // «Дерево плана» once there is a tree: situations or links to other plans.
-  const hasTree = !!plan?.items.some((i) => i.branch || i.nextPlan)
+  // «Дерево плана» once there is a tree: situations, links to other plans or «Связки».
+  const hasTree = !!plan?.items.some((i) => i.branch || i.nextPlan || i.comboItemId)
   useEffect(() => {
     if (!plan) return
     navigation.setOptions({
