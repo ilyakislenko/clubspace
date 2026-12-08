@@ -5,7 +5,7 @@ import {
     GetJournalFocusFeature,
     GetJournalFocusFeatureResponse,
 } from './get-journal-focus.feature'
-import { findCurrentFocus } from './journal-focus'
+import { findFocuses } from './journal-focus'
 import { serializeEntry } from './schemas'
 
 @Feature(GetJournalFocusFeature)
@@ -15,7 +15,7 @@ export class GetJournalFocusHandler
     constructor(private readonly prisma: PrismaService) {}
 
     async execute(f: GetJournalFocusFeature) {
-        const entry = await findCurrentFocus(this.prisma, f)
-        return { focus: entry ? serializeEntry(entry) : null }
+        const focuses = (await findFocuses(this.prisma, f, new Date())).map(serializeEntry)
+        return { focuses, focus: focuses[0] ?? null }
     }
 }

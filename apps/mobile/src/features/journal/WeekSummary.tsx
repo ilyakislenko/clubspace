@@ -11,19 +11,19 @@ import { CHECK_LABEL, KIND_LABEL, KINDS } from "./journal-format"
 
 /**
  * «За неделю»: one folded row; opened, the counts by type, the plans written
- * about most, the «Попробовать» not yet done (a tap makes one the focus) and
+ * about most, the «Попробовать» not yet done (a tap adds one to the focus) and
  * the last focus check. The caller hides it when the week has no notes.
  */
 export function WeekSummary({
   summary,
-  focusId,
+  focusIds,
   showLastCheck,
   onFocus,
 }: {
   summary: JournalSummary
-  // The current unchecked focus, marked in the tries.
-  focusId: string | null
-  // False while the focus card already shows that check.
+  // The unchecked focuses, marked in the tries.
+  focusIds: ReadonlySet<string>
+  // False while the focus panel already shows that check.
   showLastCheck: boolean
   onFocus: (entryId: string) => void
 }) {
@@ -69,7 +69,7 @@ export function WeekSummary({
             <View>
               <Text style={styles.section}>Попробовать — ещё не получилось</Text>
               {openTries.map((t) => {
-                const focused = t.id === focusId
+                const focused = focusIds.has(t.id)
                 return (
                   <Pressable
                     key={t.id}

@@ -4,16 +4,23 @@ import { journalEntryInclude } from './schemas'
 
 type Scope = { workspaceId: string; userId: string }
 
+// A checked focus keeps showing its answer this long after the check.
+export const CHECKED_FOCUS_SHOWN_MS = 24 * 60 * 60 * 1000
+
 /**
- * The member's current focus: the note chosen most recently. A checked one
- * stays current (its result shows) until another note is chosen.
+ * The member's focuses, newest first: every unchecked one, and the checked
+ * ones checked within the last day (their answer still shows).
  */
-export const findCurrentFocus = (prisma: PrismaService, scope: Scope) =>
-    prisma.trainingJournalEntry.findFirst({
+export const findFocuses = (prisma: PrismaService, scope: Scope, now: Date) =>
+    prisma.trainingJournalEntry.findMany({
         where: {
             workspaceId: scope.workspaceId,
             userId: scope.userId,
             focusedAt: { not: null },
+            OR: [
+                { checkedAt: null },
+                { checkedAt: { gte: new Date(now.getTime() - CHECKED_FOCUS_SHOWN_MS) } },
+            ],
         },
         orderBy: [{ focusedAt: 'desc' }, { id: 'asc' }],
         include: journalEntryInclude,
@@ -23,14 +30,14 @@ export const findCurrentFocus = (prisma: PrismaService, scope: Scope) =>
 export async function findOwnEntry(
     prisma: PrismaService,
     scope: Scope & { entryId: string },
-): Promise<{ id: string; focusedAt: Date | null }> {
+): Promise<{ id: string; focusedAt: Date | null; checkedAt: Date | null }> {
     const entry = await prisma.trainingJournalEntry.findFirst({
         where: {
             id: scope.entryId,
             workspaceId: scope.workspaceId,
             userId: scope.userId,
         },
-        select: { id: true, focusedAt: true },
+        select: { id: true, focusedAt: true, checkedAt: true },
     })
     if (!entry) throw new NotFoundError({ message: 'Запись не найдена' })
     return entry

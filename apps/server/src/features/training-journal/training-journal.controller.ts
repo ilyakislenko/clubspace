@@ -116,7 +116,7 @@ export class TrainingJournalController {
         )
     }
 
-    // The note chosen as the focus for the next training, or null.
+    // The notes chosen as focuses for the next training (`focuses`).
     @Get('focus')
     @ZodResponse({ type: GetJournalFocusOutput })
     async getJournalFocus(
@@ -167,7 +167,7 @@ export class TrainingJournalController {
         >(new ClearJournalFocusFeature(workspaceId, user.userId, entryId))
     }
 
-    // «Проверил?» after training — only the current focus (409 otherwise).
+    // «Проверил?» after training — only an unchecked focus (409 otherwise).
     @Post(':entryId/check')
     @ZodResponse({ type: CheckJournalFocusOutput })
     async checkJournalFocus(
