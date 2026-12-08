@@ -3,11 +3,41 @@ import { join, relative } from 'path'
 
 import {
     canSetStatus,
+    clipMoment,
     displayStatus,
     isValidCommentRange,
+    personalClipStatus,
     reviewClipKeys,
     reviewClipTokenSubject,
+    reviewNoteJournalBody,
 } from './video-reviews-utils'
+
+describe('personalClipStatus', () => {
+    it.each([
+        ['uploading', 'uploading'],
+        ['uploaded', 'processing'],
+        ['processing', 'processing'],
+        ['ready', 'ready'],
+        ['failed', 'failed'],
+    ])('%s → %s', (clip, shown) => {
+        expect(personalClipStatus(clip)).toBe(shown)
+    })
+})
+
+describe('reviewNoteJournalBody', () => {
+    it('appends the clip and the moment as m:ss', () => {
+        expect(reviewNoteJournalBody(' тут поймал свип ', 'Спарринг с Петей', 65.9)).toBe(
+            'тут поймал свип (разбор Спарринг с Петей, 1:05)',
+        )
+        expect(clipMoment(600)).toBe('10:00')
+        expect(clipMoment(7)).toBe('0:07')
+    })
+
+    it('reads «разбор» alone for an untitled clip', () => {
+        expect(reviewNoteJournalBody('тут прошли', '  ', 0)).toBe('тут прошли (разбор, 0:00)')
+        expect(reviewNoteJournalBody('тут прошли', null, 3)).toBe('тут прошли (разбор, 0:03)')
+    })
+})
 
 describe('displayStatus', () => {
     it.each([
@@ -76,7 +106,7 @@ describe('member clips stay out of club content', () => {
     it('only the review feature, the staff requests inbox, the account purge and the own-data export touch the review tables', () => {
         const touching = sources
             .filter((f) =>
-                /\.(reviewClip|videoReviewRequest|videoReviewComment)\b|"ReviewClip"/.test(
+                /\.(reviewClip|reviewNote|videoReviewRequest|videoReviewComment)\b|"ReviewClip"|"ReviewNote"/.test(
                     readFileSync(f, 'utf8'),
                 ),
             )

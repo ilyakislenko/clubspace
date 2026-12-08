@@ -30,6 +30,7 @@ import {
   type JournalSummary,
 } from "../../shared/api/journal"
 import { useAuth } from "../../shared/auth-context"
+import { subscribeInvalidation } from "../../shared/cache/cache-events"
 import {
   CenteredColumn,
   READABLE_WIDTH,
@@ -51,7 +52,9 @@ import { FocusPanel } from "./FocusPanel"
 import {
   entryMetaLine,
   fmtJournalDate,
+  JOURNAL_RESOURCE,
   KIND_FILTER_LABEL,
+  KIND_LABEL,
   KINDS,
   type JournalPosition,
   positionLabel,
@@ -183,6 +186,14 @@ export function JournalScreen({ route, navigation }: Props) {
   useEffect(() => {
     void loadAside()
   }, [loadAside])
+  // A clip note sent «В дневник» from «Разбор своих видео» lands here.
+  useEffect(() => {
+    if (!workspaceId) return
+    return subscribeInvalidation(`${JOURNAL_RESOURCE}:${workspaceId}`, () => {
+      void load()
+      void loadAside()
+    })
+  }, [workspaceId, load, loadAside])
 
   // Plan screens show note counts: refresh them after a change that touched a plan.
   const plansTouched = (...positions: (JournalPosition | null)[]) => {
@@ -412,6 +423,15 @@ export function JournalScreen({ route, navigation }: Props) {
             <Text style={styles.subtitle}>
               Личные заметки после {vocabulary.session.genPl} — видны только вам.
             </Text>
+            <Pressable
+              onPress={() => navigation.navigate("MyReviewClips")}
+              accessibilityRole="button"
+              style={styles.clipsRow}
+            >
+              <Icon name="videocam-outline" size={18} color={theme.colors.accent} />
+              <Text style={styles.link}>Разбор своих видео</Text>
+              <Icon name="chevron-forward" size={16} color={theme.colors.accent} />
+            </Pressable>
             {focuses.length > 0 ? (
               <FocusPanel
                 focuses={focuses}
@@ -702,6 +722,13 @@ const makeStyles = (theme: Theme) =>
     filterBar: { flexDirection: "row", alignItems: "center", gap: theme.spacing(3) },
     filterTitle: { flex: 1, color: theme.colors.text, fontSize: 16, fontWeight: "600" },
     filterAll: { minHeight: 44, justifyContent: "center" },
+    clipsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing(2),
+      minHeight: 44,
+      alignSelf: "flex-start",
+    },
     link: { color: theme.colors.accent, fontSize: 15, fontWeight: "600" },
     composer: {
       padding: theme.spacing(4),

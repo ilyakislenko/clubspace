@@ -324,6 +324,20 @@ export class ExportMyDataHandler
                         sizeBytes: true,
                         createdAt: true,
                         workspace: CLUB,
+                        title: true,
+                        // The member's own notes on a personal clip.
+                        notes: {
+                            where: { authorUserId: userId },
+                            orderBy: [{ atSec: 'asc' }, { createdAt: 'asc' }],
+                            select: {
+                                atSec: true,
+                                endSec: true,
+                                text: true,
+                                kind: true,
+                                createdAt: true,
+                                updatedAt: true,
+                            },
+                        },
                         request: {
                             select: {
                                 title: true,
@@ -531,7 +545,16 @@ export class ExportMyDataHandler
                     durationSec: c.duration,
                     sizeBytes: c.sizeBytes === null ? null : Number(c.sizeBytes),
                     createdAt: c.createdAt.toISOString(),
+                    title: c.title,
                 },
+                notes: c.notes.map((n) => ({
+                    atSec: n.atSec,
+                    endSec: n.endSec,
+                    text: n.text,
+                    kind: n.kind,
+                    createdAt: n.createdAt.toISOString(),
+                    updatedAt: n.updatedAt.toISOString(),
+                })),
                 request: c.request && {
                     title: c.request.title,
                     message: c.request.message,

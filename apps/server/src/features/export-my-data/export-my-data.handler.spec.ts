@@ -443,6 +443,8 @@ describe('ExportMyDataHandler', () => {
                     sizeBytes: BigInt(5_000_000),
                     createdAt: d('2026-06-01T10:00:00Z'),
                     workspace: club,
+                    title: null,
+                    notes: [],
                     request: {
                         title: 'Спарринг',
                         message: 'что не так?',
@@ -462,13 +464,24 @@ describe('ExportMyDataHandler', () => {
                     },
                 },
                 {
-                    // Upload never finished: no request yet.
+                    // A personal clip (self-review): no request, the member's notes.
                     id: 'clip2',
-                    status: 'uploading',
-                    duration: null,
+                    status: 'ready',
+                    duration: 300,
                     sizeBytes: null,
                     createdAt: d('2026-06-03T10:00:00Z'),
                     workspace: club,
+                    title: 'Спарринг с Петей',
+                    notes: [
+                        {
+                            atSec: 65,
+                            endSec: null,
+                            text: 'тут поймал свип',
+                            kind: 'worked',
+                            createdAt: d('2026-06-03T11:00:00Z'),
+                            updatedAt: d('2026-06-03T11:00:00Z'),
+                        },
+                    ],
                     request: null,
                 },
             ],
@@ -536,7 +549,9 @@ describe('ExportMyDataHandler', () => {
                     durationSec: 120,
                     sizeBytes: 5_000_000,
                     createdAt: '2026-06-01T10:00:00.000Z',
+                    title: null,
                 },
+                notes: [],
                 request: {
                     title: 'Спарринг',
                     message: 'что не так?',
@@ -558,11 +573,22 @@ describe('ExportMyDataHandler', () => {
             {
                 club,
                 clip: {
-                    status: 'uploading',
-                    durationSec: null,
+                    status: 'ready',
+                    durationSec: 300,
                     sizeBytes: null,
                     createdAt: '2026-06-03T10:00:00.000Z',
+                    title: 'Спарринг с Петей',
                 },
+                notes: [
+                    {
+                        atSec: 65,
+                        endSec: null,
+                        text: 'тут поймал свип',
+                        kind: 'worked',
+                        createdAt: '2026-06-03T11:00:00.000Z',
+                        updatedAt: '2026-06-03T11:00:00.000Z',
+                    },
+                ],
                 request: null,
             },
         ])

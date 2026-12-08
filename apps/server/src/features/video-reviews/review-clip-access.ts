@@ -81,14 +81,15 @@ export async function staffCanSeeMemberReviews(
 /**
  * Whether `userId` may watch a «Разбор видео» clip right now: the club owner,
  * the clip's own (active, unexpired) member, or staff allowed to see that
- * member's reviews. Read from the database on every playlist fetch of the
- * manifest proxy, so a removed coach or member loses playback within the
- * token's life.
+ * member's reviews. A personal clip (no request: the member's own self-review)
+ * is the member's alone — neither the owner nor staff watch it. Read from the
+ * database on every playlist fetch of the manifest proxy, so a removed coach
+ * or member loses playback within the token's life.
  */
 export async function canWatchReviewClip(
     prisma: PrismaService,
     rbac: RbacService,
-    clip: { workspaceId: string; ownerUserId: string },
+    clip: { workspaceId: string; ownerUserId: string; request: { id: string } | null },
     userId: string,
 ): Promise<boolean> {
     const [workspace, member] = await Promise.all([
@@ -101,10 +102,12 @@ export async function canWatchReviewClip(
             select: { status: true, accessUntil: true, role: { select: { name: true } } },
         }),
     ])
-    if (workspace?.ownerId === userId) return true
+    const sentForReview = clip.request !== null
+    if (workspace?.ownerId === userId) return sentForReview || clip.ownerUserId === userId
     if (!member || member.status !== 'ACTIVE') return false
     if (member.accessUntil && member.accessUntil < new Date()) return false
     if (clip.ownerUserId === userId) return true
+    if (!sentForReview) return false
     const ctx = await resolveReviewStaffScope(rbac, {
         userId,
         workspaceId: clip.workspaceId,
