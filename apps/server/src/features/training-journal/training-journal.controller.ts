@@ -57,6 +57,7 @@ import {
 } from './clear-journal-focus.feature'
 import {
     GetJournalFocusFeature,
+    GetJournalFocusInputSchema,
     GetJournalFocusOutputSchema,
     type GetJournalFocusFeatureResponse,
 } from './get-journal-focus.feature'
@@ -89,6 +90,7 @@ class UpdateJournalEntryInput extends createZodDto(
 class UpdateJournalEntryOutput extends createZodDto(
     UpdateJournalEntryOutputSchema,
 ) {}
+class GetJournalFocusQuery extends createZodDto(GetJournalFocusInputSchema) {}
 class GetJournalFocusOutput extends createZodDto(GetJournalFocusOutputSchema) {}
 class SetJournalFocusOutput extends createZodDto(SetJournalFocusOutputSchema) {}
 class ClearJournalFocusOutput extends createZodDto(ClearJournalFocusOutputSchema) {}
@@ -121,10 +123,11 @@ export class TrainingJournalController {
     @ZodResponse({ type: GetJournalFocusOutput })
     async getJournalFocus(
         @Param('workspaceId') workspaceId: string,
+        @Query() query: GetJournalFocusQuery,
         @CurrentUser() user: CurrentUserPayload,
     ) {
         return this.bus.execute<GetJournalFocusFeature, GetJournalFocusFeatureResponse>(
-            new GetJournalFocusFeature(workspaceId, user.userId),
+            new GetJournalFocusFeature(query, workspaceId, user.userId),
         )
     }
 

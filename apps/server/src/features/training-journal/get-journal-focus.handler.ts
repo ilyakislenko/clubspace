@@ -14,8 +14,11 @@ export class GetJournalFocusHandler
 {
     constructor(private readonly prisma: PrismaService) {}
 
+    // Like the list's plan filter: scoped to the caller's own notes, so
+    // another member's (or an unknown) plan simply has none.
     async execute(f: GetJournalFocusFeature) {
-        const focuses = (await findFocuses(this.prisma, f, new Date())).map(serializeEntry)
+        const rows = await findFocuses(this.prisma, f, new Date(), f.payload.planId)
+        const focuses = rows.map(serializeEntry)
         return { focuses, focus: focuses[0] ?? null }
     }
 }

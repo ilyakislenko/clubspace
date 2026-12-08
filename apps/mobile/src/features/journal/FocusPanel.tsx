@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useState, type ReactNode } from "react"
 import { StyleSheet, Text, View } from "react-native"
 
 import type { JournalCheckResult, JournalEntry } from "../../shared/api/journal"
@@ -16,36 +16,23 @@ import {
   CHECK_LABEL,
   CHECK_RESULTS,
   entryMetaLine,
+  KIND_LABEL,
 } from "./journal-format"
+import { groupFocuses, NO_POSITION } from "./focus-groups"
+
+type OnCheck = (entry: JournalEntry, result: JournalCheckResult, note: string) => Promise<void>
 
 /**
- * «Фокус на тренировку»: the notes chosen for the next training. One focus
- * shows whole; several show as one line each (tap to open one). A while
- * after a note was chosen it asks «Проверил?» (Да / Частично / Нет, then an
- * optional note in a sheet); a checked one shows its answer for a day.
+ * The shared part of the journal's panel and the plan screen's «В фокусе»:
+ * the current time, re-rendered when the next «Проверил?» is due (the screen
+ * stays open across the training; only due times still ahead count, each
+ * re-render schedules the one after), and the check sheet.
  */
-export function FocusPanel({
-  focuses,
-  onCheck,
-  onClear,
-}: {
-  // Newest first, never empty.
-  focuses: readonly JournalEntry[]
-  onCheck: (entry: JournalEntry, result: JournalCheckResult, note: string) => Promise<void>
-  onClear: (entry: JournalEntry) => void
-}) {
-  const theme = useTheme()
-  const styles = useThemedStyles(makeStyles)
-  const vocabulary = useVocabulary()
-  const [openId, setOpenId] = useState<string | null>(null)
+function useFocusChecks(focuses: readonly JournalEntry[], onCheck: OnCheck) {
   const sheet = useSheetAction()
   const [checking, setChecking] = useState<{ entry: JournalEntry; result: JournalCheckResult } | null>(
     null,
   )
-
-  // The screen stays open across the training: re-render when the next
-  // «Проверил?» is due, so it appears without leaving and coming back. Only
-  // due times still ahead count; each re-render schedules the one after.
   const [tick, setTick] = useState(0)
   const now = Date.now()
   const nextCheckAt = Math.min(
@@ -64,62 +51,165 @@ export function FocusPanel({
     setChecking({ entry, result })
     sheet.open()
   }
+  const checkSheet: ReactNode =
+    sheet.mounted && checking ? (
+      <CheckSheet
+        initial={checking.result}
+        onSave={async (result, note) => {
+          await onCheck(checking.entry, result, note)
+          sheet.close()
+        }}
+        sheetProps={sheet.sheetProps}
+      />
+    ) : null
+  return { now, startCheck, checkSheet }
+}
 
-  // A focus shown whole (`single`: the only one, its text here and «Снять
-  // фокус» as the header's ✕) or opened from its line (the line holds the
-  // text): plan, answer or «Проверил?».
-  const details = (focus: JournalEntry, single: boolean) => {
-    const meta = entryMetaLine(focus)
+/** A focus's quiet line, its answer or «Проверил?», and «Снять фокус» when given. */
+function FocusDetails({
+  focus,
+  meta,
+  now,
+  onStartCheck,
+  onClear,
+}: {
+  focus: JournalEntry
+  meta: string | null
+  now: number
+  onStartCheck: (entry: JournalEntry, result: JournalCheckResult) => void
+  onClear?: (entry: JournalEntry) => void
+}) {
+  const theme = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  return (
+    <>
+      {meta ? (
+        <Text style={styles.meta} numberOfLines={1}>
+          {meta}
+        </Text>
+      ) : null}
+      {focus.checkResult ? (
+        <Text style={styles.result} numberOfLines={2}>
+          Проверил:{" "}
+          <Text style={[styles.resultValue, resultColor(theme, focus.checkResult)]}>
+            {CHECK_LABEL[focus.checkResult]}
+          </Text>
+          {focus.checkNote ? ` — ${focus.checkNote}` : ""}
+        </Text>
+      ) : canCheckFocus(focus, now) ? (
+        <View style={styles.checkRow}>
+          <Text style={styles.ask}>Проверил?</Text>
+          {CHECK_RESULTS.map((result) => (
+            <Pressable
+              key={result}
+              onPress={() => onStartCheck(focus, result)}
+              accessibilityRole="button"
+              accessibilityLabel={`Проверил: ${CHECK_LABEL[result]}`}
+              style={styles.answer}
+            >
+              <Text style={styles.answerText}>{CHECK_LABEL[result]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {onClear ? (
+        <Pressable
+          onPress={() => onClear(focus)}
+          accessibilityRole="button"
+          style={styles.clearLink}
+        >
+          <Text style={styles.clearText}>Снять фокус</Text>
+        </Pressable>
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * «Фокус на тренировку» in the journal: the notes chosen for the next
+ * training. One focus shows whole; several show as one line each, grouped by
+ * plan (tap a line to open it; one open at a time). A while after a note was
+ * chosen it asks «Проверил?» (Да / Частично / Нет, then an optional note in a
+ * sheet); a checked one shows its answer for a day.
+ */
+export function FocusPanel({
+  focuses,
+  onCheck,
+  onClear,
+}: {
+  // Newest first, never empty.
+  focuses: readonly JournalEntry[]
+  onCheck: OnCheck
+  onClear: (entry: JournalEntry) => void
+}) {
+  const theme = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  const vocabulary = useVocabulary()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const { now, startCheck, checkSheet } = useFocusChecks(focuses, onCheck)
+
+  const single = focuses.length === 1 ? focuses[0] : null
+  const groups = single ? [] : groupFocuses(focuses)
+  // One group of notes with no plan: its header would say nothing.
+  const showGroupTitles = groups.length > 1 || groups[0]?.planId != null
+
+  const line = (focus: JournalEntry) => {
+    const open = openId === focus.id
+    const due = canCheckFocus(focus, now)
     return (
-      <View style={styles.details}>
-        {single ? (
-          <Text style={styles.body} numberOfLines={4}>
+      <View key={focus.id} style={styles.item}>
+        <Pressable
+          onPress={() => setOpenId(open ? null : focus.id)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${focus.body}${
+            focus.checkResult
+              ? `, проверил: ${CHECK_LABEL[focus.checkResult]}`
+              : due
+                ? ", пора проверить"
+                : ""
+          }`}
+          style={styles.line}
+        >
+          {focus.checkResult ? (
+            <Icon
+              name="checkmark-circle"
+              size={16}
+              color={resultColor(theme, focus.checkResult).color}
+            />
+          ) : (
+            <Icon
+              name={due ? "ellipse" : "ellipse-outline"}
+              size={10}
+              color={due ? theme.colors.accent : theme.colors.muted}
+              style={styles.dot}
+            />
+          )}
+          <Text style={styles.lineText} numberOfLines={open ? undefined : 1}>
             {focus.body}
           </Text>
-        ) : null}
-        {meta ? (
-          <Text style={styles.meta} numberOfLines={1}>
-            {meta}
-          </Text>
-        ) : null}
-        {focus.checkResult ? (
-          <Text style={styles.result} numberOfLines={2}>
-            Проверил:{" "}
-            <Text style={[styles.resultValue, resultColor(theme, focus.checkResult)]}>
-              {CHECK_LABEL[focus.checkResult]}
-            </Text>
-            {focus.checkNote ? ` — ${focus.checkNote}` : ""}
-          </Text>
-        ) : canCheckFocus(focus, now) ? (
-          <View style={styles.checkRow}>
-            <Text style={styles.ask}>Проверил?</Text>
-            {CHECK_RESULTS.map((result) => (
-              <Pressable
-                key={result}
-                onPress={() => startCheck(focus, result)}
-                accessibilityRole="button"
-                accessibilityLabel={`Проверил: ${CHECK_LABEL[result]}`}
-                style={styles.answer}
-              >
-                <Text style={styles.answerText}>{CHECK_LABEL[result]}</Text>
-              </Pressable>
-            ))}
+          <Icon name={open ? "chevron-up" : "chevron-down"} size={16} color={theme.colors.muted} />
+        </Pressable>
+        {open ? (
+          <View style={styles.details}>
+            <FocusDetails
+              focus={focus}
+              // The group says the plan; the type and step are left.
+              meta={
+                [focus.kind ? KIND_LABEL[focus.kind] : null, focus.planItemTitle]
+                  .filter(Boolean)
+                  .join(" · ") || null
+              }
+              now={now}
+              onStartCheck={startCheck}
+              onClear={onClear}
+            />
           </View>
-        ) : null}
-        {!single ? (
-          <Pressable
-            onPress={() => onClear(focus)}
-            accessibilityRole="button"
-            style={styles.clearLink}
-          >
-            <Text style={styles.clearText}>Снять фокус</Text>
-          </Pressable>
         ) : null}
       </View>
     )
   }
 
-  const single = focuses.length === 1 ? focuses[0] : null
   return (
     <View style={styles.card}>
       <View style={styles.head}>
@@ -140,63 +230,66 @@ export function FocusPanel({
           </Pressable>
         ) : null}
       </View>
-      {single
-        ? details(single, true)
-        : focuses.map((focus) => {
-            const open = openId === focus.id
-            const due = canCheckFocus(focus, now)
-            return (
-              <View key={focus.id} style={styles.item}>
-                <Pressable
-                  onPress={() => setOpenId(open ? null : focus.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
-                  accessibilityLabel={`${focus.body}${
-                    focus.checkResult
-                      ? `, проверил: ${CHECK_LABEL[focus.checkResult]}`
-                      : due
-                        ? ", пора проверить"
-                        : ""
-                  }`}
-                  style={styles.line}
-                >
-                  {focus.checkResult ? (
-                    <Icon
-                      name="checkmark-circle"
-                      size={16}
-                      color={resultColor(theme, focus.checkResult).color}
-                    />
-                  ) : (
-                    <Icon
-                      name={due ? "ellipse" : "ellipse-outline"}
-                      size={10}
-                      color={due ? theme.colors.accent : theme.colors.muted}
-                      style={styles.dot}
-                    />
-                  )}
-                  <Text style={styles.lineText} numberOfLines={open ? undefined : 1}>
-                    {focus.body}
-                  </Text>
-                  <Icon
-                    name={open ? "chevron-up" : "chevron-down"}
-                    size={16}
-                    color={theme.colors.muted}
-                  />
-                </Pressable>
-                {open ? details(focus, false) : null}
-              </View>
-            )
-          })}
-      {sheet.mounted && checking && (
-        <CheckSheet
-          initial={checking.result}
-          onSave={async (result, note) => {
-            await onCheck(checking.entry, result, note)
-            sheet.close()
-          }}
-          sheetProps={sheet.sheetProps}
-        />
+      {single ? (
+        <View style={styles.details}>
+          <Text style={styles.body} numberOfLines={4}>
+            {single.body}
+          </Text>
+          <FocusDetails
+            focus={single}
+            meta={entryMetaLine(single)}
+            now={now}
+            onStartCheck={startCheck}
+          />
+        </View>
+      ) : (
+        groups.map((group) => (
+          <View key={group.planId ?? NO_POSITION} style={styles.group}>
+            {showGroupTitles ? (
+              <Text style={styles.groupTitle} numberOfLines={1}>
+                {group.title} · {group.items.length}
+              </Text>
+            ) : null}
+            {group.items.map(line)}
+          </View>
+        ))
       )}
+      {checkSheet}
+    </View>
+  )
+}
+
+/**
+ * «В фокусе» on a plan screen: this plan's focuses, each its text (up to two
+ * lines) with its step, «Проверил?» when due or the answer. Changing the
+ * focuses stays in the journal.
+ */
+export function PlanFocusList({
+  focuses,
+  onCheck,
+}: {
+  // Newest first, never empty.
+  focuses: readonly JournalEntry[]
+  onCheck: OnCheck
+}) {
+  const styles = useThemedStyles(makeStyles)
+  const { now, startCheck, checkSheet } = useFocusChecks(focuses, onCheck)
+  return (
+    <View style={styles.planList}>
+      {focuses.map((focus) => (
+        <View key={focus.id} style={styles.details}>
+          <Text style={styles.body} numberOfLines={2}>
+            {focus.body}
+          </Text>
+          <FocusDetails
+            focus={focus}
+            meta={focus.planItemTitle}
+            now={now}
+            onStartCheck={startCheck}
+          />
+        </View>
+      ))}
+      {checkSheet}
     </View>
   )
 }
@@ -296,6 +389,9 @@ const makeStyles = (theme: Theme) =>
     line: { flexDirection: "row", alignItems: "center", gap: theme.spacing(2), minHeight: 44 },
     dot: { width: 16, textAlign: "center" },
     lineText: { flex: 1, color: theme.colors.text, fontSize: 15 },
+    group: { gap: theme.spacing(1) },
+    groupTitle: { ...theme.typography.label, color: theme.colors.muted, marginTop: theme.spacing(1) },
+    planList: { gap: theme.spacing(3) },
     body: { color: theme.colors.text, fontSize: 15, lineHeight: 21 },
     meta: { color: theme.colors.muted, fontSize: 13 },
     clearLink: { minHeight: 36, justifyContent: "center", alignSelf: "flex-start" },
