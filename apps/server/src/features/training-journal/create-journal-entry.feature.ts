@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { JournalEntrySchema, JournalLinkFields } from './schemas'
+import { JournalEntrySchema, JournalGameFields, JournalLinkFields } from './schemas'
 
 export const CreateJournalEntryInputSchema = z.object({
     body: z.string().trim().min(1).max(5000),
@@ -8,6 +8,8 @@ export const CreateJournalEntryInputSchema = z.object({
     entryDate: z.iso.date().optional(),
     // Optional type and the member's own plan/step the note is about.
     ...JournalLinkFields,
+    // A «Специфика» (kind 'game') needs gameStart and gameMyGoal.
+    ...JournalGameFields,
 })
 
 export const CreateJournalEntryOutputSchema = JournalEntrySchema

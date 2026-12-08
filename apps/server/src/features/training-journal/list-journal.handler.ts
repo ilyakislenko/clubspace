@@ -5,7 +5,7 @@ import {
     ListJournalFeature,
     ListJournalFeatureResponse,
 } from './list-journal.feature'
-import { journalEntryInclude, serializeEntry } from './schemas'
+import { journalEntryInclude, serializeEntries } from './schemas'
 
 @Feature(ListJournalFeature)
 export class ListJournalHandler
@@ -37,7 +37,7 @@ export class ListJournalHandler
         ])
 
         return {
-            entries: rows.map(serializeEntry),
+            entries: await serializeEntries(this.prisma, rows),
             total,
             curPage,
             perPage,

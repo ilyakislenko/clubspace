@@ -39,6 +39,7 @@ type Plan = {
     updatedAt: Date
     counterPlanId: string | null
     templateId: string | null
+    isCore: boolean
 }
 type Item = {
     id: string
@@ -72,6 +73,7 @@ const plan = (id: string, over: Partial<Plan> = {}): Plan => ({
     updatedAt: day(1),
     counterPlanId: null,
     templateId: null,
+    isCore: false,
     ...over,
 })
 
@@ -163,7 +165,12 @@ const build = (
                                 p.userId === where.userId &&
                                 p.workspaceId === where.workspaceId,
                         )
-                        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+                        // Like the query's orderBy: «Основа» first, then activity.
+                        .sort(
+                            (a, b) =>
+                                Number(b.isCore) - Number(a.isCore) ||
+                                b.updatedAt.getTime() - a.updatedAt.getTime(),
+                        )
                         .map((p) => {
                             const own = items.filter((i) => i.planId === p.id).sort(byPosition)
                             return {
@@ -484,6 +491,27 @@ describe('ListMyStudyPlansHandler', () => {
         ])
     })
 
+    it('lists «Основа» plans first, each group by latest activity', async () => {
+        const deps = build({
+            plans: [
+                plan('p1', { updatedAt: day(9) }),
+                plan('core-old', { updatedAt: day(1), isCore: true }),
+                plan('core-new', { updatedAt: day(4), isCore: true }),
+                plan('p2', { updatedAt: day(5) }),
+            ],
+        })
+        const res = await list(deps)
+        expect(res.items.map((i) => [i.id, i.isCore])).toEqual([
+            ['core-new', true],
+            ['core-old', true],
+            ['p1', false],
+            ['p2', false],
+        ])
+        expect(deps.prisma.studyPlan.findMany.mock.calls[0][0]).toMatchObject({
+            orderBy: [{ isCore: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }],
+        })
+    })
+
     it("lists each plan's situations once, in play order", async () => {
         const deps = build({
             plans: [plan('p1'), plan('other', { userId: 'u2' })],
@@ -604,6 +632,28 @@ describe('UpdateMyStudyPlanHandler', () => {
             new UpdateMyStudyPlanFeature('u1', 'w1', 'p1', { description: '' }),
         )
         expect(cleared).toMatchObject({ title: 'New', description: null })
+    })
+
+    it('marks and unmarks the plan as «Основа»', async () => {
+        const deps = build()
+        const run = (isCore: boolean) =>
+            new UpdateMyStudyPlanHandler(p(deps), c(deps)).execute(
+                new UpdateMyStudyPlanFeature('u1', 'w1', 'p1', { isCore }),
+            )
+        await expect(run(true)).resolves.toMatchObject({ isCore: true })
+        expect(deps.plans[0].isCore).toBe(true)
+        await expect(run(false)).resolves.toMatchObject({ isCore: false })
+        expect(deps.plans[0].isCore).toBe(false)
+    })
+
+    it("refuses «Основа» on someone else's plan (404), changing nothing", async () => {
+        const deps = build({ plans: [plan('p1', { userId: 'u2' })] })
+        await expect(
+            new UpdateMyStudyPlanHandler(p(deps), c(deps)).execute(
+                new UpdateMyStudyPlanFeature('u1', 'w1', 'p1', { isCore: true }),
+            ),
+        ).rejects.toBeInstanceOf(NotFoundError)
+        expect(deps.plans[0].isCore).toBe(false)
     })
 })
 

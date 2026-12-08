@@ -3,7 +3,10 @@ import {
     ConflictError,
     NotFoundError,
 } from '../../shared/errors/shared.errors'
-import { CheckJournalFocusFeature } from './check-journal-focus.feature'
+import {
+    CheckJournalFocusFeature,
+    CheckJournalFocusInputSchema,
+} from './check-journal-focus.feature'
 import { CheckJournalFocusHandler } from './check-journal-focus.handler'
 import { ClearJournalFocusFeature } from './clear-journal-focus.feature'
 import { ClearJournalFocusHandler } from './clear-journal-focus.handler'
@@ -37,6 +40,9 @@ type Row = {
     kind: string | null
     planId: string | null
     planItemId: string | null
+    gameStart: string | null
+    gameMyGoal: string | null
+    gameTheirGoal: string | null
     focusedAt: Date | null
     checkedAt: Date | null
     checkResult: string | null
@@ -54,6 +60,9 @@ const row = (over: Partial<Row> = {}): Row => ({
     kind: null,
     planId: null,
     planItemId: null,
+    gameStart: null,
+    gameMyGoal: null,
+    gameTheirGoal: null,
     focusedAt: null,
     checkedAt: null,
     checkResult: null,
@@ -94,7 +103,18 @@ const matches = (value: unknown, cond: Cond): boolean => {
 
 // An in-memory journal for the calls these handlers make, so the specs check
 // what ends up stored rather than the literal queries.
-const build = (rows: Row[] = []) => {
+type CheckRow = {
+    entryId: string
+    userId: string
+    workspaceId: string
+    checkedAt: Date
+    result: string
+    wins: number | null
+    rounds: number | null
+    note: string | null
+}
+
+const build = (rows: Row[] = [], checks: CheckRow[] = []) => {
     // Plain fields, plus `OR` (any of its conditions).
     const where =
         (w: Record<string, Cond>) =>
@@ -108,6 +128,11 @@ const build = (rows: Row[] = []) => {
         ...r,
         plan: PLANS.find((p) => p.id === r.planId) ?? null,
         planItem: ITEMS.find((i) => i.id === r.planItemId) ?? null,
+        // Like the include: the 10 newest.
+        checks: checks
+            .filter((c) => c.entryId === r.id)
+            .sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime())
+            .slice(0, 10),
     })
     const byFocusDesc = (a: Row, b: Row) =>
         (b.focusedAt?.getTime() ?? 0) - (a.focusedAt?.getTime() ?? 0)
@@ -150,6 +175,29 @@ const build = (rows: Row[] = []) => {
                 },
             ),
         },
+        trainingJournalCheck: {
+            create: jest.fn(async ({ data }: { data: CheckRow }) => {
+                checks.push(data)
+                return data
+            }),
+            // Sums per entry over the scored checks of the entries asked for.
+            groupBy: jest.fn(async ({ where: w }: { where: { entryId: { in: string[] } } }) =>
+                w.entryId.in.flatMap((entryId) => {
+                    const scored = checks.filter((c) => c.entryId === entryId && c.rounds !== null)
+                    return scored.length === 0
+                        ? []
+                        : [
+                              {
+                                  entryId,
+                                  _sum: {
+                                      wins: scored.reduce((s, c) => s + (c.wins ?? 0), 0),
+                                      rounds: scored.reduce((s, c) => s + (c.rounds ?? 0), 0),
+                                  },
+                              },
+                          ]
+                }),
+            ),
+        },
         studyPlan: {
             findFirst: jest.fn(
                 async ({ where: w }: { where: { id: string; userId: string; workspaceId: string } }) =>
@@ -179,8 +227,9 @@ const build = (rows: Row[] = []) => {
             ),
         },
     }
-    const prisma = db
-    return { prisma, rows }
+    // An interactive transaction runs on the same in-memory journal.
+    const prisma = { ...db, $transaction: jest.fn(async (fn: (tx: typeof db) => unknown) => fn(db)) }
+    return { prisma, rows, checks }
 }
 
 type Deps = ReturnType<typeof build>
@@ -367,10 +416,17 @@ describe('updateJournalEntry', () => {
 })
 
 describe('listJournal', () => {
-    it('queries the member’s own entries newest-first with counts', async () => {
-        const findMany = jest.fn().mockResolvedValue([row()])
-        const count = jest.fn().mockResolvedValue(1)
-        const prisma = { trainingJournalEntry: { findMany, count } } as never
+    it('queries the member’s own entries newest-first with counts, rates in one query', async () => {
+        const entry = (id: string) => ({ ...row({ id }), plan: null, planItem: null, checks: [] })
+        const findMany = jest.fn().mockResolvedValue([entry('e1'), entry('e2')])
+        const count = jest.fn().mockResolvedValue(2)
+        const groupBy = jest
+            .fn()
+            .mockResolvedValue([{ entryId: 'e2', _sum: { wins: 3, rounds: 4 } }])
+        const prisma = {
+            trainingJournalEntry: { findMany, count },
+            trainingJournalCheck: { groupBy },
+        } as never
         const out = await new ListJournalHandler(prisma).execute(
             new ListJournalFeature({}, 'w1', 'u1'),
         )
@@ -378,8 +434,16 @@ describe('listJournal', () => {
             workspaceId: 'w1',
             userId: 'u1',
         })
-        expect(out.total).toBe(1)
-        expect(out.entries[0]).toMatchObject({ id: 'e1', entryDate: '2026-07-20' })
+        expect(out.total).toBe(2)
+        expect(out.entries[0]).toMatchObject({ id: 'e1', entryDate: '2026-07-20', winRate: null })
+        expect(out.entries[1]).toMatchObject({ id: 'e2', winRate: 0.75 })
+        // The include keeps only the latest checks; one grouped query rates them all.
+        expect(findMany.mock.calls[0][0].include.checks.take).toBe(10)
+        expect(groupBy).toHaveBeenCalledTimes(1)
+        expect(groupBy.mock.calls[0][0].where).toEqual({
+            entryId: { in: ['e1', 'e2'] },
+            rounds: { not: null },
+        })
     })
 
     it('narrows by type, plan and step, still within the member’s own', async () => {
@@ -553,6 +617,140 @@ describe('journal focus', () => {
     })
 })
 
+describe('«Специфики» (positional games)', () => {
+    const at = (h: number) => new Date(Date.UTC(2026, 6, 20, h))
+    const game = { kind: 'game', gameStart: 'Из халфа', gameMyGoal: 'Свип', gameTheirGoal: 'Пасс' }
+
+    it('stores a game with its start and goals, trimmed', async () => {
+        const d = build()
+        const out = await create(d, { ...game, gameStart: '  Из халфа  ', gameTheirGoal: '  ' })
+        expect(out).toMatchObject({
+            kind: 'game',
+            gameStart: 'Из халфа',
+            gameMyGoal: 'Свип',
+            gameTheirGoal: null,
+            checks: [],
+            winRate: null,
+        })
+    })
+
+    it.each([
+        ['no start', { gameStart: undefined }],
+        ['an empty goal', { gameMyGoal: '   ' }],
+    ])('refuses a game with %s (400) and stores nothing', async (_, over) => {
+        const d = build()
+        await expect(create(d, { ...game, ...over })).rejects.toBeInstanceOf(BadRequestError)
+        expect(d.rows).toHaveLength(0)
+    })
+
+    it('checks the game fields against what the edit leaves', async () => {
+        const d = build([row({ kind: null })])
+        // Becoming a game needs its start and goal.
+        await expect(update(d, { kind: 'game' })).rejects.toBeInstanceOf(BadRequestError)
+        await update(d, { kind: 'game', gameStart: 'A', gameMyGoal: 'B' })
+        expect(d.rows[0]).toMatchObject({ kind: 'game', gameStart: 'A', gameMyGoal: 'B' })
+        // Clearing the goal of a game is refused; the other fields alone are fine.
+        await expect(update(d, { gameMyGoal: '' })).rejects.toBeInstanceOf(BadRequestError)
+        await update(d, { gameTheirGoal: 'C' })
+        expect(d.rows[0]).toMatchObject({ gameMyGoal: 'B', gameTheirGoal: 'C' })
+    })
+
+    it('leaving «Специфика» clears its fields', async () => {
+        const d = build([row({ ...game, id: 'g1' })])
+        const out = await update(d, { kind: 'worked' }, 'g1')
+        expect(d.rows[0]).toMatchObject({
+            kind: 'worked',
+            gameStart: null,
+            gameMyGoal: null,
+            gameTheirGoal: null,
+        })
+        expect(out).toMatchObject({ gameStart: null, gameMyGoal: null, gameTheirGoal: null })
+    })
+
+    it.each([
+        [5, 5, 'yes'],
+        [4, 6, 'yes'],
+        [3, 5, 'partly'],
+        [2, 6, 'partly'],
+        [1, 5, 'no'],
+        [0, 3, 'no'],
+    ])('a score of %i/%i checks «%s» and is kept in the history', async (wins, rounds, result) => {
+        const d = build([row({ ...game, id: 'g1', focusedAt: at(3) })])
+        const out = await check(d, 'g1', { wins, rounds, note: ' ok ' })
+        expect(out).toMatchObject({ checkResult: result, checkNote: 'ok' })
+        expect(d.checks).toEqual([
+            expect.objectContaining({ entryId: 'g1', userId: 'u1', workspaceId: 'w1', result, wins, rounds, note: 'ok' }),
+        ])
+        expect(out.checks).toEqual([
+            { checkedAt: out.checkedAt, result, wins, rounds },
+        ])
+    })
+
+    it('a plain answer is kept in the history too, with no score', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3) })])
+        const out = await check(d, 'e1', { result: 'no' })
+        expect(d.checks).toEqual([expect.objectContaining({ result: 'no', wins: null, rounds: null })])
+        expect(out.winRate).toBeNull()
+    })
+
+    it('re-focused and played again, a game adds to its history and win rate', async () => {
+        const d = build(
+            [row({ ...game, id: 'g1', focusedAt: at(1), checkedAt: at(2), checkResult: 'no' })],
+            [
+                { entryId: 'g1', userId: 'u1', workspaceId: 'w1', checkedAt: at(2), result: 'no', wins: 1, rounds: 5, note: null },
+                // An unscored check doesn't count toward the rate.
+                { entryId: 'g1', userId: 'u1', workspaceId: 'w1', checkedAt: at(0), result: 'yes', wins: null, rounds: null, note: null },
+            ],
+        )
+        await focus(d, 'g1')
+        const out = await check(d, 'g1', { wins: 4, rounds: 5 })
+        expect(out.checks.map((c) => [c.wins, c.rounds])).toEqual([
+            [4, 5],
+            [1, 5],
+            [null, null],
+        ])
+        expect(out.winRate).toBe(0.5)
+    })
+
+    it('refuses a score for a note not in focus (409), writing no history', async () => {
+        const d = build([row({ ...game, id: 'g1' })])
+        await expect(check(d, 'g1', { wins: 1, rounds: 2 })).rejects.toBeInstanceOf(ConflictError)
+        expect(d.checks).toHaveLength(0)
+    })
+
+    it('carries the last 10 checks, newest first, but rates them all', async () => {
+        const many = Array.from({ length: 12 }, (_, i) => ({
+            entryId: 'g1',
+            userId: 'u1',
+            workspaceId: 'w1',
+            checkedAt: at(i),
+            result: 'yes',
+            wins: i === 0 ? 0 : 1,
+            rounds: 1,
+            note: null,
+        }))
+        const d = build([row({ ...game, id: 'g1' })], many)
+        const out = await update(d, { body: 'x' }, 'g1')
+        expect(out.checks).toHaveLength(10)
+        expect(out.checks[0].checkedAt).toBe(at(11).toISOString())
+        expect(out.winRate).toBeCloseTo(11 / 12)
+    })
+
+    it('takes either an answer or a score, within bounds', () => {
+        const ok = (p: object) => CheckJournalFocusInputSchema.safeParse(p).success
+        expect(ok({ result: 'yes' })).toBe(true)
+        expect(ok({ wins: 0, rounds: 1 })).toBe(true)
+        expect(ok({ wins: 50, rounds: 50 })).toBe(true)
+        expect(ok({})).toBe(false)
+        expect(ok({ result: 'yes', wins: 1, rounds: 2 })).toBe(false)
+        expect(ok({ wins: 1 })).toBe(false)
+        expect(ok({ wins: 3, rounds: 2 })).toBe(false)
+        expect(ok({ wins: 0, rounds: 0 })).toBe(false)
+        expect(ok({ wins: 1, rounds: 51 })).toBe(false)
+        expect(ok({ wins: -1, rounds: 2 })).toBe(false)
+    })
+})
+
 describe('journal inputs', () => {
     it('refuses an edit that changes nothing; any one field is enough', () => {
         expect(UpdateJournalEntryInputSchema.safeParse({}).success).toBe(false)
@@ -578,14 +776,26 @@ describe('getJournalSummary', () => {
         payload: { days?: number },
         rows: unknown[] = [],
         lastCheck: unknown = null,
+        focused: unknown[] = [],
+        games: unknown[] = [],
+        sums: unknown[] = [],
     ) => {
-        const findMany = jest.fn().mockResolvedValue(rows)
+        // In the handler's order: the window's notes, its focuses, its games.
+        const findMany = jest
+            .fn()
+            .mockResolvedValueOnce(rows)
+            .mockResolvedValueOnce(focused)
+            .mockResolvedValueOnce(games)
         const findFirst = jest.fn().mockResolvedValue(lastCheck)
-        const prisma = { trainingJournalEntry: { findMany, findFirst } }
+        const groupBy = jest.fn().mockResolvedValue(sums)
+        const prisma = {
+            trainingJournalEntry: { findMany, findFirst },
+            trainingJournalCheck: { groupBy },
+        }
         const out = new GetJournalSummaryHandler(prisma as never).execute(
             new GetJournalSummaryFeature(payload, 'w1', 'u1'),
         )
-        return { out, findMany, findFirst }
+        return { out, findMany, findFirst, groupBy }
     }
 
     it('reads the member’s own last 7 training days, today included', async () => {
@@ -601,24 +811,73 @@ describe('getJournalSummary', () => {
             userId: 'u1',
             checkedAt: { gte: new Date('2026-07-14T00:00:00Z') },
         })
+        // Focuses made in the window; games written or played in it.
+        expect(findMany.mock.calls[1][0].where).toEqual({
+            workspaceId: 'w1',
+            userId: 'u1',
+            focusedAt: { gte: new Date('2026-07-14T00:00:00Z'), lt: new Date('2026-07-21T00:00:00Z') },
+        })
+        expect(findMany.mock.calls[2][0].where).toEqual({
+            workspaceId: 'w1',
+            userId: 'u1',
+            kind: 'game',
+            OR: [
+                {
+                    entryDate: {
+                        gte: new Date('2026-07-14T00:00:00Z'),
+                        lt: new Date('2026-07-21T00:00:00Z'),
+                    },
+                },
+                { checks: { some: { checkedAt: { gte: new Date('2026-07-14T00:00:00Z') } } } },
+            ],
+        })
     })
 
-    it('honours days and returns the aggregation with the last check', async () => {
-        const { out, findMany } = run(
+    it('honours days and returns the aggregation, core split, games and last check', async () => {
+        const { out, findMany, groupBy } = run(
             { days: 1 },
             [
-                { id: 'a', body: 'try x', kind: 'try', planId: 'p1', checkResult: null, plan: { title: 'Half' } },
-                { id: 'b', body: 'ok', kind: 'worked', planId: 'p1', checkResult: null, plan: { title: 'Half' } },
+                { id: 'a', body: 'try x', kind: 'try', planId: 'p1', checkResult: null, plan: { title: 'Half', isCore: true } },
+                { id: 'b', body: 'ok', kind: 'worked', planId: 'p1', checkResult: null, plan: { title: 'Half', isCore: true } },
+                { id: 'c', body: 'free', kind: null, planId: null, checkResult: null, plan: null },
             ],
             { id: 'a', checkResult: 'partly', checkedAt: new Date('2026-07-20T12:00:00Z') },
+            [{ plan: { isCore: true } }, { plan: null }, { plan: { isCore: false } }],
+            [
+                {
+                    id: 'g1',
+                    body: 'Специфика: из халфа',
+                    createdAt: new Date('2026-07-19T10:00:00Z'),
+                    checkedAt: null,
+                    plan: { title: 'Half' },
+                    // The newest scored check only (the query's take: 1).
+                    checks: [{ checkedAt: new Date('2026-07-20T11:00:00Z'), wins: 3, rounds: 5 }],
+                },
+            ],
+            [{ entryId: 'g1', _sum: { wins: 4, rounds: 10 } }],
         )
         await expect(out).resolves.toEqual({
             days: 1,
-            total: 2,
-            counts: { worked: 1, mistake: 0, try: 1, none: 0 },
+            total: 3,
+            counts: { worked: 1, mistake: 0, try: 1, game: 0, none: 1 },
             topPlans: [{ id: 'p1', title: 'Half', count: 2 }],
             openTries: [{ id: 'a', excerpt: 'try x', planTitle: 'Half' }],
             lastCheck: { entryId: 'a', result: 'partly', checkedAt: '2026-07-20T12:00:00.000Z' },
+            core: { notes: 2, focuses: 1 },
+            other: { notes: 1, focuses: 2 },
+            games: [
+                {
+                    id: 'g1',
+                    title: 'Специфика: из халфа',
+                    planTitle: 'Half',
+                    lastScore: { wins: 3, rounds: 5 },
+                    winRate: 0.4,
+                },
+            ],
+        })
+        expect(groupBy.mock.calls[0][0].where).toEqual({
+            entryId: { in: ['g1'] },
+            rounds: { not: null },
         })
         expect(findMany.mock.calls[0][0].where.entryDate).toEqual({
             gte: new Date('2026-07-20T00:00:00Z'),

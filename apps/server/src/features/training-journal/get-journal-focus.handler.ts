@@ -6,7 +6,7 @@ import {
     GetJournalFocusFeatureResponse,
 } from './get-journal-focus.feature'
 import { findFocuses } from './journal-focus'
-import { serializeEntry } from './schemas'
+import { serializeEntries } from './schemas'
 
 @Feature(GetJournalFocusFeature)
 export class GetJournalFocusHandler
@@ -18,7 +18,7 @@ export class GetJournalFocusHandler
     // another member's (or an unknown) plan simply has none.
     async execute(f: GetJournalFocusFeature) {
         const rows = await findFocuses(this.prisma, f, new Date(), f.payload.planId)
-        const focuses = rows.map(serializeEntry)
+        const focuses = await serializeEntries(this.prisma, rows)
         return { focuses, focus: focuses[0] ?? null }
     }
 }
