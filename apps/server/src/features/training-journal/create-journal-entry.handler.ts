@@ -5,7 +5,13 @@ import {
     CreateJournalEntryFeature,
     CreateJournalEntryFeatureResponse,
 } from './create-journal-entry.feature'
-import { journalEntryInclude, resolveJournalLinks, serializeEntry } from './schemas'
+import {
+    assertGameFields,
+    gameField,
+    journalEntryInclude,
+    resolveJournalLinks,
+    serializeEntry,
+} from './schemas'
 
 @Feature(CreateJournalEntryFeature)
 export class CreateJournalEntryHandler
@@ -18,6 +24,13 @@ export class CreateJournalEntryHandler
     constructor(private readonly prisma: PrismaService) {}
 
     async execute(f: CreateJournalEntryFeature) {
+        const kind = f.payload.kind ?? null
+        const game = {
+            gameStart: gameField(f.payload.gameStart),
+            gameMyGoal: gameField(f.payload.gameMyGoal),
+            gameTheirGoal: gameField(f.payload.gameTheirGoal),
+        }
+        assertGameFields(kind, game.gameStart, game.gameMyGoal)
         const links = await resolveJournalLinks(
             this.prisma,
             { userId: f.userId, workspaceId: f.workspaceId },
@@ -34,7 +47,8 @@ export class CreateJournalEntryHandler
                 userId: f.userId,
                 entryDate: new Date(`${day}T00:00:00.000Z`),
                 body: f.payload.body.trim(),
-                kind: f.payload.kind ?? null,
+                kind,
+                ...game,
                 ...links,
             },
             include: journalEntryInclude,

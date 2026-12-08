@@ -23,7 +23,7 @@ import {
   getMyJournal,
   setJournalFocus,
   updateJournalEntry,
-  type JournalCheckResult,
+  type JournalCheckInput,
   type JournalEntry,
   type JournalEntryPatch,
   type JournalKind,
@@ -51,12 +51,14 @@ import { FocusPanel } from "./FocusPanel"
 import {
   entryMetaLine,
   fmtJournalDate,
-  KIND_LABEL,
+  KIND_FILTER_LABEL,
   KINDS,
   type JournalPosition,
   positionLabel,
   positionOf,
 } from "./journal-format"
+import { EMPTY_GAME, GameFields, gameReady, type GameDraft } from "./GameFields"
+import { formatScore, formatWinRate, gameSetupLine, lastScore } from "./game-format"
 import { KindPicker } from "./KindPicker"
 import { PositionField } from "./PositionField"
 import { WeekSummary } from "./WeekSummary"
@@ -68,7 +70,17 @@ type Editing = {
   draft: string
   kind: JournalKind | null
   position: JournalPosition | null
+  game: GameDraft
 }
+
+const GAME_KEYS = ["gameStart", "gameMyGoal", "gameTheirGoal"] as const
+
+/** A game draft as the API takes it: trimmed, empty = null. */
+const gamePayload = (game: GameDraft) => ({
+  gameStart: game.gameStart.trim() || null,
+  gameMyGoal: game.gameMyGoal.trim() || null,
+  gameTheirGoal: game.gameTheirGoal.trim() || null,
+})
 
 const samePosition = (a: JournalPosition | null, b: JournalPosition | null) =>
   a?.planId === b?.planId && (a?.planItemId ?? null) === (b?.planItemId ?? null)
@@ -113,6 +125,7 @@ export function JournalScreen({ route, navigation }: Props) {
   const [summary, setSummary] = useState<JournalSummary | null>(null)
   const [body, setBody] = useState("")
   const [kind, setKind] = useState<JournalKind | null>(null)
+  const [game, setGame] = useState<GameDraft>(EMPTY_GAME)
   const [position, setPosition] = useState<JournalPosition | null>(filterPosition)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -178,7 +191,9 @@ export function JournalScreen({ route, navigation }: Props) {
 
   const add = async () => {
     if (!workspaceId || saving) return
-    const text = body.trim()
+    if (kind === "game" && !gameReady(game)) return
+    // A «Специфика» may go without words: its start names it.
+    const text = body.trim() || (kind === "game" ? `Специфика: ${game.gameStart.trim()}` : "")
     if (!text) return
     setSaving(true)
     setError(null)
@@ -190,6 +205,7 @@ export function JournalScreen({ route, navigation }: Props) {
           kind,
           planId: position?.planId ?? null,
           planItemId: position?.planItemId ?? null,
+          ...(kind === "game" ? gamePayload(game) : {}),
         },
       })
       const shown =
@@ -199,6 +215,7 @@ export function JournalScreen({ route, navigation }: Props) {
       if (shown) setEntries((prev) => [entry, ...(prev ?? [])])
       setBody("")
       setKind(null)
+      setGame(EMPTY_GAME)
       setPosition(filterPosition)
       // Put the keyboard away so the saved entry is visible under the form.
       Keyboard.dismiss()
@@ -220,7 +237,17 @@ export function JournalScreen({ route, navigation }: Props) {
     // A fresh keyboard show for the entry's field, so it scrolls into view
     // even when the composer had the keyboard open.
     Keyboard.dismiss()
-    setEditing({ id: entry.id, draft: entry.body, kind: entry.kind, position: positionOf(entry) })
+    setEditing({
+      id: entry.id,
+      draft: entry.body,
+      kind: entry.kind,
+      position: positionOf(entry),
+      game: {
+        gameStart: entry.gameStart ?? "",
+        gameMyGoal: entry.gameMyGoal ?? "",
+        gameTheirGoal: entry.gameTheirGoal ?? "",
+      },
+    })
   }
 
   const cancelEdit = () => {
@@ -233,7 +260,9 @@ export function JournalScreen({ route, navigation }: Props) {
     const text = editing.draft.trim()
     const current = entries?.find((e) => e.id === editing.id)
     if (!text || !current) return
+    if (editing.kind === "game" && !gameReady(editing.game)) return
     const before = positionOf(current)
+    const nextGame = gamePayload(editing.game)
     const data: JournalEntryPatch = {
       ...(text !== current.body ? { body: text } : {}),
       ...(editing.kind !== current.kind ? { kind: editing.kind } : {}),
@@ -242,6 +271,12 @@ export function JournalScreen({ route, navigation }: Props) {
             planId: editing.position?.planId ?? null,
             planItemId: editing.position?.planItemId ?? null,
           }
+        : {}),
+      // A game's setup, only the parts changed.
+      ...(editing.kind === "game"
+        ? Object.fromEntries(
+            GAME_KEYS.filter((k) => nextGame[k] !== current[k]).map((k) => [k, nextGame[k]]),
+          )
         : {}),
     }
     if (Object.keys(data).length === 0) {
@@ -323,13 +358,9 @@ export function JournalScreen({ route, navigation }: Props) {
   }
 
   // Throws on failure: the check sheet keeps the answer and says so.
-  const check = async (entry: JournalEntry, result: JournalCheckResult, note: string) => {
+  const check = async (entry: JournalEntry, input: JournalCheckInput) => {
     if (!workspaceId) return
-    const updated = await checkJournalFocus({
-      workspaceId,
-      entryId: entry.id,
-      data: { result, ...(note ? { note } : {}) },
-    })
+    const updated = await checkJournalFocus({ workspaceId, entryId: entry.id, data: input })
     setFocuses((list) => list.map((f) => (f.id === updated.id ? updated : f)))
     void loadAside()
   }
@@ -346,6 +377,8 @@ export function JournalScreen({ route, navigation }: Props) {
   const liveFocusIds = new Set(focuses.flatMap((f) => (f.checkedAt ? [] : [f.id])))
   const showKindFilter = kindFilter !== null || !!entries?.some((e) => e.kind)
   const composerOpen = !!body.trim() || kind !== null || position !== null
+  // A «Специфика» needs its start and goal; its words may be left empty.
+  const canAdd = kind === "game" ? gameReady(game) : !!body.trim()
 
   return (
     <SafeAreaView style={styles.root} edges={["bottom"]}>
@@ -402,6 +435,9 @@ export function JournalScreen({ route, navigation }: Props) {
           {composerOpen ? (
             <>
               <KindPicker value={kind} onChange={setKind} disabled={saving} />
+              {kind === "game" ? (
+                <GameFields value={game} onChange={setGame} disabled={saving} />
+              ) : null}
               <PositionField
                 workspaceId={workspaceId}
                 text={body}
@@ -414,10 +450,10 @@ export function JournalScreen({ route, navigation }: Props) {
           <Pressable
             style={({ pressed }) => [
               styles.addBtn,
-              (pressed || saving || !body.trim()) && styles.addBtnDim,
+              (pressed || saving || !canAdd) && styles.addBtnDim,
             ]}
             onPress={() => void add()}
-            disabled={saving || !body.trim()}
+            disabled={saving || !canAdd}
           >
             <Text style={styles.addBtnText}>
               {saving ? "Сохраняем…" : "Добавить запись"}
@@ -461,7 +497,7 @@ export function JournalScreen({ route, navigation }: Props) {
                   style={[styles.chip, selected && styles.chipOn]}
                 >
                   <Text style={[styles.chipText, selected && styles.chipTextOn]}>
-                    {k ? KIND_LABEL[k] : "Все"}
+                    {k ? KIND_FILTER_LABEL[k] : "Все"}
                   </Text>
                 </Pressable>
               )
@@ -483,6 +519,8 @@ export function JournalScreen({ route, navigation }: Props) {
           <View style={styles.rows}>
             {entries?.map((entry) => {
               if (editing?.id === entry.id) {
+                const editReady =
+                  !!editing.draft.trim() && (editing.kind !== "game" || gameReady(editing.game))
                 return (
                   <View key={entry.id} style={styles.card}>
                     <Text style={styles.cardDate}>{fmtJournalDate(entry.entryDate)}</Text>
@@ -500,6 +538,13 @@ export function JournalScreen({ route, navigation }: Props) {
                       onChange={(k) => setEditing({ ...editing, kind: k })}
                       disabled={savingEdit}
                     />
+                    {editing.kind === "game" ? (
+                      <GameFields
+                        value={editing.game}
+                        onChange={(g) => setEditing({ ...editing, game: g })}
+                        disabled={savingEdit}
+                      />
+                    ) : null}
                     <PositionField
                       workspaceId={workspaceId}
                       text={editing.draft}
@@ -521,10 +566,10 @@ export function JournalScreen({ route, navigation }: Props) {
                       <Pressable
                         style={({ pressed }) => [
                           styles.addBtn,
-                          (pressed || savingEdit || !editing.draft.trim()) && styles.addBtnDim,
+                          (pressed || savingEdit || !editReady) && styles.addBtnDim,
                         ]}
                         onPress={() => void saveEdit()}
-                        disabled={savingEdit || !editing.draft.trim()}
+                        disabled={savingEdit || !editReady}
                       >
                         <Text style={styles.addBtnText}>
                           {savingEdit ? "Сохраняем…" : "Сохранить"}
@@ -534,7 +579,17 @@ export function JournalScreen({ route, navigation }: Props) {
                   </View>
                 )
               }
-              const meta = entryMetaLine(entry)
+              const score = entry.kind === "game" ? lastScore(entry.checks) : null
+              // Type · plan · step, and a game's last score and win rate.
+              const meta =
+                [
+                  entryMetaLine(entry),
+                  score ? formatScore(score) : null,
+                  score && entry.winRate !== null ? formatWinRate(entry.winRate) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || null
+              const setup = entry.kind === "game" ? gameSetupLine(entry) : null
               const focused = liveFocusIds.has(entry.id)
               return (
                 <View key={entry.id} style={styles.card}>
@@ -560,6 +615,11 @@ export function JournalScreen({ route, navigation }: Props) {
                   >
                     <Text style={styles.cardBody}>{entry.body}</Text>
                   </Pressable>
+                  {setup ? (
+                    <Text style={styles.cardMeta} numberOfLines={2}>
+                      {setup}
+                    </Text>
+                  ) : null}
                   {meta ? (
                     <Text style={styles.cardMeta} numberOfLines={1}>
                       {meta}

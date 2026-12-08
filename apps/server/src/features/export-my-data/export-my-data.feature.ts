@@ -102,16 +102,30 @@ export const ExportMyDataFeatureOutputSchema = z.object({
             club: ClubRefSchema,
             entryDate: z.iso.date(),
             body: z.string(),
-            // «Сработало» / «Ошибка» / «Попробовать»; null = untyped.
+            // «Сработало» / «Ошибка» / «Попробовать» / «Специфика»; null = untyped.
             kind: z.string().nullable(),
             // The plan (position) and step the note was attached to.
             planTitle: z.string().nullable(),
             planItemTitle: z.string().nullable(),
+            // A «Специфика»: its start, the member's goal, the partner's goal.
+            gameStart: z.string().nullable(),
+            gameMyGoal: z.string().nullable(),
+            gameTheirGoal: z.string().nullable(),
             // Chosen as the focus for a training, and how its check went.
             focusedAt: z.iso.datetime().nullable(),
             checkedAt: z.iso.datetime().nullable(),
             checkResult: z.string().nullable(),
             checkNote: z.string().nullable(),
+            // Every check, oldest first (a game's with its score).
+            checks: z.array(
+                z.object({
+                    checkedAt: z.iso.datetime(),
+                    result: z.string(),
+                    wins: z.number().int().nullable(),
+                    rounds: z.number().int().nullable(),
+                    note: z.string().nullable(),
+                }),
+            ),
             createdAt: z.iso.datetime(),
         }),
     ),

@@ -26,7 +26,8 @@ export class ListMyStudyPlansHandler
         const [plans, situated] = await Promise.all([
             this.prisma.studyPlan.findMany({
                 where: { userId, workspaceId },
-                orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+                // «Основа» first, then latest activity.
+                orderBy: [{ isCore: 'desc' }, { updatedAt: 'desc' }, { id: 'asc' }],
                 include: {
                     _count: { select: { items: true } },
                     items: {
@@ -63,6 +64,7 @@ export class ListMyStudyPlansHandler
                     title: plan.title,
                     description: plan.description,
                     itemCount: plan._count.items,
+                    isCore: plan.isCore,
                     branches: [...(branches.get(plan.id) ?? [])],
                     coverUrl:
                         first && watchable.has(first.id) ? first.thumbnailUrl : null,

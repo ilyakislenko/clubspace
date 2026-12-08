@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
-import { PrismaService } from '../../infrastructure/prisma'
+import { Prisma, PrismaService } from '../../infrastructure/prisma'
 import { BadRequestError, NotFoundError } from '../../shared/errors/shared.errors'
+import { RECENT_CHECKS, winRate } from './training-journal-utils'
 
-// What a note is: «Сработало» / «Ошибка» / «Попробовать».
-export const JOURNAL_KINDS = ['worked', 'mistake', 'try'] as const
+// What a note is: «Сработало» / «Ошибка» / «Попробовать» / «Специфика» (a
+// positional game: a start, my goal, their goal, played for a score).
+export const JOURNAL_KINDS = ['worked', 'mistake', 'try', 'game'] as const
 export const JournalKindSchema = z.enum(JOURNAL_KINDS)
 export type JournalKind = z.infer<typeof JournalKindSchema>
 
@@ -23,22 +25,42 @@ export const JournalEntrySchema = z.object({
     planTitle: z.string().nullable(),
     planItemId: z.string().uuid().nullable(),
     planItemTitle: z.string().nullable(),
+    // A «Специфика»: where it starts, my goal, the partner's goal.
+    gameStart: z.string().nullable(),
+    gameMyGoal: z.string().nullable(),
+    gameTheirGoal: z.string().nullable(),
     // Chosen as the focus for the next training; kept after the check.
     focusedAt: z.iso.datetime().nullable(),
     checkedAt: z.iso.datetime().nullable(),
     checkResult: JournalCheckResultSchema.nullable(),
     checkNote: z.string().nullable(),
+    // The latest checks, newest first (at most 10); a game's carry its score.
+    checks: z.array(
+        z.object({
+            checkedAt: z.iso.datetime(),
+            result: JournalCheckResultSchema,
+            wins: z.number().int().nullable(),
+            rounds: z.number().int().nullable(),
+        }),
+    ),
+    // Rounds won of rounds played over every scored check (0..1); null = none.
+    winRate: z.number().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
 })
 
 export type JournalEntryDto = z.infer<typeof JournalEntrySchema>
 
-/** What every read of an entry includes, for the plan and step titles. */
+/** What every read of an entry includes: plan and step titles, every check. */
 export const journalEntryInclude = {
     plan: { select: { title: true } },
     planItem: { select: { title: true } },
-} as const
+    // All of them: the win rate counts every scored check (one a training).
+    checks: {
+        orderBy: [{ checkedAt: 'desc' }, { id: 'asc' }],
+        select: { checkedAt: true, result: true, wins: true, rounds: true },
+    },
+} satisfies Prisma.TrainingJournalEntryInclude
 
 type EntryRow = {
     id: string
@@ -47,6 +69,9 @@ type EntryRow = {
     kind: string | null
     planId: string | null
     planItemId: string | null
+    gameStart: string | null
+    gameMyGoal: string | null
+    gameTheirGoal: string | null
     focusedAt: Date | null
     checkedAt: Date | null
     checkResult: string | null
@@ -55,6 +80,7 @@ type EntryRow = {
     updatedAt: Date
     plan: { title: string } | null
     planItem: { title: string } | null
+    checks: { checkedAt: Date; result: string; wins: number | null; rounds: number | null }[]
 }
 
 export const serializeEntry = (e: EntryRow): JournalEntryDto => ({
@@ -66,11 +92,21 @@ export const serializeEntry = (e: EntryRow): JournalEntryDto => ({
     planTitle: e.plan?.title ?? null,
     planItemId: e.planItemId,
     planItemTitle: e.planItem?.title ?? null,
+    gameStart: e.gameStart,
+    gameMyGoal: e.gameMyGoal,
+    gameTheirGoal: e.gameTheirGoal,
     focusedAt: e.focusedAt?.toISOString() ?? null,
     checkedAt: e.checkedAt?.toISOString() ?? null,
     checkResult:
         (e.checkResult as JournalEntryDto['checkResult'] | null) ?? null,
     checkNote: e.checkNote,
+    checks: e.checks.slice(0, RECENT_CHECKS).map((c) => ({
+        checkedAt: c.checkedAt.toISOString(),
+        result: c.result as JournalCheckResult,
+        wins: c.wins,
+        rounds: c.rounds,
+    })),
+    winRate: winRate(e.checks),
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
 })
@@ -80,6 +116,29 @@ export const JournalLinkFields = {
     kind: JournalKindSchema.nullable().optional(),
     planId: z.string().uuid().nullable().optional(),
     planItemId: z.string().uuid().nullable().optional(),
+}
+
+const GameFieldSchema = z.string().trim().max(200).nullable().optional()
+/** A «Специфика»'s fields (empty or null clears). */
+export const JournalGameFields = {
+    gameStart: GameFieldSchema,
+    gameMyGoal: GameFieldSchema,
+    gameTheirGoal: GameFieldSchema,
+}
+
+/** A game field as stored: trimmed, empty = null. */
+export const gameField = (value: string | null | undefined): string | null =>
+    value?.trim() || null
+
+/** A «Специфика» needs where it starts and what the member plays for. */
+export function assertGameFields(
+    kind: string | null,
+    gameStart: string | null,
+    gameMyGoal: string | null,
+): void {
+    if (kind === 'game' && (!gameStart || !gameMyGoal)) {
+        throw new BadRequestError({ message: 'Для специфики нужны старт и моя цель' })
+    }
 }
 
 /**
