@@ -18,7 +18,7 @@ import {
   clearJournalFocus,
   createJournalEntry,
   deleteJournalEntry,
-  getJournalFocus,
+  getJournalFocuses,
   getJournalSummary,
   getMyJournal,
   setJournalFocus,
@@ -47,7 +47,7 @@ import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { useKeepFocusedInputVisible } from "../../shared/use-keep-focused-input-visible"
 import { useVocabulary } from "../../shared/use-vocabulary"
 import { planChanged } from "../study-plans/plan-store"
-import { FocusCard } from "./FocusCard"
+import { FocusPanel } from "./FocusPanel"
 import {
   entryMetaLine,
   fmtJournalDate,
@@ -108,7 +108,8 @@ export function JournalScreen({ route, navigation }: Props) {
 
   const [entries, setEntries] = useState<JournalEntry[] | null>(null)
   const [kindFilter, setKindFilter] = useState<JournalKind | null>(null)
-  const [focus, setFocus] = useState<JournalEntry | null>(null)
+  // Newest first: unchecked focuses and those checked within the last day.
+  const [focuses, setFocuses] = useState<JournalEntry[]>([])
   const [summary, setSummary] = useState<JournalSummary | null>(null)
   const [body, setBody] = useState("")
   const [kind, setKind] = useState<JournalKind | null>(null)
@@ -155,11 +156,11 @@ export function JournalScreen({ route, navigation }: Props) {
   // The week isn't shown in a plan's notes.
   const loadAside = useCallback(async () => {
     if (!workspaceId) return
-    const [nextFocus, nextSummary] = await Promise.all([
-      getJournalFocus({ workspaceId }).catch(() => undefined),
+    const [nextFocuses, nextSummary] = await Promise.all([
+      getJournalFocuses({ workspaceId }).catch(() => undefined),
       filterPlanId ? undefined : getJournalSummary({ workspaceId }).catch(() => undefined),
     ])
-    if (nextFocus !== undefined) setFocus(nextFocus)
+    if (nextFocuses !== undefined) setFocuses(nextFocuses)
     if (nextSummary !== undefined) setSummary(nextSummary)
   }, [workspaceId, filterPlanId])
 
@@ -295,8 +296,9 @@ export function JournalScreen({ route, navigation }: Props) {
   const makeFocus = async (entryId: string) => {
     if (!workspaceId) return
     try {
-      setFocus(await setJournalFocus({ workspaceId, entryId }))
-      showToast("Фокус выбран")
+      const added = await setJournalFocus({ workspaceId, entryId })
+      setFocuses((list) => [added, ...list.filter((f) => f.id !== added.id)])
+      showToast("Добавлено в фокус")
     } catch (err) {
       showToast(errorMessage(err, "Не удалось сделать фокусом"), "error")
     }
@@ -304,25 +306,25 @@ export function JournalScreen({ route, navigation }: Props) {
 
   const dropFocus = async (entry: JournalEntry) => {
     if (!workspaceId) return
-    const prev = focus
-    setFocus(null)
+    const prev = focuses
+    setFocuses((list) => list.filter((f) => f.id !== entry.id))
     try {
       await clearJournalFocus({ workspaceId, entryId: entry.id })
     } catch (err) {
-      setFocus(prev)
+      setFocuses(prev)
       showToast(errorMessage(err, "Не удалось снять фокус"), "error")
     }
   }
 
   // Throws on failure: the check sheet keeps the answer and says so.
-  const check = async (result: JournalCheckResult, note: string) => {
-    if (!workspaceId || !focus) return
+  const check = async (entry: JournalEntry, result: JournalCheckResult, note: string) => {
+    if (!workspaceId) return
     const updated = await checkJournalFocus({
       workspaceId,
-      entryId: focus.id,
+      entryId: entry.id,
       data: { result, ...(note ? { note } : {}) },
     })
-    setFocus(updated)
+    setFocuses((list) => list.map((f) => (f.id === updated.id ? updated : f)))
     void loadAside()
   }
 
@@ -334,8 +336,8 @@ export function JournalScreen({ route, navigation }: Props) {
 
   if (!workspace || !workspaceId) return null
 
-  // The focus still to train on (a checked one only shows its answer).
-  const liveFocusId = focus && !focus.checkedAt ? focus.id : null
+  // The focuses still to train on (a checked one only shows its answer).
+  const liveFocusIds = new Set(focuses.flatMap((f) => (f.checkedAt ? [] : [f.id])))
   const showKindFilter = kindFilter !== null || !!entries?.some((e) => e.kind)
   const composerOpen = !!body.trim() || kind !== null || position !== null
 
@@ -371,11 +373,11 @@ export function JournalScreen({ route, navigation }: Props) {
             <Text style={styles.subtitle}>
               Личные заметки после {vocabulary.session.genPl} — видны только вам.
             </Text>
-            {focus ? (
-              <FocusCard
-                focus={focus}
+            {focuses.length > 0 ? (
+              <FocusPanel
+                focuses={focuses}
                 onCheck={check}
-                onClear={() => void dropFocus(focus)}
+                onClear={(entry) => void dropFocus(entry)}
               />
             ) : null}
           </>
@@ -427,8 +429,9 @@ export function JournalScreen({ route, navigation }: Props) {
         {!planFilter && summary && summary.total > 0 ? (
           <WeekSummary
             summary={summary}
-            focusId={liveFocusId}
-            showLastCheck={!focus?.checkedAt}
+            focusIds={liveFocusIds}
+            // The panel already shows a check made within the last day.
+            showLastCheck={!focuses.some((f) => f.id === summary.lastCheck?.entryId)}
             onFocus={(id) => void makeFocus(id)}
           />
         ) : null}
@@ -526,7 +529,7 @@ export function JournalScreen({ route, navigation }: Props) {
                 )
               }
               const meta = entryMetaLine(entry)
-              const focused = entry.id === liveFocusId
+              const focused = liveFocusIds.has(entry.id)
               return (
                 <View key={entry.id} style={styles.card}>
                   <View style={styles.cardHead}>
@@ -567,7 +570,7 @@ export function JournalScreen({ route, navigation }: Props) {
 
       {menu.mounted && menuFor ? (
         <Sheet title="Запись" {...menu.sheetProps}>
-          {menuFor.id === liveFocusId ? (
+          {liveFocusIds.has(menuFor.id) ? (
             <MenuRow
               icon="flag-outline"
               label="Снять фокус"

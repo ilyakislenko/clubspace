@@ -26,6 +26,14 @@ export type Release = {
  */
 export const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-08-3",
+    date: "2026-12-08",
+    items: [
+      (w) =>
+        `Дневник: в фокус на ${w.session.acc} можно взять сразу несколько записей — каждую отмечайте отдельно.`,
+    ],
+  },
+  {
     id: "2026-12-08-2",
     date: "2026-12-08",
     items: [

@@ -7025,6 +7025,27 @@ export type ListJournalOutputOutput = {
 };
 
 export type GetJournalFocusOutputOutput = {
+    focuses: Array<{
+        id: string;
+        entryDate: string;
+        body: string;
+        kind: 'worked' | 'mistake' | 'try' | null;
+        planId: string | null;
+        planTitle: string | null;
+        planItemId: string | null;
+        planItemTitle: string | null;
+        focusedAt: string | null;
+        checkedAt: string | null;
+        checkResult: 'yes' | 'partly' | 'no' | null;
+        checkNote: string | null;
+        createdAt: string;
+        updatedAt: string;
+    }>;
+    /**
+     * Deprecated: the newest of `focuses` (null when none), kept for app versions with a single focus. Use `focuses`.
+     *
+     * @deprecated
+     */
     focus: {
         id: string;
         entryDate: string;

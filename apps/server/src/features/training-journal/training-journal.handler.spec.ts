@@ -95,8 +95,15 @@ const matches = (value: unknown, cond: Cond): boolean => {
 // An in-memory journal for the calls these handlers make, so the specs check
 // what ends up stored rather than the literal queries.
 const build = (rows: Row[] = []) => {
-    const where = (w: Record<string, Cond>) => (r: Row) =>
-        Object.entries(w).every(([k, c]) => matches(r[k as keyof Row], c))
+    // Plain fields, plus `OR` (any of its conditions).
+    const where =
+        (w: Record<string, Cond>) =>
+        (r: Row): boolean =>
+            Object.entries(w).every(([k, c]) =>
+                k === 'OR'
+                    ? (c as Record<string, Cond>[]).some((sub) => where(sub)(r))
+                    : matches(r[k as keyof Row], c),
+            )
     const withTitles = (r: Row) => ({
         ...r,
         plan: PLANS.find((p) => p.id === r.planId) ?? null,
@@ -107,6 +114,12 @@ const build = (rows: Row[] = []) => {
     let seq = 0
     const db = {
         trainingJournalEntry: {
+            findMany: jest.fn(async (args: { where: Record<string, Cond> }) =>
+                rows
+                    .filter(where(args.where))
+                    .sort(byFocusDesc)
+                    .map(withTitles),
+            ),
             findFirst: jest.fn(
                 async (args: { where: Record<string, Cond>; orderBy?: unknown }) => {
                     const hits = rows.filter(where(args.where))
@@ -166,11 +179,7 @@ const build = (rows: Row[] = []) => {
             ),
         },
     }
-    const prisma = {
-        ...db,
-        // An interactive transaction runs on the same in-memory journal.
-        $transaction: jest.fn(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db)),
-    }
+    const prisma = db
     return { prisma, rows }
 }
 
@@ -395,61 +404,87 @@ describe('listJournal', () => {
 describe('journal focus', () => {
     const at = (h: number) => new Date(Date.UTC(2026, 6, 20, h))
 
-    it('makes the entry the single unchecked focus; checked ones keep their history', async () => {
+    it('adds a focus and keeps the others, checked or not', async () => {
         const d = build([
-            row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
-            row({ id: 'prev', focusedAt: at(3) }),
-            row({ id: 'e1', checkedAt: at(0), checkResult: 'no', checkNote: 'n' }),
-            row({ id: 'theirs', userId: 'u2', focusedAt: at(3) }),
+            row({ id: 'a', focusedAt: at(1) }),
+            row({ id: 'b', focusedAt: at(2) }),
+            row({ id: 'c', focusedAt: at(3) }),
+            row({ id: 'old', focusedAt: at(0), checkedAt: at(1), checkResult: 'yes' }),
+            row({ id: 'e1' }),
         ])
         const out = await focus(d, 'e1')
-        const byId = new Map(d.rows.map((r) => [r.id, r]))
-        expect(byId.get('prev')!.focusedAt).toBeNull()
-        expect(byId.get('old')!.focusedAt).toEqual(at(1))
-        expect(byId.get('theirs')!.focusedAt).toEqual(at(3))
-        expect(out).toMatchObject({
-            id: 'e1',
-            checkedAt: null,
-            checkResult: null,
-            checkNote: null,
-        })
+        expect(out).toMatchObject({ id: 'e1', checkedAt: null, checkResult: null })
         expect(out.focusedAt).not.toBeNull()
-        const unchecked = d.rows.filter((r) => r.userId === 'u1' && r.focusedAt && !r.checkedAt)
-        expect(unchecked.map((r) => r.id)).toEqual(['e1'])
-        expect((await current(d)).focus?.id).toBe('e1')
+        const focused = d.rows.filter((r) => r.focusedAt).map((r) => r.id)
+        expect(focused).toEqual(['a', 'b', 'c', 'old', 'e1'])
+        expect(d.rows[3].checkResult).toBe('yes')
     })
 
-    it('404s someone else’s entry and leaves the current focus alone', async () => {
+    it('re-focusing an unchecked focus changes nothing', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3) })])
+        const out = await focus(d, 'e1')
+        expect(out.focusedAt).toBe(at(3).toISOString())
+        expect(d.prisma.trainingJournalEntry.update).not.toHaveBeenCalled()
+    })
+
+    it('re-focusing a checked focus starts it over', async () => {
+        const d = build([
+            row({ id: 'e1', focusedAt: at(1), checkedAt: at(2), checkResult: 'no', checkNote: 'n' }),
+        ])
+        const out = await focus(d, 'e1')
+        expect(out).toMatchObject({ checkedAt: null, checkResult: null, checkNote: null })
+        expect(d.rows[0].focusedAt!.getTime()).toBeGreaterThan(at(1).getTime())
+    })
+
+    it('404s someone else’s entry and leaves the focuses alone', async () => {
         const d = build([row({ id: 'mine', focusedAt: at(3) }), row({ id: 'e1', userId: 'u2' })])
         await expect(focus(d, 'e1')).rejects.toBeInstanceOf(NotFoundError)
         await expect(unfocus(d, 'e1')).rejects.toBeInstanceOf(NotFoundError)
+        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(NotFoundError)
         expect(d.rows[0].focusedAt).toEqual(at(3))
+        expect(d.rows[1].focusedAt).toBeNull()
     })
 
-    it('reads no focus when none was chosen', async () => {
-        await expect(current(build([row()]))).resolves.toEqual({ focus: null })
-    })
-
-    it('keeps a checked focus current until another is chosen', async () => {
+    it('«Снять фокус» clears only that note; its check result stays', async () => {
         const d = build([
             row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
-        ])
-        expect((await current(d)).focus).toMatchObject({ id: 'old', checkResult: 'yes' })
-    })
-
-    it('«Снять фокус» leaves no focus, not even an earlier checked one', async () => {
-        const d = build([
-            row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
+            row({ id: 'other', focusedAt: at(2) }),
             row({ id: 'e1', focusedAt: at(3), checkedAt: at(4), checkResult: 'partly' }),
         ])
         const out = await unfocus(d, 'e1')
         expect(out).toMatchObject({ id: 'e1', focusedAt: null, checkResult: 'partly' })
-        await expect(current(d)).resolves.toEqual({ focus: null })
-        expect(d.rows[0].checkResult).toBe('yes')
+        expect(d.rows[0].focusedAt).toEqual(at(1))
+        expect(d.rows[1].focusedAt).toEqual(at(2))
     })
 
-    it('checks the current focus with a trimmed note; focusedAt stays', async () => {
-        const d = build([row({ id: 'e1', focusedAt: at(3) })])
+    describe('reading the focuses', () => {
+        beforeEach(() => {
+            jest.useFakeTimers().setSystemTime(new Date('2026-07-21T12:00:00Z'))
+        })
+        afterEach(() => jest.useRealTimers())
+
+        it('lists unchecked focuses and those checked in the last 24 h, newest first', async () => {
+            const d = build([
+                row({ id: 'stale', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
+                row({ id: 'recent', focusedAt: at(3), checkedAt: new Date('2026-07-20T13:00:00Z') }),
+                row({ id: 'open-old', focusedAt: at(0) }),
+                row({ id: 'open-new', focusedAt: at(5) }),
+                row({ id: 'plain' }),
+                row({ id: 'theirs', userId: 'u2', focusedAt: at(6) }),
+            ])
+            const out = await current(d)
+            expect(out.focuses.map((e) => e.id)).toEqual(['open-new', 'recent', 'open-old'])
+            // Deprecated single focus = the newest, for installed apps.
+            expect(out.focus?.id).toBe('open-new')
+        })
+
+        it('reads no focuses when none was chosen', async () => {
+            await expect(current(build([row()]))).resolves.toEqual({ focuses: [], focus: null })
+        })
+    })
+
+    it('checks a focus with a trimmed note; focusedAt and the other focuses stay', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3) }), row({ id: 'e2', focusedAt: at(4) })])
         const out = await check(d, 'e1', { result: 'partly', note: '  half way  ' })
         expect(out).toMatchObject({
             checkResult: 'partly',
@@ -457,6 +492,7 @@ describe('journal focus', () => {
             focusedAt: at(3).toISOString(),
         })
         expect(out.checkedAt).not.toBeNull()
+        expect(d.rows[1].checkedAt).toBeNull()
     })
 
     it('stores no note for an empty one', async () => {
@@ -465,66 +501,27 @@ describe('journal focus', () => {
         expect(d.rows[0]).toMatchObject({ checkResult: 'yes', checkNote: null })
     })
 
-    it('refuses to check an entry that is not the current focus (409)', async () => {
+    it('refuses (409) to check a note not in focus or already checked', async () => {
         const d = build([
-            row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
-            row({ id: 'e1', focusedAt: at(3) }),
             row({ id: 'plain' }),
+            row({ id: 'done', focusedAt: at(3), checkedAt: at(4), checkResult: 'no' }),
         ])
         await expect(check(d, 'plain', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
-        await expect(check(d, 'old', { result: 'no' })).rejects.toBeInstanceOf(ConflictError)
-        expect(d.rows[0].checkResult).toBe('yes')
-        expect(d.rows[2].checkedAt).toBeNull()
-    })
-
-    it('404s checking someone else’s entry', async () => {
-        const d = build([row({ id: 'e1', userId: 'u2', focusedAt: at(3) })])
-        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(NotFoundError)
+        await expect(check(d, 'done', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
         expect(d.rows[0].checkedAt).toBeNull()
+        expect(d.rows[1].checkResult).toBe('no')
     })
 
-    it('refuses to check a focus checked meanwhile (409), keeping the first answer', async () => {
+    it('refuses (409) a focus dropped meanwhile on another device', async () => {
         const d = build([row({ id: 'e1', focusedAt: at(3) })])
-        // Another device checks between this request's read and its write.
-        d.prisma.trainingJournalEntry.updateMany.mockImplementationOnce(async () => {
-            Object.assign(d.rows[0], { checkedAt: at(4), checkResult: 'no' })
-            return { count: 0 }
+        // «Снять фокус» lands between this request's read and its write.
+        d.prisma.trainingJournalEntry.findFirst.mockImplementationOnce(async () => {
+            const own = { id: 'e1', focusedAt: at(3), checkedAt: null }
+            d.rows[0].focusedAt = null
+            return own
         })
         await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
-        expect(d.rows[0].checkResult).toBe('no')
-    })
-
-    it('refuses to check an already checked focus again (409)', async () => {
-        const d = build([row({ id: 'e1', focusedAt: at(3), checkedAt: at(4), checkResult: 'no' })])
-        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
-        expect(d.rows[0].checkResult).toBe('no')
-    })
-
-    it('sets the focus in a Serializable transaction', async () => {
-        const d = build([row()])
-        await focus(d, 'e1')
-        expect(d.prisma.$transaction.mock.calls[0][1]).toEqual({ isolationLevel: 'Serializable' })
-    })
-
-    it('retries a set that lost a serialization conflict once', async () => {
-        const d = build([row({ id: 'prev', focusedAt: at(3) }), row()])
-        d.prisma.$transaction.mockRejectedValueOnce({ code: 'P2034' })
-        const out = await focus(d, 'e1')
-        expect(out.id).toBe('e1')
-        expect(d.prisma.$transaction).toHaveBeenCalledTimes(2)
-        expect(d.rows[0].focusedAt).toBeNull()
-    })
-
-    it('refuses (409) when the set loses twice, and passes other errors through', async () => {
-        const d = build([row()])
-        d.prisma.$transaction
-            .mockRejectedValueOnce({ code: 'P2034' })
-            .mockRejectedValueOnce({ code: 'P2034' })
-        await expect(focus(d, 'e1')).rejects.toBeInstanceOf(ConflictError)
-        expect(d.rows[0].focusedAt).toBeNull()
-        const boom = new Error('db down')
-        d.prisma.$transaction.mockRejectedValueOnce(boom)
-        await expect(focus(d, 'e1')).rejects.toBe(boom)
+        expect(d.rows[0].checkedAt).toBeNull()
     })
 })
 
