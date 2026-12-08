@@ -1579,6 +1579,130 @@ export type UpdateVideoReviewCommentInput = {
     } | null;
 };
 
+export type ListMyReviewClipsOutputOutput = {
+    items: Array<{
+        id: string;
+        title: string;
+        status: 'uploading' | 'processing' | 'ready' | 'failed';
+        duration: number | null;
+        thumbnailUrl: string | null;
+        errorMessage: string | null;
+        notesCount: number;
+        createdAt: string;
+    }>;
+};
+
+export type CreateMyReviewClipInput = {
+    title: string;
+    contentType: string;
+    sizeBytes: number;
+    durationSec?: number;
+};
+
+export type CreateMyReviewClipOutputOutput = {
+    clip: {
+        id: string;
+        title: string;
+        status: 'uploading' | 'processing' | 'ready' | 'failed';
+        duration: number | null;
+        thumbnailUrl: string | null;
+        errorMessage: string | null;
+        notesCount: number;
+        createdAt: string;
+    };
+    upload: {
+        url: string;
+        method: 'PUT';
+    };
+};
+
+export type CompleteMyReviewClipUploadOutputOutput = {
+    id: string;
+    title: string;
+    status: 'uploading' | 'processing' | 'ready' | 'failed';
+    duration: number | null;
+    thumbnailUrl: string | null;
+    errorMessage: string | null;
+    notesCount: number;
+    createdAt: string;
+};
+
+export type GetMyReviewClipOutputOutput = {
+    id: string;
+    title: string;
+    status: 'uploading' | 'processing' | 'ready' | 'failed';
+    duration: number | null;
+    thumbnailUrl: string | null;
+    errorMessage: string | null;
+    notesCount: number;
+    createdAt: string;
+    notes: Array<{
+        id: string;
+        atSec: number;
+        endSec: number | null;
+        text: string;
+        kind: 'worked' | 'mistake' | 'try' | 'game' | null;
+        planId: string | null;
+        planTitle: string | null;
+        stepId: string | null;
+        stepTitle: string | null;
+        journalEntryId: string | null;
+        createdAt: string;
+        updatedAt: string;
+    }>;
+};
+
+export type GetMyReviewClipPlaybackOutputOutput = {
+    hlsUrl: string;
+};
+
+export type DeleteMyReviewClipOutputOutput = {
+    status: 'deleted';
+};
+
+export type AddMyReviewNoteInput = {
+    atSec: number;
+    endSec?: number | null;
+    text: string;
+    kind?: 'worked' | 'mistake' | 'try' | 'game' | null;
+    planId?: string | null;
+    stepId?: string | null;
+};
+
+export type MyReviewNoteOutputOutput = {
+    id: string;
+    title: string;
+    status: 'uploading' | 'processing' | 'ready' | 'failed';
+    duration: number | null;
+    thumbnailUrl: string | null;
+    errorMessage: string | null;
+    notesCount: number;
+    createdAt: string;
+    notes: Array<{
+        id: string;
+        atSec: number;
+        endSec: number | null;
+        text: string;
+        kind: 'worked' | 'mistake' | 'try' | 'game' | null;
+        planId: string | null;
+        planTitle: string | null;
+        stepId: string | null;
+        stepTitle: string | null;
+        journalEntryId: string | null;
+        createdAt: string;
+        updatedAt: string;
+    }>;
+};
+
+export type UpdateMyReviewNoteInput = {
+    atSec?: number;
+    endSec?: number | null;
+    text?: string;
+    kind?: 'worked' | 'mistake' | 'try' | 'game' | null;
+    planId?: string | null;
+    stepId?: string | null;
+};
+
 export type GetVideoPlaybackOutputOutput = {
     hlsUrl: string;
 };
@@ -14066,6 +14190,167 @@ export type GetReviewClipManifestData = {
 export type GetReviewClipManifestResponses = {
     200: unknown;
 };
+
+export type ListMyReviewClipsData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips';
+};
+
+export type ListMyReviewClipsResponses = {
+    default: ListMyReviewClipsOutputOutput;
+};
+
+export type ListMyReviewClipsResponse = ListMyReviewClipsResponses[keyof ListMyReviewClipsResponses];
+
+export type CreateMyReviewClipData = {
+    body: CreateMyReviewClipInput;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips';
+};
+
+export type CreateMyReviewClipResponses = {
+    default: CreateMyReviewClipOutputOutput;
+};
+
+export type CreateMyReviewClipResponse = CreateMyReviewClipResponses[keyof CreateMyReviewClipResponses];
+
+export type CompleteMyReviewClipUploadData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        clipId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}/complete';
+};
+
+export type CompleteMyReviewClipUploadResponses = {
+    default: CompleteMyReviewClipUploadOutputOutput;
+};
+
+export type CompleteMyReviewClipUploadResponse = CompleteMyReviewClipUploadResponses[keyof CompleteMyReviewClipUploadResponses];
+
+export type DeleteMyReviewClipData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        clipId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}';
+};
+
+export type DeleteMyReviewClipResponses = {
+    default: DeleteMyReviewClipOutputOutput;
+};
+
+export type DeleteMyReviewClipResponse = DeleteMyReviewClipResponses[keyof DeleteMyReviewClipResponses];
+
+export type GetMyReviewClipData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        clipId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}';
+};
+
+export type GetMyReviewClipResponses = {
+    default: GetMyReviewClipOutputOutput;
+};
+
+export type GetMyReviewClipResponse = GetMyReviewClipResponses[keyof GetMyReviewClipResponses];
+
+export type GetMyReviewClipPlaybackData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        clipId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}/playback';
+};
+
+export type GetMyReviewClipPlaybackResponses = {
+    default: GetMyReviewClipPlaybackOutputOutput;
+};
+
+export type GetMyReviewClipPlaybackResponse = GetMyReviewClipPlaybackResponses[keyof GetMyReviewClipPlaybackResponses];
+
+export type AddMyReviewNoteData = {
+    body: AddMyReviewNoteInput;
+    path: {
+        workspaceId: string;
+        clipId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}/notes';
+};
+
+export type AddMyReviewNoteResponses = {
+    default: MyReviewNoteOutputOutput;
+};
+
+export type AddMyReviewNoteResponse = AddMyReviewNoteResponses[keyof AddMyReviewNoteResponses];
+
+export type DeleteMyReviewNoteData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        clipId: string;
+        noteId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}/notes/{noteId}';
+};
+
+export type DeleteMyReviewNoteResponses = {
+    default: MyReviewNoteOutputOutput;
+};
+
+export type DeleteMyReviewNoteResponse = DeleteMyReviewNoteResponses[keyof DeleteMyReviewNoteResponses];
+
+export type UpdateMyReviewNoteData = {
+    body: UpdateMyReviewNoteInput;
+    path: {
+        workspaceId: string;
+        clipId: string;
+        noteId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}/notes/{noteId}';
+};
+
+export type UpdateMyReviewNoteResponses = {
+    default: MyReviewNoteOutputOutput;
+};
+
+export type UpdateMyReviewNoteResponse = UpdateMyReviewNoteResponses[keyof UpdateMyReviewNoteResponses];
+
+export type AddMyReviewNoteToJournalData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        clipId: string;
+        noteId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/review-clips/{clipId}/notes/{noteId}/to-journal';
+};
+
+export type AddMyReviewNoteToJournalResponses = {
+    default: MyReviewNoteOutputOutput;
+};
+
+export type AddMyReviewNoteToJournalResponse = AddMyReviewNoteToJournalResponses[keyof AddMyReviewNoteToJournalResponses];
 
 export type GetPlaybackData = {
     body?: never;

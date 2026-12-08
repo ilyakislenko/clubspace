@@ -58,6 +58,8 @@ export class ReviewClipManifestController {
                 ownerUserId: true,
                 hlsBucket: true,
                 hlsMasterKey: true,
+                // None on a personal clip: only its member watches it.
+                request: { select: { id: true } },
             },
         })
         if (!clip || !clip.hlsMasterKey) {

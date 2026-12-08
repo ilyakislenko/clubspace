@@ -6305,6 +6305,134 @@ export const UpdateVideoInputSchema = {
     ]
 } as const;
 
+export const UpdateMyReviewNoteInputSchema = {
+    type: 'object',
+    properties: {
+        atSec: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 9007199254740991
+        },
+        endSec: {
+            type: 'integer',
+            minimum: -9007199254740991,
+            maximum: 9007199254740991,
+            nullable: true
+        },
+        text: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 2000
+        },
+        kind: {
+            type: 'string',
+            enum: [
+                'worked',
+                'mistake',
+                'try',
+                'game',
+                null
+            ],
+            nullable: true
+        },
+        planId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        },
+        stepId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        }
+    }
+} as const;
+
+export const AddMyReviewNoteInputSchema = {
+    type: 'object',
+    properties: {
+        atSec: {
+            type: 'integer',
+            minimum: 0,
+            maximum: 9007199254740991
+        },
+        endSec: {
+            type: 'integer',
+            minimum: -9007199254740991,
+            maximum: 9007199254740991,
+            default: null,
+            nullable: true
+        },
+        text: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 2000
+        },
+        kind: {
+            type: 'string',
+            enum: [
+                'worked',
+                'mistake',
+                'try',
+                'game',
+                null
+            ],
+            default: null,
+            nullable: true
+        },
+        planId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            default: null,
+            nullable: true
+        },
+        stepId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            default: null,
+            nullable: true
+        }
+    },
+    required: [
+        'atSec',
+        'text'
+    ]
+} as const;
+
+export const CreateMyReviewClipInputSchema = {
+    type: 'object',
+    properties: {
+        title: {
+            type: 'string',
+            minLength: 1,
+            maxLength: 200
+        },
+        contentType: {
+            type: 'string',
+            pattern: '^video\\/[a-z0-9.+-]+$'
+        },
+        sizeBytes: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 524288000
+        },
+        durationSec: {
+            type: 'number',
+            minimum: 0,
+            maximum: 600
+        }
+    },
+    required: [
+        'title',
+        'contentType',
+        'sizeBytes'
+    ]
+} as const;
+
 export const UpdateVideoReviewCommentInputSchema = {
     type: 'object',
     properties: {

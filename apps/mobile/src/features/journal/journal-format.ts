@@ -1,5 +1,9 @@
 import type { JournalCheckResult, JournalEntry, JournalKind } from "../../shared/api/journal"
 
+// An open journal reloads on invalidateResource(JOURNAL_RESOURCE, workspaceId)
+// — e.g. after a clip note went to the journal from another screen.
+export const JOURNAL_RESOURCE = "journal"
+
 /** A training day (`yyyy-mm-dd`) as «20 июля 2026 г.». */
 export const fmtJournalDate = (ymd: string): string =>
   new Date(`${ymd}T00:00:00Z`).toLocaleDateString("ru-RU", {

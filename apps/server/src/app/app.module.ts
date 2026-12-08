@@ -794,6 +794,21 @@ import {
     DeleteVideoReviewCommentHandler,
     UpdateVideoReviewCommentHandler,
 } from '../features/video-reviews/video-review-comment.handler'
+import { MyReviewClipsController } from '../features/video-reviews/my-review-clips.controller'
+import { CreateMyReviewClipHandler } from '../features/video-reviews/create-my-review-clip.handler'
+import { CompleteMyReviewClipUploadHandler } from '../features/video-reviews/complete-my-review-clip-upload.handler'
+import { ListMyReviewClipsHandler } from '../features/video-reviews/list-my-review-clips.handler'
+import {
+    GetMyReviewClipHandler,
+    GetMyReviewClipPlaybackHandler,
+} from '../features/video-reviews/get-my-review-clip.handler'
+import { DeleteMyReviewClipHandler } from '../features/video-reviews/delete-my-review-clip.handler'
+import {
+    AddMyReviewNoteHandler,
+    AddMyReviewNoteToJournalHandler,
+    DeleteMyReviewNoteHandler,
+    UpdateMyReviewNoteHandler,
+} from '../features/video-reviews/my-review-note.handler'
 import { ListCategoriesController } from '../features/list-categories/list-categories.controller'
 import { ListCategoriesHandler } from '../features/list-categories/list-categories.handler'
 import { ListTagsController } from '../features/list-tags/list-tags.controller'
@@ -937,6 +952,7 @@ const controllers: ModuleMetadata['controllers'] = [
     MyVideoReviewsController,
     VideoReviewsController,
     ReviewClipManifestController,
+    MyReviewClipsController,
     GetVideoPlaybackController,
     GetOfflineManifestController,
     GetOfflineDownloadController,
@@ -1171,6 +1187,16 @@ const handlers: ModuleMetadata['providers'] = [
     AddVideoReviewCommentHandler,
     UpdateVideoReviewCommentHandler,
     DeleteVideoReviewCommentHandler,
+    CreateMyReviewClipHandler,
+    CompleteMyReviewClipUploadHandler,
+    ListMyReviewClipsHandler,
+    GetMyReviewClipHandler,
+    GetMyReviewClipPlaybackHandler,
+    DeleteMyReviewClipHandler,
+    AddMyReviewNoteHandler,
+    UpdateMyReviewNoteHandler,
+    DeleteMyReviewNoteHandler,
+    AddMyReviewNoteToJournalHandler,
     GetVideoPlaybackHandler,
     GetOfflineManifestHandler,
     GetOfflineDownloadHandler,

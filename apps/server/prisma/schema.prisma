@@ -399,6 +399,7 @@ model User {
   reviewClips             ReviewClip[]
   videoReviewRequests     VideoReviewRequest[]  @relation("VideoReviewMember")
   videoReviewComments     VideoReviewComment[]  @relation("VideoReviewAuthor")
+  reviewNotes             ReviewNote[]
   coachOfGroups           Group[]                  @relation("GroupCoach")
   coachAssignments        GroupCoach[]             @relation("GroupCoaches")
   managedDirections       DirectionManager[]
@@ -1534,6 +1535,8 @@ model StudyPlan {
   publishedAs StudyPlanTemplate? @relation("StudyPlanTemplateSource")
   // The member's journal notes about this plan (TrainingJournalEntry.planId).
   journalEntries TrainingJournalEntry[]
+  // Notes on the member's own sparring clips about this plan (ReviewNote.planId).
+  reviewNotes    ReviewNote[]
 
   @@index([userId, workspaceId, updatedAt])
   @@index([counterPlanId])
@@ -1576,6 +1579,8 @@ model StudyPlanItem {
   comboOf   StudyPlanItem[] @relation("StudyPlanItemCombo")
   // The member's journal notes about this step (TrainingJournalEntry.planItemId).
   journalEntries TrainingJournalEntry[]
+  // Notes on the member's own sparring clips about this step (ReviewNote.stepId).
+  reviewNotes    ReviewNote[]
 
   @@index([planId, position])
   @@index([videoId])
@@ -1654,6 +1659,8 @@ model StudyPlanTemplateItem {
 // The transcode worker processes it from the same queue (job
 // `{ reviewClipId }`); its files live under raw/review/<id>/ and
 // hls/review/<id>/ (thumbnail included) — both private.
+// A clip with no request is the member's own («Мои разборы» in the journal):
+// self-review with their own ReviewNote rows, never seen by staff.
 model ReviewClip {
   id           String    @id @db.Uuid
   workspaceId  String    @db.Uuid
@@ -1669,15 +1676,52 @@ model ReviewClip {
   thumbnailKey String?
   duration     Int?
   sizeBytes    BigInt?
+  // A personal clip's name (a request keeps its own title).
+  title        String?   @db.VarChar(200)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   owner     User                @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
   request   VideoReviewRequest?
+  notes     ReviewNote[]
 
   @@index([ownerUserId])
   @@index([workspaceId])
+}
+
+// The member's own note at a moment of their personal clip («тут поймал
+// свип»): optionally typed like a journal entry and tied to their own plan or
+// step. Read and written only through the member's own routes — staff never
+// see it. «В дневник» copies it into a TrainingJournalEntry (journalEntryId).
+model ReviewNote {
+  id             String   @id @default(uuid()) @db.Uuid
+  clipId         String   @db.Uuid
+  authorUserId   String   @db.Uuid
+  atSec          Int
+  endSec         Int?
+  text           String   @db.Text
+  // 'worked' | 'mistake' | 'try' (the journal's kinds); null = untyped.
+  kind           String?  @db.VarChar(16)
+  // The member's own plan, and the step of it (its plan is always `planId`).
+  planId         String?  @db.Uuid
+  stepId         String?  @db.Uuid
+  // The journal entry made from this note; deleting the entry drops the mark.
+  journalEntryId String?  @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  clip         ReviewClip            @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  author       User                  @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  plan         StudyPlan?            @relation(fields: [planId], references: [id], onDelete: SetNull)
+  step         StudyPlanItem?        @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  journalEntry TrainingJournalEntry? @relation(fields: [journalEntryId], references: [id], onDelete: SetNull)
+
+  @@index([clipId, atSec])
+  @@index([authorUserId])
+  @@index([planId])
+  @@index([stepId])
+  @@index([journalEntryId])
 }
 
 // A member's request for a coach's review of their clip (one clip each).
@@ -3023,6 +3067,9 @@ model TrainingJournalEntry {
   checkNote   String?   @db.Text
   // Every check of this note, the latest also copied above.
   checks      TrainingJournalCheck[]
+
+  // The sparring-clip notes copied into this entry (ReviewNote.journalEntryId).
+  reviewNotes ReviewNote[]
 
   @@index([workspaceId, userId, entryDate])
   @@index([userId, workspaceId, planId])

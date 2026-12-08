@@ -245,15 +245,31 @@ const build = (
                 clips.push(row)
                 return row
             }),
-            findUnique: jest.fn(
-                async ({ where }: { where: { id: string } }) =>
-                    clips.find((c) => c.id === where.id) ?? null,
-            ),
+            findUnique: jest.fn(async ({ where }: { where: { id: string } }) => {
+                const c = clips.find((x) => x.id === where.id)
+                if (!c) return null
+                const r = requests.find((x) => x.clipId === c.id)
+                return { ...c, request: r ? { id: r.id } : null }
+            }),
             update: jest.fn(
                 async ({ where, data }: { where: { id: string }; data: Partial<Clip> }) => {
                     const row = clips.find((c) => c.id === where.id)!
                     Object.assign(row, data)
                     return row
+                },
+            ),
+            // Only a clip still in the status asked for moves.
+            updateMany: jest.fn(
+                async ({
+                    where,
+                    data,
+                }: {
+                    where: { id: string; status: string }
+                    data: Partial<Clip>
+                }) => {
+                    const row = clips.find((c) => c.id === where.id && c.status === where.status)
+                    if (row) Object.assign(row, data)
+                    return { count: row ? 1 : 0 }
                 },
             ),
             delete: jest.fn(async ({ where }: { where: { id: string } }) => {
@@ -499,6 +515,16 @@ describe('CompleteMyVideoReviewUploadHandler', () => {
         expect(d.notifications.notifyUser).toHaveBeenCalledWith(
             expect.objectContaining({ userId: OWNER, refId: 'r1:owner' }),
         )
+    })
+
+    it('a concurrent «complete» that lost the move queues and tells no one', async () => {
+        const d = build(uploading())
+        // The other request moved the clip between our read and our write.
+        d.prisma.reviewClip.updateMany.mockResolvedValueOnce({ count: 0 })
+        await complete(d)
+        expect(d.transcode.enqueueReviewClip).not.toHaveBeenCalled()
+        expect(d.notifications.notifyWorkspace).not.toHaveBeenCalled()
+        expect(d.realtime.invalidate).not.toHaveBeenCalled()
     })
 
     it("tells only the member's group coaches (deduped) and the head coaches", async () => {
@@ -1026,5 +1052,52 @@ describe('ReviewClipManifestController', () => {
         await expect(
             manifest(d, tokenFor(A), encodeURIComponent('hls/other/master.m3u8')),
         ).rejects.toMatchObject({ status: 400 })
+    })
+
+    describe('a personal clip (no request: the member’s own self-review)', () => {
+        const personal = () => build({ requests: [] })
+
+        it('serves its member', async () => {
+            await expect(manifest(personal(), tokenFor(A))).resolves.toContain('#EXTM3U')
+        })
+
+        it.each([
+            ['their group coach', COACH],
+            ['a head coach', 'head'],
+            ['the club owner', OWNER],
+        ])('refuses %s even with a valid token', async (_, userId) => {
+            const d = personal()
+            await expect(manifest(d, tokenFor(userId))).rejects.toMatchObject({ status: 403 })
+            expect(d.files.getObjectText).not.toHaveBeenCalled()
+        })
+    })
+})
+
+describe('staff review reads ignore personal clips', () => {
+    // Member A has a request and a personal clip (no request) in the club.
+    const withPersonal = () =>
+        build({ clips: [clip('clip-r1'), clip('personal-clip')], requests: [request('r1')] })
+
+    it('the club list shows only the request', async () => {
+        const d = withPersonal()
+        const res = await new ListClubVideoReviewsHandler(p(d), fl(d), rb(d)).execute(
+            new ListClubVideoReviewsFeature(COACH, W, STAFF, {}),
+        )
+        expect(res.items.map((i) => i.clip.id)).toEqual(['clip-r1'])
+        // Staff lists read requests only, never clips directly.
+        expect(d.prisma.reviewClip.findUnique).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['the review', (d: Deps) => get(d, COACH, STAFF, 'personal-clip')],
+        [
+            'its playback',
+            (d: Deps) =>
+                new GetVideoReviewPlaybackHandler(p(d), rb(d)).execute(
+                    new GetVideoReviewPlaybackFeature(COACH, W, STAFF, 'personal-clip'),
+                ),
+        ],
+    ])('a coach opening %s by the clip id gets a 404', async (_, open) => {
+        await expect(open(withPersonal())).rejects.toBeInstanceOf(NotFoundError)
     })
 })

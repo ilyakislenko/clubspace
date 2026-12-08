@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 
-import type { ReviewDrawing, VideoReviewComment } from "../../shared/api/video-reviews"
+import type { ReviewDrawing } from "../../shared/api/video-reviews"
 import { Icon } from "../../shared/components/Icon"
 import { Pressable } from "../../shared/components/Pressable"
 import type { Theme } from "../../shared/theme"
@@ -25,9 +25,18 @@ export type DrawingEditing = {
   onCancel: () => void
 }
 
+// A timed mark on the clip: a coach's comment (maybe with a drawing) or the
+// member's own note.
+export type ClipMark = {
+  id: string
+  atSec: number
+  text: string
+  drawing?: ReviewDrawing | null
+}
+
 type Props = {
   uri: string | null
-  comments: readonly VideoReviewComment[]
+  comments: readonly ClipMark[]
   // A tapped comment: seek there; a comment with a drawing pauses on its frame
   // and shows the drawing until the picture moves on.
   focus: CommentFocus | null
@@ -38,9 +47,10 @@ type Props = {
 
 type Snapshot = { time: number; duration: number | undefined; playing: boolean }
 
-// The member's clip with the coach's comments as seek-bar marks. Reuses the
-// lesson player's pieces (the player, the seek bar, the drawing layer) without
-// the lesson tools — no bookmarks, A–B or study plans on someone's own clip.
+// A member's clip with timed marks on the seek bar: the coach's comments on a
+// review, or the member's own notes on a personal clip. Reuses the lesson
+// player's pieces (the player, the seek bar, the drawing layer) without the
+// lesson tools — no bookmarks, A–B or study plans on someone's own clip.
 export function ReviewPlayer({ uri, comments, focus, editing, onPlayer }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)

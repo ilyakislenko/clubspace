@@ -1,8 +1,5 @@
-import { randomUUID } from 'crypto'
-
 import { Feature, IFeatureHandler } from '@shelfjs/features'
 
-import { tooLargeMessage } from '../../domains/video/services/video.service'
 import { FilesService } from '../../infrastructure/files/services/files.service'
 import { PrismaService } from '../../infrastructure/prisma'
 import { assertActiveWorkspaceMembership } from '../../shared/access/assert-membership'
@@ -11,8 +8,12 @@ import {
     CreateMyVideoReviewFeature,
     CreateMyVideoReviewFeatureResponse,
 } from './create-my-video-review.feature'
+import {
+    assertClipSizeAllowed,
+    newReviewClipData,
+    signReviewClipUpload,
+} from './review-clip-upload'
 import { reviewSummaryInclude, serializeReviewSummary } from './schemas'
-import { MAX_REVIEW_CLIP_BYTES, reviewClipKeys } from './video-reviews-utils'
 
 // Requests a member may have waiting (not closed) at once.
 export const MAX_ACTIVE_REVIEWS = 10
@@ -34,10 +35,7 @@ export class CreateMyVideoReviewHandler
     }: CreateMyVideoReviewFeature): Promise<CreateMyVideoReviewFeatureResponse> {
         await assertActiveWorkspaceMembership(this.prisma, userId, workspaceId)
 
-        const maxBytes = Math.min(MAX_REVIEW_CLIP_BYTES, this.files.getMaxVideoUploadBytes())
-        if (payload.sizeBytes > maxBytes) {
-            throw new BadRequestError({ message: tooLargeMessage(maxBytes) })
-        }
+        assertClipSizeAllowed(this.files, payload.sizeBytes)
         const active = await this.prisma.videoReviewRequest.count({
             where: { memberUserId: userId, workspaceId, status: { not: 'closed' } },
         })
@@ -47,25 +45,13 @@ export class CreateMyVideoReviewHandler
             })
         }
 
-        const clipId = randomUUID()
-        const bucket = this.files.getDefaultBucketName()
-        const { rawKey } = reviewClipKeys(clipId)
+        const clip = newReviewClipData(this.files, { workspaceId, ownerUserId: userId })
         const [, request] = await this.prisma.$transaction([
-            this.prisma.reviewClip.create({
-                data: {
-                    id: clipId,
-                    workspaceId,
-                    ownerUserId: userId,
-                    status: 'uploading',
-                    rawBucket: bucket,
-                    rawKey,
-                    hlsBucket: bucket,
-                },
-            }),
+            this.prisma.reviewClip.create({ data: clip }),
             this.prisma.videoReviewRequest.create({
                 data: {
                     workspaceId,
-                    clipId,
+                    clipId: clip.id,
                     memberUserId: userId,
                     title: payload.title,
                     message: payload.message || null,
@@ -74,12 +60,7 @@ export class CreateMyVideoReviewHandler
             }),
         ])
 
-        const upload = await this.files.getPresignedPutUrl({
-            bucket,
-            key: rawKey,
-            contentType: payload.contentType,
-            contentLength: payload.sizeBytes,
-        })
+        const upload = await signReviewClipUpload(this.files, clip, payload)
         return {
             request: await serializeReviewSummary(this.files, request),
             upload,
