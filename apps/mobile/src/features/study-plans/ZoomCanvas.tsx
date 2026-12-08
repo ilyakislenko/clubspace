@@ -24,7 +24,7 @@ type Point = { x: number; y: number }
 /**
  * A drawing of `width` × `height` (at zoom 1) that scrolls both ways, with
  * «+»/«−» zoom buttons keeping the middle of the view in place («Карта
- * планов», «Дерево плана»; no pinch — the app has no gesture library).
+ * планов»; no pinch — the app has no gesture library).
  * `children(zoom)` draws it, absolutely positioned in scaled coordinates.
  * `footer` scrolls under it, unscaled.
  */
