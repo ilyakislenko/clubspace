@@ -94,6 +94,20 @@ type RequestRow = {
     clip: ClipRow
 }
 
+/** A short-lived link to the clip's private cover; null until transcoded. */
+export async function clipThumbnailUrl(
+    files: Pick<FilesService, 'getPresignedGetUrl'>,
+    clip: { thumbnailKey: string | null; hlsBucket: string },
+): Promise<string | null> {
+    return clip.thumbnailKey
+        ? await files.getPresignedGetUrl({
+              bucket: clip.hlsBucket,
+              key: clip.thumbnailKey,
+              expiresInSeconds: THUMBNAIL_URL_TTL_SECONDS,
+          })
+        : null
+}
+
 export const reviewSummaryInclude = {
     member: { select: personSelect },
     clip: true,
@@ -104,13 +118,7 @@ export async function serializeReviewSummary(
     files: FilesService,
     row: RequestRow & { _count: { comments: number } },
 ): Promise<VideoReviewSummary> {
-    const thumbnailUrl = row.clip.thumbnailKey
-        ? await files.getPresignedGetUrl({
-              bucket: row.clip.hlsBucket,
-              key: row.clip.thumbnailKey,
-              expiresInSeconds: THUMBNAIL_URL_TTL_SECONDS,
-          })
-        : null
+    const thumbnailUrl = await clipThumbnailUrl(files, row.clip)
     return {
         id: row.id,
         title: row.title,

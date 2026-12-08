@@ -46,6 +46,8 @@ export const STACK_PATHS = {
   ClubVideoReviews: "video-reviews/club",
   NewVideoReview: "video-reviews/new",
   VideoReview: "video-reviews/:requestId",
+  MyReviewClips: "journal/review-clips",
+  ReviewClip: "journal/review-clips/:clipId",
   MyGroups: "my-groups",
   Gyms: "gyms",
   Events: "events",

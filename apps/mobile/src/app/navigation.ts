@@ -74,8 +74,13 @@ export type RootStackParamList = {
   // list of them, sending one, and one request (clip + comments).
   MyVideoReviews: undefined
   ClubVideoReviews: undefined
-  NewVideoReview: undefined
+  // `personal`: «Загрузить спарринг» for «Мои разборы» (no coach).
+  NewVideoReview: { personal?: boolean } | undefined
   VideoReview: { requestId: string; title?: string }
+  // «Мои разборы» (from the journal): the member's own sparring clips and one
+  // clip with their own timestamped notes — self-review, nobody else sees it.
+  MyReviewClips: undefined
+  ReviewClip: { clipId: string; title?: string }
   // «Мои планы»: the member's study plans, one plan's items, the map of how
   // the plans lead to each other, and one plan's tree.
   StudyPlans: undefined

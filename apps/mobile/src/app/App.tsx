@@ -71,8 +71,10 @@ import { VideoSearchScreen } from '../features/video-search/VideoSearchScreen';
 import { TechniqueScreen } from '../features/techniques/TechniqueScreen';
 import { TechniquesScreen } from '../features/techniques/TechniquesScreen';
 import { ClubVideoReviewsScreen } from '../features/video-reviews/ClubVideoReviewsScreen';
+import { MyReviewClipsScreen } from '../features/video-reviews/MyReviewClipsScreen';
 import { MyVideoReviewsScreen } from '../features/video-reviews/MyVideoReviewsScreen';
 import { NewVideoReviewScreen } from '../features/video-reviews/NewVideoReviewScreen';
+import { ReviewClipScreen } from '../features/video-reviews/ReviewClipScreen';
 import { VideoReviewScreen } from '../features/video-reviews/VideoReviewScreen';
 import { NotificationsScreen } from '../features/notifications/NotificationsScreen';
 import { InvitationsScreen } from '../features/invitations/InvitationsScreen';
@@ -377,11 +379,25 @@ function RootStack({ activeRoute }: { activeRoute?: string }) {
                 <Stack.Screen
                   name="NewVideoReview"
                   component={NewVideoReviewScreen}
-                  options={{ title: 'Видео на разбор' }}
+                  options={({ route }) => ({
+                    title: route.params?.personal ? 'Загрузить видео' : 'Видео на разбор',
+                  })}
                 />
                 <Stack.Screen
                   name="VideoReview"
                   component={VideoReviewScreen}
+                  options={({ route }) => ({
+                    title: route.params.title ?? 'Разбор',
+                  })}
+                />
+                <Stack.Screen
+                  name="MyReviewClips"
+                  component={MyReviewClipsScreen}
+                  options={{ title: 'Разбор своих видео' }}
+                />
+                <Stack.Screen
+                  name="ReviewClip"
+                  component={ReviewClipScreen}
                   options={({ route }) => ({
                     title: route.params.title ?? 'Разбор',
                   })}

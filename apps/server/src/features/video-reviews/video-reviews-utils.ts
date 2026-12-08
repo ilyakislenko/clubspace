@@ -54,3 +54,36 @@ export const REQUEST_STATUS_ORDER: Record<RequestStatus, number> = {
 // A playback token's subject for a clip: never a bare uuid, so a clip token
 // can't open a club video's manifest (or the other way round).
 export const reviewClipTokenSubject = (clipId: string) => `review-${clipId}`
+
+// ---- personal clips («Мои разборы»: self-review, no coach) ----
+
+// Personal clips a member may keep in a club at once (each up to the clip
+// limits above).
+export const MAX_PERSONAL_CLIPS = 30
+
+export type PersonalClipStatus = 'uploading' | 'processing' | 'ready' | 'failed'
+
+/** What the member sees of a personal clip: uploaded = still processing. */
+export const personalClipStatus = (clipStatus: string): PersonalClipStatus =>
+    clipStatus === 'uploading' || clipStatus === 'ready' || clipStatus === 'failed'
+        ? clipStatus
+        : 'processing'
+
+/** A moment of a clip as «m:ss» (clips are at most 10 minutes). */
+export const clipMoment = (sec: number): string => {
+    const whole = Math.max(0, Math.floor(sec))
+    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
+/**
+ * The journal entry made from a clip note: the note, then where it came from —
+ * «тут поймал свип (разбор Спарринг с Петей, 1:05)».
+ */
+export const reviewNoteJournalBody = (
+    text: string,
+    clipTitle: string | null,
+    atSec: number,
+): string => {
+    const source = clipTitle?.trim() ? `разбор ${clipTitle.trim()}` : 'разбор'
+    return `${text.trim()} (${source}, ${clipMoment(atSec)})`
+}

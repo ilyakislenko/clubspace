@@ -1,13 +1,17 @@
 import { vocabularyForWorkspaceType } from "@clubspace/ui-kit/brand"
 
+import type { ReviewNote } from "../../shared/api/review-clips"
 import {
   ACTIVE_COMMENT_SEC,
   activeCommentId,
+  clipStatusLabel,
   clubReviewsCacheKey,
   isPlayable,
   MAX_CLIP_BYTES,
   MAX_CLIP_DURATION_SEC,
   myReviewsCacheKey,
+  noteMetaLine,
+  notePosition,
   pickedClipProblem,
   reviewCacheKey,
   reviewStatusLabel,
@@ -108,5 +112,50 @@ describe("cache keys", () => {
     expect(myReviewsCacheKey("w")).toBe("video-reviews:w:mine")
     expect(clubReviewsCacheKey("w")).toBe("video-reviews:w:club")
     expect(reviewCacheKey("w", "r")).toBe("video-reviews:w:r")
+  })
+})
+
+describe("personal clip notes", () => {
+  const note = (over: Partial<ReviewNote> = {}): ReviewNote => ({
+    id: "n1",
+    atSec: 65,
+    endSec: null,
+    text: "тут поймал свип",
+    kind: null,
+    planId: null,
+    planTitle: null,
+    stepId: null,
+    stepTitle: null,
+    journalEntryId: null,
+    createdAt: "2026-12-08T10:00:00.000Z",
+    updatedAt: "2026-12-08T10:00:00.000Z",
+    ...over,
+  })
+
+  it("shows the type and the plan/step that are set, nothing when none", () => {
+    expect(noteMetaLine(note())).toBeNull()
+    expect(noteMetaLine(note({ kind: "worked" }))).toBe("Сработало")
+    expect(
+      noteMetaLine(
+        note({ kind: "mistake", planId: "p", planTitle: "Гард", stepId: "s", stepTitle: "Свип" }),
+      ),
+    ).toBe("Ошибка · Гард · Свип")
+    // An untitled step: the plan alone.
+    expect(noteMetaLine(note({ planId: "p", planTitle: "Гард", stepId: "s", stepTitle: "" }))).toBe(
+      "Гард",
+    )
+  })
+
+  it("hands the plan/step to the journal's position picker", () => {
+    expect(notePosition(note())).toBeNull()
+    expect(
+      notePosition(note({ planId: "p", planTitle: "Гард", stepId: "s", stepTitle: "Свип" })),
+    ).toEqual({ planId: "p", planTitle: "Гард", planItemId: "s", planItemTitle: "Свип" })
+  })
+
+  it("labels a clip only while it can't be watched", () => {
+    expect(
+      (["uploading", "processing", "failed", "ready"] as const).map(clipStatusLabel),
+    ).toEqual(["загружается", "обработка", "ошибка", null])
   })
 })

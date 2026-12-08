@@ -1,6 +1,8 @@
 import type { ClubVocabulary } from "@clubspace/ui-kit/brand"
 
+import type { MyReviewClip, ReviewNote } from "../../shared/api/review-clips"
 import type { VideoReviewStatus } from "../../shared/api/video-reviews"
+import { type JournalPosition, KIND_LABEL, positionLabel } from "../journal/journal-format"
 
 // The server's limits for a clip (create-my-video-review): the picker checks
 // them first, so a too-long or too-big file is refused before any upload.
@@ -19,6 +21,49 @@ export const clubReviewsCacheKey = (workspaceId: string) =>
   `${REVIEWS_RESOURCE}:${workspaceId}:club`
 export const reviewCacheKey = (workspaceId: string, requestId: string) =>
   `${REVIEWS_RESOURCE}:${workspaceId}:${requestId}`
+
+// «Мои разборы» (personal clips): the list and each clip.
+// invalidateResource(REVIEW_CLIPS_RESOURCE, workspaceId) refreshes them all.
+export const REVIEW_CLIPS_RESOURCE = "review-clips"
+export const myClipsCacheKey = (workspaceId: string) =>
+  `${REVIEW_CLIPS_RESOURCE}:${workspaceId}:mine`
+export const myClipCacheKey = (workspaceId: string, clipId: string) =>
+  `${REVIEW_CLIPS_RESOURCE}:${workspaceId}:${clipId}`
+
+/** A personal clip's status while it isn't watchable yet; null once it is. */
+export const clipStatusLabel = (status: MyReviewClip["status"]): string | null => {
+  switch (status) {
+    case "uploading":
+      return "загружается"
+    case "processing":
+      return "обработка"
+    case "failed":
+      return "ошибка"
+    case "ready":
+      return null
+  }
+}
+
+/** The plan (and step) a clip note is tied to, as the journal's position. */
+export const notePosition = (note: ReviewNote): JournalPosition | null =>
+  note.planId
+    ? {
+        planId: note.planId,
+        planTitle: note.planTitle ?? "",
+        planItemId: note.stepId,
+        planItemTitle: note.stepTitle || null,
+      }
+    : null
+
+/** A note's one muted line: type, plan, step — whichever are set. */
+export const noteMetaLine = (note: ReviewNote): string | null => {
+  const position = notePosition(note)
+  const parts = [
+    note.kind ? KIND_LABEL[note.kind] : null,
+    position ? positionLabel(position) : null,
+  ].filter((p): p is string => !!p)
+  return parts.length > 0 ? parts.join(" · ") : null
+}
 
 /** The status chip of a request, in the club's words. */
 export const reviewStatusLabel = (

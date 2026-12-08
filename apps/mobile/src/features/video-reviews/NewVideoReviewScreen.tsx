@@ -6,6 +6,11 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import type { RootStackParamList } from "../../app/navigation"
 import {
+  completeMyReviewClipUpload,
+  createMyReviewClip,
+  deleteMyReviewClip,
+} from "../../shared/api/review-clips"
+import {
   completeMyVideoReviewUpload,
   createMyVideoReview,
   deleteMyVideoReview,
@@ -26,6 +31,7 @@ import { useVocabulary } from "../../shared/use-vocabulary"
 import { formatPosition } from "../video/format-position"
 import {
   pickedClipProblem,
+  REVIEW_CLIPS_RESOURCE,
   REVIEWS_RESOURCE,
   titleFromFileName,
   uploadPercent,
@@ -43,8 +49,10 @@ type Picked = {
 
 // «Отправить видео на разбор»: pick a clip from the gallery, name it, say
 // what to look at, and upload it (with progress). The coaches are told once
-// the upload is complete.
-export function NewVideoReviewScreen({ navigation }: Props) {
+// the upload is complete. `personal`: «Загрузить спарринг» for «Мои разборы»
+// — the same picker and upload, no message, nobody else told or shown.
+export function NewVideoReviewScreen({ route, navigation }: Props) {
+  const personal = route.params?.personal === true
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const vocabulary = useVocabulary()
@@ -88,35 +96,49 @@ export function NewVideoReviewScreen({ navigation }: Props) {
     const workspaceId = workspace.workspaceId
     setError(null)
     setProgress(0)
-    let requestId: string | null = null
-    try {
-      const created = await createMyVideoReview({
-        workspaceId,
-        data: {
-          title: title.trim(),
-          message: message.trim() || null,
-          contentType: picked.mimeType,
-          sizeBytes: picked.fileSize,
-          ...(picked.durationSec != null && { durationSec: picked.durationSec }),
-        },
-      })
-      requestId = created.request.id
+    // Removes what was created when the upload fails.
+    let discard: (() => Promise<unknown>) | null = null
+    const file = {
+      contentType: picked.mimeType,
+      sizeBytes: picked.fileSize,
+      ...(picked.durationSec != null && { durationSec: picked.durationSec }),
+    }
+    const put = async (url: string) =>
       await uploadFileWithProgress({
-        url: created.upload.url,
+        url,
         fileUri: picked.uri,
         contentType: picked.mimeType,
         onProgress: (sent, total) => setProgress(uploadPercent(sent, total || picked.fileSize)),
       })
+    try {
+      if (personal) {
+        const created = await createMyReviewClip({
+          workspaceId,
+          data: { title: title.trim(), ...file },
+        })
+        const clipId = created.clip.id
+        discard = () => deleteMyReviewClip({ workspaceId, clipId })
+        await put(created.upload.url)
+        await completeMyReviewClipUpload({ workspaceId, clipId })
+        invalidateResource(REVIEW_CLIPS_RESOURCE, workspaceId)
+        navigation.replace("ReviewClip", { clipId, title: created.clip.title })
+        return
+      }
+      const created = await createMyVideoReview({
+        workspaceId,
+        data: { title: title.trim(), message: message.trim() || null, ...file },
+      })
+      const requestId = created.request.id
+      discard = () => deleteMyVideoReview({ workspaceId, requestId })
+      await put(created.upload.url)
       await completeMyVideoReviewUpload({ workspaceId, requestId })
       invalidateResource(REVIEWS_RESOURCE, workspaceId)
       navigation.replace("VideoReview", { requestId, title: created.request.title })
     } catch (err) {
-      // A request whose file never arrived is no use to anyone: remove it, so
+      // A clip whose file never arrived is no use to anyone: remove it, so
       // a retry starts clean instead of leaving a stuck «загружается».
-      if (requestId) {
-        void deleteMyVideoReview({ workspaceId, requestId }).catch(() => undefined)
-      }
-      setError(errorMessage(err, "Не удалось отправить видео. Попробуйте ещё раз."))
+      if (discard) void discard().catch(() => undefined)
+      setError(errorMessage(err, "Не удалось загрузить видео. Попробуйте ещё раз."))
       setProgress(null)
     }
   }
@@ -129,8 +151,9 @@ export function NewVideoReviewScreen({ navigation }: Props) {
       <CenteredColumn maxWidth={READABLE_WIDTH}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text style={styles.hint}>
-            Видео до 10 минут и 500 МБ. Его увидите только вы и{" "}
-            {vocabulary.coach.nomPl} клуба — в курсы и общий доступ оно не попадает.
+            {personal
+              ? "Видео до 10 минут и 500 МБ. Его видите только вы — заметки к нему тоже."
+              : `Видео до 10 минут и 500 МБ. Его увидите только вы и ${vocabulary.coach.nomPl} клуба — в курсы и общий доступ оно не попадает.`}
           </Text>
 
           <Pressable
@@ -160,27 +183,31 @@ export function NewVideoReviewScreen({ navigation }: Props) {
             <TextInput
               value={title}
               onChangeText={setTitle}
-              placeholder="Например: новая техника, вторая попытка"
+              placeholder={
+                personal ? "Например: работа в паре, 8 декабря" : "Например: новая техника, вторая попытка"
+              }
               placeholderTextColor={theme.colors.muted}
               maxLength={200}
               editable={!sending}
               style={styles.input}
             />
           </View>
-          <View style={styles.field}>
-            <Text style={styles.label}>На что посмотреть</Text>
-            <TextInput
-              value={message}
-              onChangeText={setMessage}
-              placeholder="Что получается, что нет, о чём спросить"
-              placeholderTextColor={theme.colors.muted}
-              multiline
-              textAlignVertical="top"
-              maxLength={2000}
-              editable={!sending}
-              style={[styles.input, styles.multiline]}
-            />
-          </View>
+          {!personal && (
+            <View style={styles.field}>
+              <Text style={styles.label}>На что посмотреть</Text>
+              <TextInput
+                value={message}
+                onChangeText={setMessage}
+                placeholder="Что получается, что нет, о чём спросить"
+                placeholderTextColor={theme.colors.muted}
+                multiline
+                textAlignVertical="top"
+                maxLength={2000}
+                editable={!sending}
+                style={[styles.input, styles.multiline]}
+              />
+            </View>
+          )}
 
           {error && <Text style={styles.error}>{error}</Text>}
 
@@ -206,7 +233,7 @@ export function NewVideoReviewScreen({ navigation }: Props) {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.sendText}>Отправить на разбор</Text>
+              <Text style={styles.sendText}>{personal ? "Загрузить" : "Отправить на разбор"}</Text>
             </Pressable>
           )}
         </ScrollView>
