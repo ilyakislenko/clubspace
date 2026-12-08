@@ -1,3 +1,4 @@
+import { useFocusEffect } from "@react-navigation/native"
 import type { NativeStackScreenProps } from "@react-navigation/native-stack"
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import {
@@ -12,6 +13,12 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import type { RootStackParamList } from "../../app/navigation"
 import { showAlert } from "../../shared/alert"
+import {
+  checkJournalFocus,
+  getJournalFocuses,
+  type JournalCheckResult,
+  type JournalEntry,
+} from "../../shared/api/journal"
 import { publishStudyPlanTemplate } from "../../shared/api/plan-templates"
 import {
   deleteMyStudyPlan,
@@ -41,6 +48,7 @@ import { pluralRu } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { useOfflineDownloadsAllowed } from "../../shared/use-offline-downloads"
+import { PlanFocusList } from "../journal/FocusPanel"
 import { JournalNotesSheet } from "../journal/JournalNotesSheet"
 import { uniqueTargets } from "../offline/bulk-download"
 import { BulkDownloadPanel } from "../offline/BulkDownloadPanel"
@@ -150,6 +158,33 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   // sheet.
   const journalOn = isFeatureEnabled(workspace, "journal")
   const [notesFor, setNotesFor] = useState<StudyPlanItem | null>(null)
+  // «В фокусе»: this plan's focuses from the journal, read each time the
+  // screen shows (they change there). Secondary: on failure it stays hidden.
+  const [planFocuses, setPlanFocuses] = useState<JournalEntry[]>([])
+  useFocusEffect(
+    useCallback(() => {
+      if (!journalOn || !workspaceId) return
+      let alive = true
+      getJournalFocuses({ workspaceId, planId })
+        .then((list) => {
+          if (alive) setPlanFocuses(list)
+        })
+        .catch(() => undefined)
+      return () => {
+        alive = false
+      }
+    }, [journalOn, workspaceId, planId]),
+  )
+  // Throws on failure: the check sheet keeps the answer and says so.
+  const checkPlanFocus = async (entry: JournalEntry, result: JournalCheckResult, note: string) => {
+    if (!workspaceId) return
+    const updated = await checkJournalFocus({
+      workspaceId,
+      entryId: entry.id,
+      data: { result, ...(note ? { note } : {}) },
+    })
+    setPlanFocuses((list) => list.map((f) => (f.id === updated.id ? updated : f)))
+  }
 
   // «Дерево плана» once there is a tree: situations or links to other plans.
   const hasTree = !!plan?.items.some((i) => i.branch || i.nextPlan)
@@ -613,6 +648,12 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                   />
                 )}
               </View>
+              {planFocuses.length > 0 && (
+                <View style={styles.today}>
+                  <Text style={styles.todayTitle}>В фокусе</Text>
+                  <PlanFocusList focuses={planFocuses} onCheck={checkPlanFocus} />
+                </View>
+              )}
               {today.length > 0 && (
                 <View style={styles.today}>
                   <Text style={styles.todayTitle}>На сегодня</Text>
