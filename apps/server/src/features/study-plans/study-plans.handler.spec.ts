@@ -113,9 +113,12 @@ const build = (
         membership?: unknown
         ownerId?: string | null
         watchError?: Error
+        // Journal notes: whose, in which club, about which plan and step.
+        notes?: { userId: string; workspaceId: string; planId: string; planItemId: string | null }[]
     } = {},
 ) => {
     const plans = o.plans ?? [plan('p1')]
+    const notes = o.notes ?? []
     const items = o.items ?? []
     const videos = o.videos ?? [video('v1'), video('v2'), video('v3'), video('x1', 'w2')]
     const withVideo = (i: Item) => {
@@ -190,8 +193,35 @@ const build = (
             }),
         },
         studyPlanItem: {
-            findMany: jest.fn(async ({ where }: { where: { planId: string } }) =>
-                items.filter((i) => i.planId === where.planId).sort(byPosition).map(withVideo),
+            // A plan's items (with video and «Дальше»), or — the list's
+            // situations — every situated item of the member's plans.
+            findMany: jest.fn(
+                async ({
+                    where,
+                }: {
+                    where: { planId?: string; plan?: { userId: string; workspaceId: string } }
+                }) => {
+                    const scope = where.plan
+                    if (scope) {
+                        const own = new Set(
+                            plans
+                                .filter(
+                                    (pl) =>
+                                        pl.userId === scope.userId &&
+                                        pl.workspaceId === scope.workspaceId,
+                                )
+                                .map((pl) => pl.id),
+                        )
+                        return items
+                            .filter((i) => own.has(i.planId) && i.branch !== null)
+                            .sort(byPosition)
+                            .map((i) => ({ planId: i.planId, branch: i.branch }))
+                    }
+                    return items
+                        .filter((i) => i.planId === where.planId)
+                        .sort(byPosition)
+                        .map(withVideo)
+                },
             ),
             findUnique: jest.fn(
                 async ({ where }: { where: { id: string } }) =>
@@ -225,6 +255,30 @@ const build = (
                     if (at === -1) return { count: 0 }
                     items.splice(at, 1)
                     return { count: 1 }
+                },
+            ),
+        },
+        trainingJournalEntry: {
+            groupBy: jest.fn(
+                async ({
+                    where,
+                }: {
+                    where: { userId: string; workspaceId: string; planId: string }
+                }) => {
+                    const counts = new Map<string | null, number>()
+                    for (const n of notes) {
+                        if (
+                            n.userId === where.userId &&
+                            n.workspaceId === where.workspaceId &&
+                            n.planId === where.planId
+                        ) {
+                            counts.set(n.planItemId, (counts.get(n.planItemId) ?? 0) + 1)
+                        }
+                    }
+                    return [...counts].map(([planItemId, all]) => ({
+                        planItemId,
+                        _count: { _all: all },
+                    }))
                 },
             ),
         },
@@ -429,6 +483,21 @@ describe('ListMyStudyPlansHandler', () => {
             ['p1', 2, 'https://cdn/v1.jpg'],
         ])
     })
+
+    it("lists each plan's situations once, in play order", async () => {
+        const deps = build({
+            plans: [plan('p1'), plan('other', { userId: 'u2' })],
+            items: [
+                item('a', { position: 2, branch: 'Колено' }),
+                item('b', { position: 0, branch: 'Колено' }),
+                item('c', { position: 1, branch: 'Подсед' }),
+                item('d', { position: 3 }),
+                item('x', { planId: 'other', branch: 'Чужое' }),
+            ],
+        })
+        const res = await list(deps)
+        expect(res.items.map((i) => [i.id, i.branches])).toEqual([['p1', ['Колено', 'Подсед']]])
+    })
 })
 
 describe('CreateMyStudyPlanHandler', () => {
@@ -472,6 +541,7 @@ describe('GetMyStudyPlanHandler', () => {
             createdAt: day(1).toISOString(),
             accessible: true,
             nextPlan: null,
+            myNotesCount: 0,
             video: {
                 id: 'v1',
                 title: 'Video v1',
@@ -491,6 +561,35 @@ describe('GetMyStudyPlanHandler', () => {
             'v2',
             'v3',
         ])
+    })
+
+    it("counts the member's journal notes per step and on the whole plan", async () => {
+        const note = (planItemId: string | null, over: Partial<{ userId: string; planId: string }> = {}) => ({
+            userId: 'u1',
+            workspaceId: 'w1',
+            planId: 'p1',
+            planItemId,
+            ...over,
+        })
+        const deps = build({
+            items: [item('a', { position: 0 }), item('b', { position: 1 })],
+            notes: [
+                note('a'),
+                note('a'),
+                // On the plan, no step.
+                note(null),
+                // Someone else's and another plan's don't count.
+                note('b', { userId: 'u2' }),
+                note(null, { planId: 'p2' }),
+            ],
+        })
+        const res = await get(deps)
+        expect(res.myNotesCount).toBe(3)
+        expect(res.items.map((i) => [i.id, i.myNotesCount])).toEqual([
+            ['a', 2],
+            ['b', 0],
+        ])
+        expect(deps.prisma.trainingJournalEntry.groupBy).toHaveBeenCalledTimes(1)
     })
 })
 

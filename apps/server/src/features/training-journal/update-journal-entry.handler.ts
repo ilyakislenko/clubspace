@@ -2,7 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { PrismaService } from '../../infrastructure/prisma'
 import { NotFoundError } from '../../shared/errors/shared.errors'
-import { serializeEntry } from './schemas'
+import { journalEntryInclude, resolveJournalLinks, serializeEntry } from './schemas'
 import {
     UpdateJournalEntryFeature,
     UpdateJournalEntryFeatureResponse,
@@ -19,16 +19,48 @@ export class UpdateJournalEntryHandler
     constructor(private readonly prisma: PrismaService) {}
 
     async execute(f: UpdateJournalEntryFeature) {
+        const { body, kind, planId, planItemId } = f.payload
         // Scoped like the delete: only the caller's own entry in this club.
-        const where = { id: f.entryId, workspaceId: f.workspaceId, userId: f.userId }
-        const { count } = await this.prisma.trainingJournalEntry.updateMany({
-            where,
-            data: { body: f.payload.body.trim() },
+        const current = await this.prisma.trainingJournalEntry.findFirst({
+            where: { id: f.entryId, workspaceId: f.workspaceId, userId: f.userId },
+            select: { id: true, planId: true, planItemId: true },
         })
-        if (count === 0) {
+        if (!current) {
             throw new NotFoundError({ message: 'Запись не найдена' })
         }
-        const entry = await this.prisma.trainingJournalEntry.findFirstOrThrow({ where })
+        const touchesLinks = planId !== undefined || planItemId !== undefined
+        // A step alone takes its plan; a new plan without a step drops a step
+        // of the old plan (the same plan keeps it); clearing the step alone
+        // keeps the plan.
+        const links = touchesLinks
+            ? await resolveJournalLinks(
+                  this.prisma,
+                  { userId: f.userId, workspaceId: f.workspaceId },
+                  {
+                      planId:
+                          planId !== undefined
+                              ? planId
+                              : planItemId
+                                ? null
+                                : current.planId,
+                      planItemId:
+                          planItemId !== undefined
+                              ? planItemId
+                              : planId === undefined || planId === current.planId
+                                ? current.planItemId
+                                : null,
+                  },
+              )
+            : null
+        const entry = await this.prisma.trainingJournalEntry.update({
+            where: { id: current.id },
+            data: {
+                ...(body !== undefined ? { body: body.trim() } : {}),
+                ...(kind !== undefined ? { kind } : {}),
+                ...(links ?? {}),
+            },
+            include: journalEntryInclude,
+        })
         return serializeEntry(entry)
     }
 }

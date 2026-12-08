@@ -15,6 +15,7 @@ import { OfflineNotice } from "../../shared/components/OfflineNotice"
 import { Pressable } from "../../shared/components/Pressable"
 import { useToast } from "../../shared/components/Toast"
 import { errorMessage } from "../../shared/error-message"
+import { isFeatureEnabled } from "../../shared/feature-flags"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { sharedTitlePrefix } from "./plan-map-layout"
@@ -41,6 +42,9 @@ export function PlanTreeScreen({ route, navigation }: Props) {
   const { showToast } = useToast()
   const { planId } = route.params
   const workspaceId = workspace?.workspaceId ?? null
+  // The member's journal notes per plan and step, shown quietly when the
+  // club has the journal (loaded plans only).
+  const journalOn = isFeatureEnabled(workspace, "journal")
   const root = useCachedResource(
     workspaceId ? planCacheKey(workspaceId, planId) : null,
     useCallback(
@@ -161,8 +165,22 @@ export function PlanTreeScreen({ route, navigation }: Props) {
     const nodeH = TREE_NODE_H * zoom
     const slotH = Math.max(nodeH, MIN_TAP)
     const text = { fontSize: 13 * zoom, lineHeight: 17 * zoom }
+    const notesOf = (n: PlacedTreeNode): number => {
+      if (!journalOn || n.kind === "branch") return 0
+      const plan = plans.get(n.planId)
+      return (n.kind === "item" ? plan?.items[n.index]?.myNotesCount : plan?.myNotesCount) ?? 0
+    }
+    const notesMark = (count: number) =>
+      count > 0 ? (
+        <View style={styles.notes}>
+          <Icon name="document-text-outline" size={11 * zoom} color={theme.colors.muted} />
+          <Text style={[styles.notesText, { fontSize: 11 * zoom }]}>{count}</Text>
+        </View>
+      ) : null
+    const notesLabel = (count: number) => (count > 0 ? `, заметок: ${count}` : "")
     const node = (n: PlacedTreeNode) => {
       const title = n.kind === "branch" ? n.title : short(n.title)
+      const notes = notesOf(n)
       let content: React.ReactNode
       if (n.kind === "branch") {
         content = (
@@ -190,12 +208,13 @@ export function PlanTreeScreen({ route, navigation }: Props) {
             disabled={!n.accessible}
             accessibilityRole="button"
             accessibilityState={{ disabled: !n.accessible }}
-            accessibilityLabel={n.accessible ? n.title : `${n.title}, недоступно`}
+            accessibilityLabel={`${n.accessible ? n.title : `${n.title}, недоступно`}${notesLabel(notes)}`}
             style={({ pressed }) => [styles.fill, styles.row, pressed && styles.pressed]}
           >
             <Text numberOfLines={2} style={[styles.itemText, text]}>
               {title}
             </Text>
+            {notesMark(notes)}
             <Icon
               name={n.accessible ? "play" : "lock-closed"}
               size={14 * zoom}
@@ -205,10 +224,15 @@ export function PlanTreeScreen({ route, navigation }: Props) {
         )
       } else if (n.state === "root") {
         content = (
-          <View style={styles.fill}>
-            <Text numberOfLines={2} style={[styles.planText, text]}>
+          <View
+            style={[styles.fill, styles.row]}
+            accessible
+            accessibilityLabel={`${n.title}${notesLabel(notes)}`}
+          >
+            <Text numberOfLines={2} style={[styles.planText, styles.grow, text]}>
               {title}
             </Text>
+            {notesMark(notes)}
           </View>
         )
       } else if (n.state === "repeat") {
@@ -231,12 +255,13 @@ export function PlanTreeScreen({ route, navigation }: Props) {
             <Pressable
               onPress={() => openPlan(n.planId, n.title)}
               accessibilityRole="button"
-              accessibilityLabel={`План «${n.title}»`}
-              style={({ pressed }) => [styles.fill, styles.stretch, pressed && styles.pressed]}
+              accessibilityLabel={`План «${n.title}»${notesLabel(notes)}`}
+              style={({ pressed }) => [styles.fill, styles.row, styles.stretch, pressed && styles.pressed]}
             >
-              <Text numberOfLines={2} style={[styles.planText, text]}>
+              <Text numberOfLines={2} style={[styles.planText, styles.grow, text]}>
                 {title}
               </Text>
+              {notesMark(notes)}
             </Pressable>
             <Pressable
               onPress={() => toggle(n)}
@@ -357,4 +382,7 @@ const makeStyles = (theme: Theme) =>
     itemText: { flex: 1, color: theme.colors.text },
     branchText: { flex: 1, color: theme.colors.muted, fontWeight: "600" },
     repeatText: { color: theme.colors.muted },
+    grow: { flex: 1 },
+    notes: { flexDirection: "row", alignItems: "center", gap: 2, marginRight: 4 },
+    notesText: { color: theme.colors.muted, fontWeight: "600" },
   })

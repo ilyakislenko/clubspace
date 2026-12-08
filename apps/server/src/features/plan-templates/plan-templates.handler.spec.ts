@@ -337,6 +337,10 @@ const build = (
                 videos.filter((v) => matches(v, where)).length,
             ),
         },
+        // A copied plan has no journal notes yet (the plan detail counts them).
+        trainingJournalEntry: {
+            groupBy: jest.fn(async () => []),
+        },
         studyPlanTemplate: table(
             templates,
             'tpl',

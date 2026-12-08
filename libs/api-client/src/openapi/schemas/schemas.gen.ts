@@ -2940,11 +2940,30 @@ export const UpdateJournalEntryInputSchema = {
             type: 'string',
             minLength: 1,
             maxLength: 5000
+        },
+        kind: {
+            type: 'string',
+            enum: [
+                'worked',
+                'mistake',
+                'try',
+                null
+            ],
+            nullable: true
+        },
+        planId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        },
+        planItemId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
         }
-    },
-    required: [
-        'body'
-    ]
+    }
 } as const;
 
 export const CreateJournalEntryInputSchema = {
@@ -2959,10 +2978,53 @@ export const CreateJournalEntryInputSchema = {
             type: 'string',
             format: 'date',
             pattern: '^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$'
+        },
+        kind: {
+            type: 'string',
+            enum: [
+                'worked',
+                'mistake',
+                'try',
+                null
+            ],
+            nullable: true
+        },
+        planId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        },
+        planItemId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
         }
     },
     required: [
         'body'
+    ]
+} as const;
+
+export const CheckJournalFocusInputSchema = {
+    type: 'object',
+    properties: {
+        result: {
+            type: 'string',
+            enum: [
+                'yes',
+                'partly',
+                'no'
+            ]
+        },
+        note: {
+            type: 'string',
+            maxLength: 2000
+        }
+    },
+    required: [
+        'result'
     ]
 } as const;
 

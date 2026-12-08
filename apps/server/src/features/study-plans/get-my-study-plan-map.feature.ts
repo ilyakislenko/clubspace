@@ -9,6 +9,8 @@ export const GetMyStudyPlanMapFeatureOutputSchema = z.object({
             id: z.string().uuid(),
             title: z.string(),
             itemCount: z.number().int(),
+            // The member's journal notes about this plan.
+            myNotesCount: z.number().int(),
         }),
     ),
     // In node order of `fromPlanId`, then of `toPlanId`.

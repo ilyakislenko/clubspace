@@ -1,11 +1,13 @@
 import { z } from 'zod'
 
-import { JournalEntrySchema } from './schemas'
+import { JournalEntrySchema, JournalLinkFields } from './schemas'
 
 export const CreateJournalEntryInputSchema = z.object({
     body: z.string().trim().min(1).max(5000),
     // The training day this entry is about; defaults to today (UTC).
     entryDate: z.iso.date().optional(),
+    // Optional type and the member's own plan/step the note is about.
+    ...JournalLinkFields,
 })
 
 export const CreateJournalEntryOutputSchema = JournalEntrySchema

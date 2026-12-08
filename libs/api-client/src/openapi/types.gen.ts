@@ -3417,6 +3417,13 @@ export type ExportMyDataOutputOutput = {
         };
         entryDate: string;
         body: string;
+        kind: string | null;
+        planTitle: string | null;
+        planItemTitle: string | null;
+        focusedAt: string | null;
+        checkedAt: string | null;
+        checkResult: string | null;
+        checkNote: string | null;
         createdAt: string;
     }>;
     ranks: Array<{
@@ -3741,6 +3748,7 @@ export type ListMyStudyPlansOutputOutput = {
         title: string;
         description: string | null;
         itemCount: number;
+        branches: Array<string>;
         coverUrl: string | null;
         createdAt: string;
         updatedAt: string;
@@ -3752,6 +3760,7 @@ export type GetMyStudyPlanMapOutputOutput = {
         id: string;
         title: string;
         itemCount: number;
+        myNotesCount: number;
     }>;
     edges: Array<{
         fromPlanId: string;
@@ -3801,6 +3810,7 @@ export type CreateMyStudyPlanOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -3808,6 +3818,7 @@ export type CreateMyStudyPlanOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type GetMyStudyPlanOutputOutput = {
@@ -3838,6 +3849,7 @@ export type GetMyStudyPlanOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -3845,6 +3857,7 @@ export type GetMyStudyPlanOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type UpdateMyStudyPlanInput = {
@@ -3881,6 +3894,7 @@ export type UpdateMyStudyPlanOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -3888,6 +3902,7 @@ export type UpdateMyStudyPlanOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type DeleteMyStudyPlanOutputOutput = {
@@ -3932,6 +3947,7 @@ export type AddMyStudyPlanItemOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -3939,6 +3955,7 @@ export type AddMyStudyPlanItemOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type ReorderMyStudyPlanItemsInput = {
@@ -3973,6 +3990,7 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -3980,6 +3998,7 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type UpdateMyStudyPlanItemInput = {
@@ -4020,6 +4039,7 @@ export type UpdateMyStudyPlanItemOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -4027,6 +4047,7 @@ export type UpdateMyStudyPlanItemOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type DeleteMyStudyPlanItemOutputOutput = {
@@ -4057,6 +4078,7 @@ export type DeleteMyStudyPlanItemOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -4064,6 +4086,7 @@ export type DeleteMyStudyPlanItemOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type ListPlanTemplatesOutputOutput = {
@@ -4371,6 +4394,7 @@ export type AddPlanTemplateToMyPlansOutputOutput = {
             id: string;
             title: string;
         } | null;
+        myNotesCount: number;
         video: {
             id: string;
             title: string;
@@ -4378,6 +4402,7 @@ export type AddPlanTemplateToMyPlansOutputOutput = {
             duration: number | null;
         } | null;
     }>;
+    myNotesCount: number;
 };
 
 export type CreateVideoTimestampInput = {
@@ -6982,6 +7007,15 @@ export type ListJournalOutputOutput = {
         id: string;
         entryDate: string;
         body: string;
+        kind: 'worked' | 'mistake' | 'try' | null;
+        planId: string | null;
+        planTitle: string | null;
+        planItemId: string | null;
+        planItemTitle: string | null;
+        focusedAt: string | null;
+        checkedAt: string | null;
+        checkResult: 'yes' | 'partly' | 'no' | null;
+        checkNote: string | null;
         createdAt: string;
         updatedAt: string;
     }>;
@@ -6990,27 +7024,152 @@ export type ListJournalOutputOutput = {
     perPage: number;
 };
 
+export type GetJournalFocusOutputOutput = {
+    focus: {
+        id: string;
+        entryDate: string;
+        body: string;
+        kind: 'worked' | 'mistake' | 'try' | null;
+        planId: string | null;
+        planTitle: string | null;
+        planItemId: string | null;
+        planItemTitle: string | null;
+        focusedAt: string | null;
+        checkedAt: string | null;
+        checkResult: 'yes' | 'partly' | 'no' | null;
+        checkNote: string | null;
+        createdAt: string;
+        updatedAt: string;
+    } | null;
+};
+
+export type GetJournalSummaryOutputOutput = {
+    days: number;
+    total: number;
+    counts: {
+        worked: number;
+        mistake: number;
+        try: number;
+        none: number;
+    };
+    topPlans: Array<{
+        id: string;
+        title: string;
+        count: number;
+    }>;
+    openTries: Array<{
+        id: string;
+        excerpt: string;
+        planTitle: string | null;
+    }>;
+    lastCheck: {
+        entryId: string;
+        result: 'yes' | 'partly' | 'no';
+        checkedAt: string;
+    } | null;
+};
+
+export type SetJournalFocusOutputOutput = {
+    id: string;
+    entryDate: string;
+    body: string;
+    kind: 'worked' | 'mistake' | 'try' | null;
+    planId: string | null;
+    planTitle: string | null;
+    planItemId: string | null;
+    planItemTitle: string | null;
+    focusedAt: string | null;
+    checkedAt: string | null;
+    checkResult: 'yes' | 'partly' | 'no' | null;
+    checkNote: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type ClearJournalFocusOutputOutput = {
+    id: string;
+    entryDate: string;
+    body: string;
+    kind: 'worked' | 'mistake' | 'try' | null;
+    planId: string | null;
+    planTitle: string | null;
+    planItemId: string | null;
+    planItemTitle: string | null;
+    focusedAt: string | null;
+    checkedAt: string | null;
+    checkResult: 'yes' | 'partly' | 'no' | null;
+    checkNote: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
+export type CheckJournalFocusInput = {
+    result: 'yes' | 'partly' | 'no';
+    note?: string;
+};
+
+export type CheckJournalFocusOutputOutput = {
+    id: string;
+    entryDate: string;
+    body: string;
+    kind: 'worked' | 'mistake' | 'try' | null;
+    planId: string | null;
+    planTitle: string | null;
+    planItemId: string | null;
+    planItemTitle: string | null;
+    focusedAt: string | null;
+    checkedAt: string | null;
+    checkResult: 'yes' | 'partly' | 'no' | null;
+    checkNote: string | null;
+    createdAt: string;
+    updatedAt: string;
+};
+
 export type CreateJournalEntryInput = {
     body: string;
     entryDate?: string;
+    kind?: 'worked' | 'mistake' | 'try' | null;
+    planId?: string | null;
+    planItemId?: string | null;
 };
 
 export type CreateJournalEntryOutputOutput = {
     id: string;
     entryDate: string;
     body: string;
+    kind: 'worked' | 'mistake' | 'try' | null;
+    planId: string | null;
+    planTitle: string | null;
+    planItemId: string | null;
+    planItemTitle: string | null;
+    focusedAt: string | null;
+    checkedAt: string | null;
+    checkResult: 'yes' | 'partly' | 'no' | null;
+    checkNote: string | null;
     createdAt: string;
     updatedAt: string;
 };
 
 export type UpdateJournalEntryInput = {
-    body: string;
+    body?: string;
+    kind?: 'worked' | 'mistake' | 'try' | null;
+    planId?: string | null;
+    planItemId?: string | null;
 };
 
 export type UpdateJournalEntryOutputOutput = {
     id: string;
     entryDate: string;
     body: string;
+    kind: 'worked' | 'mistake' | 'try' | null;
+    planId: string | null;
+    planTitle: string | null;
+    planItemId: string | null;
+    planItemTitle: string | null;
+    focusedAt: string | null;
+    checkedAt: string | null;
+    checkResult: 'yes' | 'partly' | 'no' | null;
+    checkNote: string | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -17235,6 +17394,9 @@ export type List5Data = {
     query?: {
         curPage?: number;
         perPage?: number;
+        kind?: 'worked' | 'mistake' | 'try';
+        planId?: string;
+        planItemId?: string;
     };
     url: '/workspaces/{workspaceId}/me/journal';
 };
@@ -17259,6 +17421,86 @@ export type Create7Responses = {
 };
 
 export type Create7Response = Create7Responses[keyof Create7Responses];
+
+export type GetJournalFocusData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/journal/focus';
+};
+
+export type GetJournalFocusResponses = {
+    default: GetJournalFocusOutputOutput;
+};
+
+export type GetJournalFocusResponse = GetJournalFocusResponses[keyof GetJournalFocusResponses];
+
+export type GetJournalSummaryData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+    };
+    query?: {
+        days?: number;
+    };
+    url: '/workspaces/{workspaceId}/me/journal/summary';
+};
+
+export type GetJournalSummaryResponses = {
+    default: GetJournalSummaryOutputOutput;
+};
+
+export type GetJournalSummaryResponse = GetJournalSummaryResponses[keyof GetJournalSummaryResponses];
+
+export type ClearJournalFocusData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        entryId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/journal/{entryId}/focus';
+};
+
+export type ClearJournalFocusResponses = {
+    default: ClearJournalFocusOutputOutput;
+};
+
+export type ClearJournalFocusResponse = ClearJournalFocusResponses[keyof ClearJournalFocusResponses];
+
+export type SetJournalFocusData = {
+    body?: never;
+    path: {
+        workspaceId: string;
+        entryId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/journal/{entryId}/focus';
+};
+
+export type SetJournalFocusResponses = {
+    default: SetJournalFocusOutputOutput;
+};
+
+export type SetJournalFocusResponse = SetJournalFocusResponses[keyof SetJournalFocusResponses];
+
+export type CheckJournalFocusData = {
+    body: CheckJournalFocusInput;
+    path: {
+        workspaceId: string;
+        entryId: string;
+    };
+    query?: never;
+    url: '/workspaces/{workspaceId}/me/journal/{entryId}/check';
+};
+
+export type CheckJournalFocusResponses = {
+    default: CheckJournalFocusOutputOutput;
+};
+
+export type CheckJournalFocusResponse = CheckJournalFocusResponses[keyof CheckJournalFocusResponses];
 
 export type Remove9Data = {
     body?: never;

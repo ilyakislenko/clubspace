@@ -23,18 +23,33 @@ export class ListMyStudyPlansHandler
         workspaceId,
     }: ListMyStudyPlansFeature): Promise<ListMyStudyPlansFeatureResponse> {
         await assertActiveWorkspaceMembership(this.prisma, userId, workspaceId)
-        const plans = await this.prisma.studyPlan.findMany({
-            where: { userId, workspaceId },
-            orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-            include: {
-                _count: { select: { items: true } },
-                items: {
-                    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-                    take: 1,
-                    select: { video: { select: { id: true, thumbnailUrl: true } } },
+        const [plans, situated] = await Promise.all([
+            this.prisma.studyPlan.findMany({
+                where: { userId, workspaceId },
+                orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+                include: {
+                    _count: { select: { items: true } },
+                    items: {
+                        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+                        take: 1,
+                        select: { video: { select: { id: true, thumbnailUrl: true } } },
+                    },
                 },
-            },
-        })
+            }),
+            // Every item with a situation, for each plan's `branches`.
+            this.prisma.studyPlanItem.findMany({
+                where: { plan: { userId, workspaceId }, branch: { not: null } },
+                orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+                select: { planId: true, branch: true },
+            }),
+        ])
+        const branches = new Map<string, Set<string>>()
+        for (const { planId, branch } of situated) {
+            if (!branch) continue
+            const own = branches.get(planId) ?? new Set<string>()
+            own.add(branch)
+            branches.set(planId, own)
+        }
         const watchable = await this.courseAccess.watchableVideoIds(
             workspaceId,
             userId,
@@ -48,6 +63,7 @@ export class ListMyStudyPlansHandler
                     title: plan.title,
                     description: plan.description,
                     itemCount: plan._count.items,
+                    branches: [...(branches.get(plan.id) ?? [])],
                     coverUrl:
                         first && watchable.has(first.id) ? first.thumbnailUrl : null,
                     createdAt: plan.createdAt.toISOString(),

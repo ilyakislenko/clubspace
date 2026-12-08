@@ -24,6 +24,7 @@ import {
   updateMyStudyPlanItem,
 } from "../../shared/api/study-plans"
 import { useAuth } from "../../shared/auth-context"
+import { isFeatureEnabled } from "../../shared/feature-flags"
 import { useCachedResource } from "../../shared/cache/useCachedResource"
 import {
   CenteredColumn,
@@ -40,6 +41,7 @@ import { pluralRu } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { useOfflineDownloadsAllowed } from "../../shared/use-offline-downloads"
+import { JournalNotesSheet } from "../journal/JournalNotesSheet"
 import { uniqueTargets } from "../offline/bulk-download"
 import { BulkDownloadPanel } from "../offline/BulkDownloadPanel"
 import {
@@ -143,6 +145,11 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const templates = usePlanTemplates(workspaceId)
   const canPublish = templates.data?.canManage === true
   const [publishing, setPublishing] = useState(false)
+  // The journal's notes about this plan and its steps (when the club has the
+  // journal): «Мои заметки: N» opens them in the journal, a step's count in a
+  // sheet.
+  const journalOn = isFeatureEnabled(workspace, "journal")
+  const [notesFor, setNotesFor] = useState<StudyPlanItem | null>(null)
 
   // «Дерево плана» once there is a tree: situations or links to other plans.
   const hasTree = !!plan?.items.some((i) => i.branch || i.nextPlan)
@@ -478,6 +485,17 @@ export function StudyPlanScreen({ route, navigation }: Props) {
             disabled={busy || below == null}
             onPress={() => below != null && swap(index, below)}
           />
+          {journalOn && (item.myNotesCount ?? 0) > 0 ? (
+            <Pressable
+              onPress={() => setNotesFor(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`Мои заметки к фрагменту: ${item.myNotesCount}`}
+              style={({ pressed }) => [styles.smallButton, styles.notesButton, pressed && styles.pressed]}
+            >
+              <Icon name="document-text-outline" size={14} color={theme.colors.muted} />
+              <Text style={styles.notesCount}>{item.myNotesCount}</Text>
+            </Pressable>
+          ) : null}
           <View style={styles.spacer} />
           <SmallButton
             label="Изменить"
@@ -535,10 +553,23 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                   </Text>
                 </Pressable>
               ) : null}
-              <Text style={styles.muted}>
-                {plan.items.length}{" "}
-                {pluralRu(plan.items.length, "фрагмент", "фрагмента", "фрагментов")}
-              </Text>
+              <View style={styles.countRow}>
+                <Text style={[styles.muted, styles.spacer]}>
+                  {plan.items.length}{" "}
+                  {pluralRu(plan.items.length, "фрагмент", "фрагмента", "фрагментов")}
+                </Text>
+                {journalOn && (plan.myNotesCount ?? 0) > 0 ? (
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate("Journal", { planId: plan.id, title: plan.title })
+                    }
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.notesLink, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.nextText}>Мои заметки: {plan.myNotesCount}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               <View style={styles.headerActions}>
                 <Pressable
                   onPress={() => firstPlayable != null && play(firstPlayable)}
@@ -673,6 +704,21 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           ) : null}
         </PlanTextModal>
       )}
+      {notesFor && workspaceId ? (
+        <JournalNotesSheet
+          workspaceId={workspaceId}
+          planItemId={notesFor.id}
+          title={notesFor.title || notesFor.video?.title || "Фрагмент"}
+          onOpenJournal={() =>
+            navigation.navigate("Journal", {
+              planId: plan.id,
+              planItemId: notesFor.id,
+              title: `${plan.title} · ${notesFor.title || notesFor.video?.title || "Фрагмент"}`,
+            })
+          }
+          onClosed={() => setNotesFor(null)}
+        />
+      ) : null}
       {publishing && (
         <TemplateCategoryModal
           heading={plan.publishedTemplateId ? "Обновить шаблон" : "Сделать шаблоном клуба"}
@@ -859,6 +905,10 @@ const makeStyles = (theme: Theme) =>
     note: { ...theme.typography.body, color: theme.colors.text },
     next: { minHeight: 44, justifyContent: "center" },
     nextText: { fontSize: 14, fontWeight: "600", color: theme.colors.accent },
+    countRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing(3) },
+    notesLink: { minHeight: 44, justifyContent: "center" },
+    notesButton: { flexDirection: "row", alignItems: "center", gap: 4 },
+    notesCount: { fontSize: 13, fontWeight: "600", color: theme.colors.muted },
     // A situation of the tree: tap to unfold its answers.
     group: {
       flexDirection: "row",

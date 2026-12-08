@@ -102,6 +102,16 @@ export const ExportMyDataFeatureOutputSchema = z.object({
             club: ClubRefSchema,
             entryDate: z.iso.date(),
             body: z.string(),
+            // «Сработало» / «Ошибка» / «Попробовать»; null = untyped.
+            kind: z.string().nullable(),
+            // The plan (position) and step the note was attached to.
+            planTitle: z.string().nullable(),
+            planItemTitle: z.string().nullable(),
+            // Chosen as the focus for a training, and how its check went.
+            focusedAt: z.iso.datetime().nullable(),
+            checkedAt: z.iso.datetime().nullable(),
+            checkResult: z.string().nullable(),
+            checkNote: z.string().nullable(),
             createdAt: z.iso.datetime(),
         }),
     ),

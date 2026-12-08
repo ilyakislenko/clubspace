@@ -38,6 +38,7 @@ export class CreateMyStudyPlanHandler
             templateId: null,
             publishedTemplateId: null,
             items: [],
+            myNotesCount: 0,
         }
     }
 }

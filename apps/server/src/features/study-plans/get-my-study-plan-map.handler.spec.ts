@@ -14,7 +14,8 @@ type Item = {
     startSec: number
     nextPlanId: string | null
 }
-type Plan = { id: string; title: string; items: Item[] }
+// `notes`: the member's journal notes about the plan (default 0).
+type Plan = { id: string; title: string; items: Item[]; notes?: number }
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
     id,
@@ -49,7 +50,15 @@ const build = (
                         : o.membership,
                 ),
         },
-        studyPlan: { findMany: jest.fn().mockResolvedValue(o.plans ?? []) },
+        // The member's journal notes per plan come as `_count.journalEntries`.
+        studyPlan: {
+            findMany: jest.fn().mockResolvedValue(
+                (o.plans ?? []).map(({ notes, ...p }) => ({
+                    ...p,
+                    _count: { journalEntries: notes ?? 0 },
+                })),
+            ),
+        },
     }
     const courseAccess = {
         watchableVideoIds: jest.fn(
@@ -81,26 +90,27 @@ describe('GetMyStudyPlanMapHandler', () => {
         await expect(deps.run()).resolves.toEqual({ nodes: [], edges: [] })
     })
 
-    it("reads only the caller's plans in this club, oldest first", async () => {
+    it("reads only the caller's plans in this club, oldest first, counting only their notes", async () => {
         const deps = build()
         await deps.run()
         expect(deps.prisma.studyPlan.findMany.mock.calls[0][0]).toMatchObject({
             where: { userId: 'u1', workspaceId: 'w1' },
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { _count: { select: { journalEntries: { where: { userId: 'u1' } } } } },
         })
     })
 
     it('returns every plan as a node, linked or not', async () => {
         const deps = build({
             plans: [
-                { id: 'a', title: 'Гард', items: [item('a1'), item('a2')] },
+                { id: 'a', title: 'Гард', items: [item('a1'), item('a2')], notes: 3 },
                 { id: 'b', title: 'Маунт', items: [] },
             ],
         })
         const res = await deps.run()
         expect(res.nodes).toEqual([
-            { id: 'a', title: 'Гард', itemCount: 2 },
-            { id: 'b', title: 'Маунт', itemCount: 0 },
+            { id: 'a', title: 'Гард', itemCount: 2, myNotesCount: 3 },
+            { id: 'b', title: 'Маунт', itemCount: 0, myNotesCount: 0 },
         ])
         expect(res.edges).toEqual([])
     })
