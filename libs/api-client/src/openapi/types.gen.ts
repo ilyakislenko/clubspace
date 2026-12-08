@@ -1641,7 +1641,7 @@ export type GetMyReviewClipOutputOutput = {
         atSec: number;
         endSec: number | null;
         text: string;
-        kind: 'worked' | 'mistake' | 'try' | null;
+        kind: 'worked' | 'mistake' | 'try' | 'game' | null;
         planId: string | null;
         planTitle: string | null;
         stepId: string | null;
@@ -1664,7 +1664,7 @@ export type AddMyReviewNoteInput = {
     atSec: number;
     endSec?: number | null;
     text: string;
-    kind?: 'worked' | 'mistake' | 'try' | null;
+    kind?: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId?: string | null;
     stepId?: string | null;
 };
@@ -1683,7 +1683,7 @@ export type MyReviewNoteOutputOutput = {
         atSec: number;
         endSec: number | null;
         text: string;
-        kind: 'worked' | 'mistake' | 'try' | null;
+        kind: 'worked' | 'mistake' | 'try' | 'game' | null;
         planId: string | null;
         planTitle: string | null;
         stepId: string | null;
@@ -1698,7 +1698,7 @@ export type UpdateMyReviewNoteInput = {
     atSec?: number;
     endSec?: number | null;
     text?: string;
-    kind?: 'worked' | 'mistake' | 'try' | null;
+    kind?: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId?: string | null;
     stepId?: string | null;
 };
@@ -3544,10 +3544,20 @@ export type ExportMyDataOutputOutput = {
         kind: string | null;
         planTitle: string | null;
         planItemTitle: string | null;
+        gameStart: string | null;
+        gameMyGoal: string | null;
+        gameTheirGoal: string | null;
         focusedAt: string | null;
         checkedAt: string | null;
         checkResult: string | null;
         checkNote: string | null;
+        checks: Array<{
+            checkedAt: string;
+            result: string;
+            wins: number | null;
+            rounds: number | null;
+            note: string | null;
+        }>;
         createdAt: string;
     }>;
     ranks: Array<{
@@ -3872,6 +3882,7 @@ export type ListMyStudyPlansOutputOutput = {
         title: string;
         description: string | null;
         itemCount: number;
+        isCore: boolean;
         branches: Array<string>;
         coverUrl: string | null;
         createdAt: string;
@@ -3917,6 +3928,7 @@ export type CreateMyStudyPlanOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -3956,6 +3968,7 @@ export type GetMyStudyPlanOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -3988,6 +4001,7 @@ export type UpdateMyStudyPlanInput = {
     title?: string;
     description?: string | null;
     counterPlanId?: string | null;
+    isCore?: boolean;
 };
 
 export type UpdateMyStudyPlanOutputOutput = {
@@ -4001,6 +4015,7 @@ export type UpdateMyStudyPlanOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -4054,6 +4069,7 @@ export type AddMyStudyPlanItemOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -4097,6 +4113,7 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -4146,6 +4163,7 @@ export type UpdateMyStudyPlanItemOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -4185,6 +4203,7 @@ export type DeleteMyStudyPlanItemOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -4501,6 +4520,7 @@ export type AddPlanTemplateToMyPlansOutputOutput = {
         title: string;
     } | null;
     templateId: string | null;
+    isCore: boolean;
     publishedTemplateId: string | null;
     items: Array<{
         id: string;
@@ -7131,15 +7151,25 @@ export type ListJournalOutputOutput = {
         id: string;
         entryDate: string;
         body: string;
-        kind: 'worked' | 'mistake' | 'try' | null;
+        kind: 'worked' | 'mistake' | 'try' | 'game' | null;
         planId: string | null;
         planTitle: string | null;
         planItemId: string | null;
         planItemTitle: string | null;
+        gameStart: string | null;
+        gameMyGoal: string | null;
+        gameTheirGoal: string | null;
         focusedAt: string | null;
         checkedAt: string | null;
         checkResult: 'yes' | 'partly' | 'no' | null;
         checkNote: string | null;
+        checks: Array<{
+            checkedAt: string;
+            result: 'yes' | 'partly' | 'no';
+            wins: number | null;
+            rounds: number | null;
+        }>;
+        winRate: number | null;
         createdAt: string;
         updatedAt: string;
     }>;
@@ -7153,15 +7183,25 @@ export type GetJournalFocusOutputOutput = {
         id: string;
         entryDate: string;
         body: string;
-        kind: 'worked' | 'mistake' | 'try' | null;
+        kind: 'worked' | 'mistake' | 'try' | 'game' | null;
         planId: string | null;
         planTitle: string | null;
         planItemId: string | null;
         planItemTitle: string | null;
+        gameStart: string | null;
+        gameMyGoal: string | null;
+        gameTheirGoal: string | null;
         focusedAt: string | null;
         checkedAt: string | null;
         checkResult: 'yes' | 'partly' | 'no' | null;
         checkNote: string | null;
+        checks: Array<{
+            checkedAt: string;
+            result: 'yes' | 'partly' | 'no';
+            wins: number | null;
+            rounds: number | null;
+        }>;
+        winRate: number | null;
         createdAt: string;
         updatedAt: string;
     }>;
@@ -7174,15 +7214,25 @@ export type GetJournalFocusOutputOutput = {
         id: string;
         entryDate: string;
         body: string;
-        kind: 'worked' | 'mistake' | 'try' | null;
+        kind: 'worked' | 'mistake' | 'try' | 'game' | null;
         planId: string | null;
         planTitle: string | null;
         planItemId: string | null;
         planItemTitle: string | null;
+        gameStart: string | null;
+        gameMyGoal: string | null;
+        gameTheirGoal: string | null;
         focusedAt: string | null;
         checkedAt: string | null;
         checkResult: 'yes' | 'partly' | 'no' | null;
         checkNote: string | null;
+        checks: Array<{
+            checkedAt: string;
+            result: 'yes' | 'partly' | 'no';
+            wins: number | null;
+            rounds: number | null;
+        }>;
+        winRate: number | null;
         createdAt: string;
         updatedAt: string;
     } | null;
@@ -7195,6 +7245,7 @@ export type GetJournalSummaryOutputOutput = {
         worked: number;
         mistake: number;
         try: number;
+        game: number;
         none: number;
     };
     topPlans: Array<{
@@ -7212,21 +7263,49 @@ export type GetJournalSummaryOutputOutput = {
         result: 'yes' | 'partly' | 'no';
         checkedAt: string;
     } | null;
+    core: {
+        notes: number;
+        focuses: number;
+    };
+    other: {
+        notes: number;
+        focuses: number;
+    };
+    games: Array<{
+        id: string;
+        title: string;
+        planTitle: string | null;
+        lastScore: {
+            wins: number;
+            rounds: number;
+        } | null;
+        winRate: number | null;
+    }>;
 };
 
 export type SetJournalFocusOutputOutput = {
     id: string;
     entryDate: string;
     body: string;
-    kind: 'worked' | 'mistake' | 'try' | null;
+    kind: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId: string | null;
     planTitle: string | null;
     planItemId: string | null;
     planItemTitle: string | null;
+    gameStart: string | null;
+    gameMyGoal: string | null;
+    gameTheirGoal: string | null;
     focusedAt: string | null;
     checkedAt: string | null;
     checkResult: 'yes' | 'partly' | 'no' | null;
     checkNote: string | null;
+    checks: Array<{
+        checkedAt: string;
+        result: 'yes' | 'partly' | 'no';
+        wins: number | null;
+        rounds: number | null;
+    }>;
+    winRate: number | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -7235,21 +7314,33 @@ export type ClearJournalFocusOutputOutput = {
     id: string;
     entryDate: string;
     body: string;
-    kind: 'worked' | 'mistake' | 'try' | null;
+    kind: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId: string | null;
     planTitle: string | null;
     planItemId: string | null;
     planItemTitle: string | null;
+    gameStart: string | null;
+    gameMyGoal: string | null;
+    gameTheirGoal: string | null;
     focusedAt: string | null;
     checkedAt: string | null;
     checkResult: 'yes' | 'partly' | 'no' | null;
     checkNote: string | null;
+    checks: Array<{
+        checkedAt: string;
+        result: 'yes' | 'partly' | 'no';
+        wins: number | null;
+        rounds: number | null;
+    }>;
+    winRate: number | null;
     createdAt: string;
     updatedAt: string;
 };
 
 export type CheckJournalFocusInput = {
-    result: 'yes' | 'partly' | 'no';
+    result?: 'yes' | 'partly' | 'no';
+    rounds?: number;
+    wins?: number;
     note?: string;
 };
 
@@ -7257,15 +7348,25 @@ export type CheckJournalFocusOutputOutput = {
     id: string;
     entryDate: string;
     body: string;
-    kind: 'worked' | 'mistake' | 'try' | null;
+    kind: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId: string | null;
     planTitle: string | null;
     planItemId: string | null;
     planItemTitle: string | null;
+    gameStart: string | null;
+    gameMyGoal: string | null;
+    gameTheirGoal: string | null;
     focusedAt: string | null;
     checkedAt: string | null;
     checkResult: 'yes' | 'partly' | 'no' | null;
     checkNote: string | null;
+    checks: Array<{
+        checkedAt: string;
+        result: 'yes' | 'partly' | 'no';
+        wins: number | null;
+        rounds: number | null;
+    }>;
+    winRate: number | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -7273,48 +7374,74 @@ export type CheckJournalFocusOutputOutput = {
 export type CreateJournalEntryInput = {
     body: string;
     entryDate?: string;
-    kind?: 'worked' | 'mistake' | 'try' | null;
+    kind?: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId?: string | null;
     planItemId?: string | null;
+    gameStart?: string | null;
+    gameMyGoal?: string | null;
+    gameTheirGoal?: string | null;
 };
 
 export type CreateJournalEntryOutputOutput = {
     id: string;
     entryDate: string;
     body: string;
-    kind: 'worked' | 'mistake' | 'try' | null;
+    kind: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId: string | null;
     planTitle: string | null;
     planItemId: string | null;
     planItemTitle: string | null;
+    gameStart: string | null;
+    gameMyGoal: string | null;
+    gameTheirGoal: string | null;
     focusedAt: string | null;
     checkedAt: string | null;
     checkResult: 'yes' | 'partly' | 'no' | null;
     checkNote: string | null;
+    checks: Array<{
+        checkedAt: string;
+        result: 'yes' | 'partly' | 'no';
+        wins: number | null;
+        rounds: number | null;
+    }>;
+    winRate: number | null;
     createdAt: string;
     updatedAt: string;
 };
 
 export type UpdateJournalEntryInput = {
     body?: string;
-    kind?: 'worked' | 'mistake' | 'try' | null;
+    kind?: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId?: string | null;
     planItemId?: string | null;
+    gameStart?: string | null;
+    gameMyGoal?: string | null;
+    gameTheirGoal?: string | null;
 };
 
 export type UpdateJournalEntryOutputOutput = {
     id: string;
     entryDate: string;
     body: string;
-    kind: 'worked' | 'mistake' | 'try' | null;
+    kind: 'worked' | 'mistake' | 'try' | 'game' | null;
     planId: string | null;
     planTitle: string | null;
     planItemId: string | null;
     planItemTitle: string | null;
+    gameStart: string | null;
+    gameMyGoal: string | null;
+    gameTheirGoal: string | null;
     focusedAt: string | null;
     checkedAt: string | null;
     checkResult: 'yes' | 'partly' | 'no' | null;
     checkNote: string | null;
+    checks: Array<{
+        checkedAt: string;
+        result: 'yes' | 'partly' | 'no';
+        wins: number | null;
+        rounds: number | null;
+    }>;
+    winRate: number | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -17700,7 +17827,7 @@ export type List5Data = {
     query?: {
         curPage?: number;
         perPage?: number;
-        kind?: 'worked' | 'mistake' | 'try';
+        kind?: 'worked' | 'mistake' | 'try' | 'game';
         planId?: string;
         planItemId?: string;
     };

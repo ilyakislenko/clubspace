@@ -15,6 +15,7 @@ export const GetJournalSummaryOutputSchema = z.object({
         worked: z.number().int(),
         mistake: z.number().int(),
         try: z.number().int(),
+        game: z.number().int(),
         // Untyped notes.
         none: z.number().int(),
     }),
@@ -39,6 +40,24 @@ export const GetJournalSummaryOutputSchema = z.object({
             checkedAt: z.iso.datetime(),
         })
         .nullable(),
+    // «Основа»: the window's notes and the notes made a focus in it, about
+    // the member's core plans vs everything else (other plans or none).
+    core: z.object({ notes: z.number().int(), focuses: z.number().int() }),
+    other: z.object({ notes: z.number().int(), focuses: z.number().int() }),
+    // «Специфики» written or played in the window, latest activity first, at
+    // most 5: the last score and the win rate over every scored check (0..1).
+    games: z.array(
+        z.object({
+            id: z.string().uuid(),
+            // The note on one line, ≤ 60 characters.
+            title: z.string(),
+            planTitle: z.string().nullable(),
+            lastScore: z
+                .object({ wins: z.number().int(), rounds: z.number().int() })
+                .nullable(),
+            winRate: z.number().nullable(),
+        }),
+    ),
 })
 
 export class GetJournalSummaryFeature {

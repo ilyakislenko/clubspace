@@ -6,7 +6,7 @@ import {
     ClearJournalFocusFeatureResponse,
 } from './clear-journal-focus.feature'
 import { findOwnEntry } from './journal-focus'
-import { journalEntryInclude, serializeEntry } from './schemas'
+import { journalEntryInclude, serializeOne } from './schemas'
 
 @Feature(ClearJournalFocusFeature)
 export class ClearJournalFocusHandler
@@ -24,6 +24,6 @@ export class ClearJournalFocusHandler
             data: { focusedAt: null },
             include: journalEntryInclude,
         })
-        return serializeEntry(updated)
+        return await serializeOne(this.prisma, updated)
     }
 }

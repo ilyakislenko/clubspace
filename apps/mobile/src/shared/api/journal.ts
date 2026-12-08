@@ -7,6 +7,8 @@ export type JournalEntry = Journal["entries"][number]
 export type JournalKind = NonNullable<JournalEntry["kind"]>
 export type JournalCheckResult = NonNullable<JournalEntry["checkResult"]>
 export type JournalSummary = ApiTypes.GetJournalSummaryOutputOutput
+// Either the answer or, for a «Специфика», the score (wins of rounds).
+export type JournalCheckInput = ApiTypes.CheckJournalFocusInput
 export type JournalEntryInput = ApiTypes.CreateJournalEntryInput
 export type JournalEntryPatch = ApiTypes.UpdateJournalEntryInput
 

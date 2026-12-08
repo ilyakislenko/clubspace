@@ -1519,6 +1519,9 @@ model StudyPlan {
   // added from «Планы клуба»). Handing it out again updates this copy in
   // place; deleting the template keeps the copy.
   templateId    String?  @db.Uuid
+  // «Основа»: one of the member's core positions — listed first, counted
+  // apart in the journal's week.
+  isCore        Boolean  @default(false)
 
   user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -3024,8 +3027,14 @@ model TrainingJournalEntry {
   updatedAt DateTime @updatedAt
 
   // What the note is: 'worked' («Сработало») | 'mistake' («Ошибка») |
-  // 'try' («Попробовать»); null = untyped.
+  // 'try' («Попробовать») | 'game' («Специфика», a positional game);
+  // null = untyped.
   kind String? @db.VarChar(16)
+  // A «Специфика»: the starting position, the member's goal (both required
+  // for kind 'game') and the partner's goal.
+  gameStart     String? @db.VarChar(200)
+  gameMyGoal    String? @db.VarChar(200)
+  gameTheirGoal String? @db.VarChar(200)
   // The member's own plan (position) the note is about. Deleting the plan
   // keeps the note.
   planId String?    @db.Uuid
@@ -3035,13 +3044,15 @@ model TrainingJournalEntry {
   planItemId String?        @db.Uuid
   planItem   StudyPlanItem? @relation(fields: [planItemId], references: [id], onDelete: SetNull)
   // When the member chose this note as the focus for the next training. Kept
-  // after the check (history); at most one unchecked focus per member and club.
+  // after the check (history); a member may keep several focuses.
   focusedAt   DateTime?
   // When the member checked the focus after training, and how it went:
   // 'yes' | 'partly' | 'no', with an optional short note (≤ 2000).
   checkedAt   DateTime?
   checkResult String?   @db.VarChar(16)
   checkNote   String?   @db.Text
+  // Every check of this note, the latest also copied above.
+  checks      TrainingJournalCheck[]
 
   // The sparring-clip notes copied into this entry (ReviewNote.journalEntryId).
   reviewNotes ReviewNote[]
@@ -3049,6 +3060,27 @@ model TrainingJournalEntry {
   @@index([workspaceId, userId, entryDate])
   @@index([userId, workspaceId, planId])
   @@index([userId, workspaceId, focusedAt])
+}
+
+// One «Проверил?» of a journal note: how it went, and for a «Специфика» the
+// score (rounds won of rounds played). The note keeps the latest in its own
+// check fields; this keeps them all (a game is played again and again).
+// userId / workspaceId are the note's, denormalized for scoped reads; the
+// note's deletion (and its owner's) cascades here.
+model TrainingJournalCheck {
+  id          String               @id @default(uuid()) @db.Uuid
+  entryId     String               @db.Uuid
+  entry       TrainingJournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  userId      String               @db.Uuid
+  workspaceId String               @db.Uuid
+  checkedAt   DateTime             @default(now())
+  // 'yes' | 'partly' | 'no' (derived from the score when one was given).
+  result      String               @db.VarChar(16)
+  wins        Int?
+  rounds      Int?
+  note        String?              @db.Text
+
+  @@index([entryId, checkedAt])
 }
 
 // What an achievement is measured against. Sport-agnostic — a count of

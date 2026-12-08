@@ -53,6 +53,8 @@ export const StudyPlanDetailSchema = z.object({
     counterPlan: PlanRefSchema.nullable(),
     // The club template this is the member's copy of («Планы клуба»).
     templateId: z.string().uuid().nullable(),
+    // «Основа»: one of the member's core positions.
+    isCore: z.boolean(),
     // The club template published from this plan (staff: «Обновить шаблон»).
     publishedTemplateId: z.string().uuid().nullable(),
     // Play order.
@@ -73,6 +75,7 @@ type PlanRow = {
     updatedAt: Date
     counterPlanId: string | null
     templateId: string | null
+    isCore: boolean
 }
 
 /**
@@ -174,6 +177,7 @@ export async function loadPlanDetail(
         createdAt: plan.createdAt.toISOString(),
         updatedAt: plan.updatedAt.toISOString(),
         templateId: plan.templateId,
+        isCore: plan.isCore,
         publishedTemplateId: published?.id ?? null,
         counterPlan,
         myNotesCount: notes.reduce((sum, n) => sum + n._count._all, 0),

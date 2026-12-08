@@ -7,7 +7,10 @@ import { Pressable } from "../../shared/components/Pressable"
 import { pluralRu } from "../../shared/format-ru"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
+import { formatScore, formatWinRate } from "./game-format"
 import { CHECK_LABEL, KIND_LABEL, KINDS } from "./journal-format"
+
+const NO_ACTIVITY = { notes: 0, focuses: 0 }
 
 /**
  * «За неделю»: one folded row; opened, the counts by type, the plans written
@@ -30,7 +33,23 @@ export function WeekSummary({
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const [open, setOpen] = useState(false)
-  const { counts, topPlans, openTries, lastCheck, total } = summary
+  // A server from before «Основа» and «Специфики» (during the rollout) sends
+  // neither: no core line, no games.
+  const {
+    counts,
+    topPlans,
+    openTries,
+    lastCheck,
+    total,
+    core = NO_ACTIVITY,
+    other = NO_ACTIVITY,
+    games = [],
+  } = summary
+  // Only for a member who marks core plans; otherwise it would say nothing.
+  const coreLine =
+    core.notes + core.focuses > 0
+      ? `${core.notes} ${pluralRu(core.notes, "заметка", "заметки", "заметок")} · ${core.focuses} ${pluralRu(core.focuses, "фокус", "фокуса", "фокусов")}, остальное: ${other.notes} · ${other.focuses}`
+      : null
   const kinds = [
     ...KINDS.filter((k) => counts[k] > 0).map((k) => `${KIND_LABEL[k]} ${counts[k]}`),
     ...(counts.none > 0 ? [`без типа ${counts.none}`] : []),
@@ -58,6 +77,30 @@ export function WeekSummary({
               <Text style={styles.lead}>Чаще всего: </Text>
               {topPlans.map((p) => `${p.title} ${p.count}`).join(" · ")}
             </Text>
+          ) : null}
+          {coreLine ? (
+            <Text style={styles.line} numberOfLines={2}>
+              <Text style={styles.lead}>Основа: </Text>
+              {coreLine}
+            </Text>
+          ) : null}
+          {games.length > 0 ? (
+            <View>
+              <Text style={styles.section}>Специфики</Text>
+              {games.map((g) => (
+                <View key={g.id} style={styles.game}>
+                  <Text style={[styles.tryBody, styles.grow]} numberOfLines={1}>
+                    {g.title}
+                  </Text>
+                  {g.lastScore ? (
+                    <Text style={styles.score}>
+                      {formatScore(g.lastScore)}
+                      {g.winRate !== null ? ` · ${formatWinRate(g.winRate)}` : ""}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
           ) : null}
           {showLastCheck && lastCheck ? (
             <Text style={styles.line}>
@@ -137,4 +180,12 @@ const makeStyles = (theme: Theme) =>
     tryText: { flex: 1, gap: 2 },
     tryBody: { color: theme.colors.text, fontSize: 14, lineHeight: 20 },
     tryPlan: { color: theme.colors.muted, fontSize: 13 },
+    game: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing(3),
+      minHeight: 36,
+    },
+    score: { color: theme.colors.muted, fontSize: 13, fontVariant: ["tabular-nums"] },
+    grow: { flex: 1 },
   })
