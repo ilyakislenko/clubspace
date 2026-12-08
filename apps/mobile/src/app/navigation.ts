@@ -124,7 +124,9 @@ export type RootStackParamList = {
   Achievements: undefined
   // The member's training journal; from a plan, only the notes about that plan
   // (or one of its steps), «Все записи» drops the filter.
-  Journal: { planId: string; planItemId?: string; title: string } | undefined
+  Journal:
+    | { planId: string; planTitle: string; planItemId?: string; planItemTitle?: string }
+    | undefined
   Announcements: undefined
   // «Сообщения клуба»: what the club sent this member (or the child acted
   // for), and one message — opening it stamps «открыли».

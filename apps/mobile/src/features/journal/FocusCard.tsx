@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 
 import type { JournalCheckResult, JournalEntry } from "../../shared/api/journal"
@@ -10,7 +10,13 @@ import type { Theme } from "../../shared/theme"
 import { errorMessage } from "../../shared/error-message"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { useVocabulary } from "../../shared/use-vocabulary"
-import { canCheckFocus, CHECK_LABEL, CHECK_RESULTS, entryMetaLine } from "./journal-format"
+import {
+  canCheckFocus,
+  CHECK_AFTER_MS,
+  CHECK_LABEL,
+  CHECK_RESULTS,
+  entryMetaLine,
+} from "./journal-format"
 
 /**
  * «Фокус на тренировку»: the one note chosen for the next training. A while
@@ -32,6 +38,18 @@ export function FocusCard({
   const vocabulary = useVocabulary()
   const meta = entryMetaLine(focus)
   const checkable = canCheckFocus(focus, Date.now())
+  // The screen stays open across the training: re-render when «Проверил?»
+  // is due, so it appears without leaving and coming back.
+  const [, setTick] = useState(0)
+  const checkAt =
+    !focus.checkedAt && focus.focusedAt ? Date.parse(focus.focusedAt) + CHECK_AFTER_MS : null
+  useEffect(() => {
+    if (checkAt === null) return
+    const wait = checkAt - Date.now()
+    if (wait <= 0) return
+    const timer = setTimeout(() => setTick((t) => t + 1), wait)
+    return () => clearTimeout(timer)
+  }, [checkAt])
   const sheet = useSheetAction()
   const [picked, setPicked] = useState<JournalCheckResult>("yes")
 

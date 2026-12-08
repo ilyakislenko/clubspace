@@ -80,11 +80,13 @@ const ITEMS = [
 
 type Cond = unknown
 const matches = (value: unknown, cond: Cond): boolean => {
-    if (cond !== null && typeof cond === 'object' && !(cond instanceof Date)) {
-        const c = cond as { not?: unknown; lte?: Date; gte?: Date }
+    if (cond instanceof Date) return value instanceof Date && value.getTime() === cond.getTime()
+    if (cond !== null && typeof cond === 'object') {
+        const c = cond as { not?: unknown; lte?: Date; gte?: Date; lt?: Date }
         if ('not' in c && (c.not === null ? value === null : value === c.not)) return false
         if (c.lte && !(value instanceof Date && value <= c.lte)) return false
         if (c.gte && !(value instanceof Date && value >= c.gte)) return false
+        if (c.lt && !(value instanceof Date && value < c.lt)) return false
         return true
     }
     return value === cond
@@ -166,7 +168,8 @@ const build = (rows: Row[] = []) => {
     }
     const prisma = {
         ...db,
-        $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+        // An interactive transaction runs on the same in-memory journal.
+        $transaction: jest.fn(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db)),
     }
     return { prisma, rows }
 }
@@ -479,6 +482,50 @@ describe('journal focus', () => {
         await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(NotFoundError)
         expect(d.rows[0].checkedAt).toBeNull()
     })
+
+    it('refuses to check a focus checked meanwhile (409), keeping the first answer', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3) })])
+        // Another device checks between this request's read and its write.
+        d.prisma.trainingJournalEntry.updateMany.mockImplementationOnce(async () => {
+            Object.assign(d.rows[0], { checkedAt: at(4), checkResult: 'no' })
+            return { count: 0 }
+        })
+        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
+        expect(d.rows[0].checkResult).toBe('no')
+    })
+
+    it('refuses to check an already checked focus again (409)', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3), checkedAt: at(4), checkResult: 'no' })])
+        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
+        expect(d.rows[0].checkResult).toBe('no')
+    })
+
+    it('sets the focus in a Serializable transaction', async () => {
+        const d = build([row()])
+        await focus(d, 'e1')
+        expect(d.prisma.$transaction.mock.calls[0][1]).toEqual({ isolationLevel: 'Serializable' })
+    })
+
+    it('retries a set that lost a serialization conflict once', async () => {
+        const d = build([row({ id: 'prev', focusedAt: at(3) }), row()])
+        d.prisma.$transaction.mockRejectedValueOnce({ code: 'P2034' })
+        const out = await focus(d, 'e1')
+        expect(out.id).toBe('e1')
+        expect(d.prisma.$transaction).toHaveBeenCalledTimes(2)
+        expect(d.rows[0].focusedAt).toBeNull()
+    })
+
+    it('refuses (409) when the set loses twice, and passes other errors through', async () => {
+        const d = build([row()])
+        d.prisma.$transaction
+            .mockRejectedValueOnce({ code: 'P2034' })
+            .mockRejectedValueOnce({ code: 'P2034' })
+        await expect(focus(d, 'e1')).rejects.toBeInstanceOf(ConflictError)
+        expect(d.rows[0].focusedAt).toBeNull()
+        const boom = new Error('db down')
+        d.prisma.$transaction.mockRejectedValueOnce(boom)
+        await expect(focus(d, 'e1')).rejects.toBe(boom)
+    })
 })
 
 describe('journal inputs', () => {
@@ -522,7 +569,7 @@ describe('getJournalSummary', () => {
         expect(findMany.mock.calls[0][0].where).toEqual({
             workspaceId: 'w1',
             userId: 'u1',
-            entryDate: { gte: new Date('2026-07-14T00:00:00Z') },
+            entryDate: { gte: new Date('2026-07-14T00:00:00Z'), lt: new Date('2026-07-21T00:00:00Z') },
         })
         expect(findFirst.mock.calls[0][0].where).toEqual({
             workspaceId: 'w1',
@@ -550,6 +597,7 @@ describe('getJournalSummary', () => {
         })
         expect(findMany.mock.calls[0][0].where.entryDate).toEqual({
             gte: new Date('2026-07-20T00:00:00Z'),
+            lt: new Date('2026-07-21T00:00:00Z'),
         })
     })
 })

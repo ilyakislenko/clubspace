@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack"
-import React, { useCallback, useEffect, useRef, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Keyboard,
@@ -54,6 +54,7 @@ import {
   KIND_LABEL,
   KINDS,
   type JournalPosition,
+  positionLabel,
   positionOf,
 } from "./journal-format"
 import { KindPicker } from "./KindPicker"
@@ -86,6 +87,24 @@ export function JournalScreen({ route, navigation }: Props) {
   const { showToast } = useToast()
   const workspaceId = workspace?.workspaceId ?? null
   const planFilter = route.params ?? null
+  const filterPlanId = planFilter?.planId
+  const filterPlanTitle = planFilter?.planTitle
+  const filterItemId = planFilter?.planItemId
+  const filterItemTitle = planFilter?.planItemTitle
+  // The plan (or step) the journal is filtered to — also where a note written
+  // here goes.
+  const filterPosition = useMemo<JournalPosition | null>(
+    () =>
+      filterPlanId
+        ? {
+            planId: filterPlanId,
+            planTitle: filterPlanTitle ?? "",
+            planItemId: filterItemId ?? null,
+            planItemTitle: filterItemTitle ?? null,
+          }
+        : null,
+    [filterPlanId, filterPlanTitle, filterItemId, filterItemTitle],
+  )
 
   const [entries, setEntries] = useState<JournalEntry[] | null>(null)
   const [kindFilter, setKindFilter] = useState<JournalKind | null>(null)
@@ -93,12 +112,7 @@ export function JournalScreen({ route, navigation }: Props) {
   const [summary, setSummary] = useState<JournalSummary | null>(null)
   const [body, setBody] = useState("")
   const [kind, setKind] = useState<JournalKind | null>(null)
-  // A note written from a plan's notes is about that plan.
-  const [position, setPosition] = useState<JournalPosition | null>(
-    planFilter
-      ? { planId: planFilter.planId, planTitle: planFilter.title, planItemId: null, planItemTitle: null }
-      : null,
-  )
+  const [position, setPosition] = useState<JournalPosition | null>(filterPosition)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // What the ErrorRetry button re-runs: a failed save must retry the save
@@ -111,8 +125,15 @@ export function JournalScreen({ route, navigation }: Props) {
   const [menuFor, setMenuFor] = useState<JournalEntry | null>(null)
   const menu = useSheetAction({ onClosed: () => setMenuFor(null) })
 
-  const filterPlanId = planFilter?.planId
-  const filterItemId = planFilter?.planItemId
+  // Opened again from another plan or step (the screen stays, its params
+  // change): the composer takes the new position, the type filter and an
+  // open edit are dropped.
+  useEffect(() => {
+    setPosition(filterPosition)
+    setKindFilter(null)
+    setEditing(null)
+  }, [filterPosition])
+
   const load = useCallback(async () => {
     if (!workspaceId) return
     setError(null)
@@ -177,7 +198,7 @@ export function JournalScreen({ route, navigation }: Props) {
       if (shown) setEntries((prev) => [entry, ...(prev ?? [])])
       setBody("")
       setKind(null)
-      if (!planFilter) setPosition(null)
+      setPosition(filterPosition)
       // Put the keyboard away so the saved entry is visible under the form.
       Keyboard.dismiss()
       plansTouched(positionOf(entry))
@@ -335,7 +356,7 @@ export function JournalScreen({ route, navigation }: Props) {
         {planFilter ? (
           <View style={styles.filterBar}>
             <Text style={styles.filterTitle} numberOfLines={2}>
-              Заметки: {planFilter.title}
+              Заметки: {filterPosition ? positionLabel(filterPosition) : ""}
             </Text>
             <Pressable
               onPress={() => navigation.replace("Journal")}

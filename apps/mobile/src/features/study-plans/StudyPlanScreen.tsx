@@ -561,7 +561,14 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                 {journalOn && (plan.myNotesCount ?? 0) > 0 ? (
                   <Pressable
                     onPress={() =>
-                      navigation.navigate("Journal", { planId: plan.id, title: plan.title })
+                      // The step keys are sent empty: a journal already open on
+                      // a step (params merge) shows the whole plan.
+                      navigation.navigate("Journal", {
+                        planId: plan.id,
+                        planTitle: plan.title,
+                        planItemId: undefined,
+                        planItemTitle: undefined,
+                      })
                     }
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.notesLink, pressed && styles.pressed]}
@@ -712,8 +719,9 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           onOpenJournal={() =>
             navigation.navigate("Journal", {
               planId: plan.id,
+              planTitle: plan.title,
               planItemId: notesFor.id,
-              title: `${plan.title} · ${notesFor.title || notesFor.video?.title || "Фрагмент"}`,
+              planItemTitle: notesFor.title || notesFor.video?.title || "Фрагмент",
             })
           }
           onClosed={() => setNotesFor(null)}

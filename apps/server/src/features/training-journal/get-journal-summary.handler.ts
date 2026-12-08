@@ -19,13 +19,15 @@ export class GetJournalSummaryHandler
 
     async execute(f: GetJournalSummaryFeature): Promise<GetJournalSummaryFeatureResponse> {
         const days = f.payload.days ?? 7
-        // Training days are UTC dates (entryDate): today and the days before.
+        // Training days are UTC dates (entryDate): today and the days before;
+        // a note dated ahead (entryDate is free) stays out.
         const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`)
         const since = new Date(today.getTime() - (days - 1) * DAY_MS)
+        const tomorrow = new Date(today.getTime() + DAY_MS)
         const scope = { workspaceId: f.workspaceId, userId: f.userId }
         const [rows, check] = await Promise.all([
             this.prisma.trainingJournalEntry.findMany({
-                where: { ...scope, entryDate: { gte: since } },
+                where: { ...scope, entryDate: { gte: since, lt: tomorrow } },
                 orderBy: [{ entryDate: 'desc' }, { createdAt: 'desc' }],
                 select: {
                     id: true,
