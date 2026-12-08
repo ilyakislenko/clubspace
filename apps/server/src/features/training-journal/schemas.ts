@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { Prisma, PrismaService } from '../../infrastructure/prisma'
 import { BadRequestError, NotFoundError } from '../../shared/errors/shared.errors'
-import { RECENT_CHECKS, winRate } from './training-journal-utils'
+import { RECENT_CHECKS } from './training-journal-utils'
 
 // What a note is: «Сработало» / «Ошибка» / «Попробовать» / «Специфика» (a
 // positional game: a start, my goal, their goal, played for a score).
@@ -51,13 +51,13 @@ export const JournalEntrySchema = z.object({
 
 export type JournalEntryDto = z.infer<typeof JournalEntrySchema>
 
-/** What every read of an entry includes: plan and step titles, every check. */
+/** What every read of an entry includes: plan and step titles, the latest checks. */
 export const journalEntryInclude = {
     plan: { select: { title: true } },
     planItem: { select: { title: true } },
-    // All of them: the win rate counts every scored check (one a training).
     checks: {
         orderBy: [{ checkedAt: 'desc' }, { id: 'asc' }],
+        take: RECENT_CHECKS,
         select: { checkedAt: true, result: true, wins: true, rounds: true },
     },
 } satisfies Prisma.TrainingJournalEntryInclude
@@ -83,7 +83,8 @@ type EntryRow = {
     checks: { checkedAt: Date; result: string; wins: number | null; rounds: number | null }[]
 }
 
-export const serializeEntry = (e: EntryRow): JournalEntryDto => ({
+/** One entry; `winRate` comes from `loadWinRates` (every check, not just these). */
+export const serializeEntry = (e: EntryRow, winRate: number | null): JournalEntryDto => ({
     id: e.id,
     entryDate: e.entryDate.toISOString().slice(0, 10),
     body: e.body,
@@ -100,16 +101,58 @@ export const serializeEntry = (e: EntryRow): JournalEntryDto => ({
     checkResult:
         (e.checkResult as JournalEntryDto['checkResult'] | null) ?? null,
     checkNote: e.checkNote,
-    checks: e.checks.slice(0, RECENT_CHECKS).map((c) => ({
+    checks: e.checks.map((c) => ({
         checkedAt: c.checkedAt.toISOString(),
         result: c.result as JournalCheckResult,
         wins: c.wins,
         rounds: c.rounds,
     })),
-    winRate: winRate(e.checks),
+    winRate,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
 })
+
+/**
+ * Rounds won of rounds played over every scored check of these entries, by
+ * entry (0..1); an entry never scored is absent. One grouped query.
+ */
+export async function loadWinRates(
+    prisma: PrismaService,
+    entryIds: readonly string[],
+): Promise<Map<string, number>> {
+    if (entryIds.length === 0) return new Map()
+    const sums = await prisma.trainingJournalCheck.groupBy({
+        by: ['entryId'],
+        where: { entryId: { in: [...entryIds] }, rounds: { not: null } },
+        _sum: { wins: true, rounds: true },
+    })
+    return new Map(
+        sums.flatMap((s) =>
+            s._sum.rounds ? [[s.entryId, (s._sum.wins ?? 0) / s._sum.rounds] as const] : [],
+        ),
+    )
+}
+
+/** Entries with their win rates (one grouped query for all of them). */
+export async function serializeEntries(
+    prisma: PrismaService,
+    rows: readonly EntryRow[],
+): Promise<JournalEntryDto[]> {
+    const rates = await loadWinRates(
+        prisma,
+        rows.map((r) => r.id),
+    )
+    return rows.map((r) => serializeEntry(r, rates.get(r.id) ?? null))
+}
+
+/** One entry with its win rate. */
+export async function serializeOne(
+    prisma: PrismaService,
+    row: EntryRow,
+): Promise<JournalEntryDto> {
+    const rates = await loadWinRates(prisma, [row.id])
+    return serializeEntry(row, rates.get(row.id) ?? null)
+}
 
 /** The plan/step fields a create or an edit may send (null clears). */
 export const JournalLinkFields = {

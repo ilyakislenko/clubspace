@@ -128,9 +128,11 @@ const build = (rows: Row[] = [], checks: CheckRow[] = []) => {
         ...r,
         plan: PLANS.find((p) => p.id === r.planId) ?? null,
         planItem: ITEMS.find((i) => i.id === r.planItemId) ?? null,
+        // Like the include: the 10 newest.
         checks: checks
             .filter((c) => c.entryId === r.id)
-            .sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime()),
+            .sort((a, b) => b.checkedAt.getTime() - a.checkedAt.getTime())
+            .slice(0, 10),
     })
     const byFocusDesc = (a: Row, b: Row) =>
         (b.focusedAt?.getTime() ?? 0) - (a.focusedAt?.getTime() ?? 0)
@@ -178,6 +180,23 @@ const build = (rows: Row[] = [], checks: CheckRow[] = []) => {
                 checks.push(data)
                 return data
             }),
+            // Sums per entry over the scored checks of the entries asked for.
+            groupBy: jest.fn(async ({ where: w }: { where: { entryId: { in: string[] } } }) =>
+                w.entryId.in.flatMap((entryId) => {
+                    const scored = checks.filter((c) => c.entryId === entryId && c.rounds !== null)
+                    return scored.length === 0
+                        ? []
+                        : [
+                              {
+                                  entryId,
+                                  _sum: {
+                                      wins: scored.reduce((s, c) => s + (c.wins ?? 0), 0),
+                                      rounds: scored.reduce((s, c) => s + (c.rounds ?? 0), 0),
+                                  },
+                              },
+                          ]
+                }),
+            ),
         },
         studyPlan: {
             findFirst: jest.fn(
@@ -397,12 +416,17 @@ describe('updateJournalEntry', () => {
 })
 
 describe('listJournal', () => {
-    it('queries the member’s own entries newest-first with counts', async () => {
-        const findMany = jest
+    it('queries the member’s own entries newest-first with counts, rates in one query', async () => {
+        const entry = (id: string) => ({ ...row({ id }), plan: null, planItem: null, checks: [] })
+        const findMany = jest.fn().mockResolvedValue([entry('e1'), entry('e2')])
+        const count = jest.fn().mockResolvedValue(2)
+        const groupBy = jest
             .fn()
-            .mockResolvedValue([{ ...row(), plan: null, planItem: null, checks: [] }])
-        const count = jest.fn().mockResolvedValue(1)
-        const prisma = { trainingJournalEntry: { findMany, count } } as never
+            .mockResolvedValue([{ entryId: 'e2', _sum: { wins: 3, rounds: 4 } }])
+        const prisma = {
+            trainingJournalEntry: { findMany, count },
+            trainingJournalCheck: { groupBy },
+        } as never
         const out = await new ListJournalHandler(prisma).execute(
             new ListJournalFeature({}, 'w1', 'u1'),
         )
@@ -410,8 +434,16 @@ describe('listJournal', () => {
             workspaceId: 'w1',
             userId: 'u1',
         })
-        expect(out.total).toBe(1)
-        expect(out.entries[0]).toMatchObject({ id: 'e1', entryDate: '2026-07-20' })
+        expect(out.total).toBe(2)
+        expect(out.entries[0]).toMatchObject({ id: 'e1', entryDate: '2026-07-20', winRate: null })
+        expect(out.entries[1]).toMatchObject({ id: 'e2', winRate: 0.75 })
+        // The include keeps only the latest checks; one grouped query rates them all.
+        expect(findMany.mock.calls[0][0].include.checks.take).toBe(10)
+        expect(groupBy).toHaveBeenCalledTimes(1)
+        expect(groupBy.mock.calls[0][0].where).toEqual({
+            entryId: { in: ['e1', 'e2'] },
+            rounds: { not: null },
+        })
     })
 
     it('narrows by type, plan and step, still within the member’s own', async () => {
@@ -623,6 +655,18 @@ describe('«Специфики» (positional games)', () => {
         expect(d.rows[0]).toMatchObject({ gameMyGoal: 'B', gameTheirGoal: 'C' })
     })
 
+    it('leaving «Специфика» clears its fields', async () => {
+        const d = build([row({ ...game, id: 'g1' })])
+        const out = await update(d, { kind: 'worked' }, 'g1')
+        expect(d.rows[0]).toMatchObject({
+            kind: 'worked',
+            gameStart: null,
+            gameMyGoal: null,
+            gameTheirGoal: null,
+        })
+        expect(out).toMatchObject({ gameStart: null, gameMyGoal: null, gameTheirGoal: null })
+    })
+
     it.each([
         [5, 5, 'yes'],
         [4, 6, 'yes'],
@@ -734,6 +778,7 @@ describe('getJournalSummary', () => {
         lastCheck: unknown = null,
         focused: unknown[] = [],
         games: unknown[] = [],
+        sums: unknown[] = [],
     ) => {
         // In the handler's order: the window's notes, its focuses, its games.
         const findMany = jest
@@ -742,11 +787,15 @@ describe('getJournalSummary', () => {
             .mockResolvedValueOnce(focused)
             .mockResolvedValueOnce(games)
         const findFirst = jest.fn().mockResolvedValue(lastCheck)
-        const prisma = { trainingJournalEntry: { findMany, findFirst } }
+        const groupBy = jest.fn().mockResolvedValue(sums)
+        const prisma = {
+            trainingJournalEntry: { findMany, findFirst },
+            trainingJournalCheck: { groupBy },
+        }
         const out = new GetJournalSummaryHandler(prisma as never).execute(
             new GetJournalSummaryFeature(payload, 'w1', 'u1'),
         )
-        return { out, findMany, findFirst }
+        return { out, findMany, findFirst, groupBy }
     }
 
     it('reads the member’s own last 7 training days, today included', async () => {
@@ -766,7 +815,7 @@ describe('getJournalSummary', () => {
         expect(findMany.mock.calls[1][0].where).toEqual({
             workspaceId: 'w1',
             userId: 'u1',
-            focusedAt: { gte: new Date('2026-07-14T00:00:00Z') },
+            focusedAt: { gte: new Date('2026-07-14T00:00:00Z'), lt: new Date('2026-07-21T00:00:00Z') },
         })
         expect(findMany.mock.calls[2][0].where).toEqual({
             workspaceId: 'w1',
@@ -785,7 +834,7 @@ describe('getJournalSummary', () => {
     })
 
     it('honours days and returns the aggregation, core split, games and last check', async () => {
-        const { out, findMany } = run(
+        const { out, findMany, groupBy } = run(
             { days: 1 },
             [
                 { id: 'a', body: 'try x', kind: 'try', planId: 'p1', checkResult: null, plan: { title: 'Half', isCore: true } },
@@ -799,13 +848,13 @@ describe('getJournalSummary', () => {
                     id: 'g1',
                     body: 'Специфика: из халфа',
                     createdAt: new Date('2026-07-19T10:00:00Z'),
+                    checkedAt: null,
                     plan: { title: 'Half' },
-                    checks: [
-                        { checkedAt: new Date('2026-07-20T11:00:00Z'), wins: 3, rounds: 5 },
-                        { checkedAt: new Date('2026-07-18T11:00:00Z'), wins: 1, rounds: 5 },
-                    ],
+                    // The newest scored check only (the query's take: 1).
+                    checks: [{ checkedAt: new Date('2026-07-20T11:00:00Z'), wins: 3, rounds: 5 }],
                 },
             ],
+            [{ entryId: 'g1', _sum: { wins: 4, rounds: 10 } }],
         )
         await expect(out).resolves.toEqual({
             days: 1,
@@ -825,6 +874,10 @@ describe('getJournalSummary', () => {
                     winRate: 0.4,
                 },
             ],
+        })
+        expect(groupBy.mock.calls[0][0].where).toEqual({
+            entryId: { in: ['g1'] },
+            rounds: { not: null },
         })
         expect(findMany.mock.calls[0][0].where.entryDate).toEqual({
             gte: new Date('2026-07-20T00:00:00Z'),

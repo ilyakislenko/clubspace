@@ -10,6 +10,8 @@ import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { formatScore, formatWinRate } from "./game-format"
 import { CHECK_LABEL, KIND_LABEL, KINDS } from "./journal-format"
 
+const NO_ACTIVITY = { notes: 0, focuses: 0 }
+
 /**
  * «За неделю»: one folded row; opened, the counts by type, the plans written
  * about most, the «Попробовать» not yet done (a tap adds one to the focus) and
@@ -31,7 +33,18 @@ export function WeekSummary({
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const [open, setOpen] = useState(false)
-  const { counts, topPlans, openTries, lastCheck, total, core, other, games } = summary
+  // A server from before «Основа» and «Специфики» (during the rollout) sends
+  // neither: no core line, no games.
+  const {
+    counts,
+    topPlans,
+    openTries,
+    lastCheck,
+    total,
+    core = NO_ACTIVITY,
+    other = NO_ACTIVITY,
+    games = [],
+  } = summary
   // Only for a member who marks core plans; otherwise it would say nothing.
   const coreLine =
     core.notes + core.focuses > 0

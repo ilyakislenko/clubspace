@@ -2,7 +2,7 @@ import { Feature, IFeatureHandler } from '@shelfjs/features'
 
 import { PrismaService } from '../../infrastructure/prisma'
 import { findOwnEntry } from './journal-focus'
-import { journalEntryInclude, serializeEntry } from './schemas'
+import { journalEntryInclude, serializeOne } from './schemas'
 import {
     SetJournalFocusFeature,
     SetJournalFocusFeatureResponse,
@@ -24,7 +24,7 @@ export class SetJournalFocusHandler
                 where: { id: entry.id },
                 include: journalEntryInclude,
             })
-            return serializeEntry(same)
+            return await serializeOne(this.prisma, same)
         }
         const updated = await this.prisma.trainingJournalEntry.update({
             where: { id: entry.id },
@@ -36,6 +36,6 @@ export class SetJournalFocusHandler
             },
             include: journalEntryInclude,
         })
-        return serializeEntry(updated)
+        return await serializeOne(this.prisma, updated)
     }
 }

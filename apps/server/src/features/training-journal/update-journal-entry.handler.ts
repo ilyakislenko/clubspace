@@ -7,7 +7,7 @@ import {
     gameField,
     journalEntryInclude,
     resolveJournalLinks,
-    serializeEntry,
+    serializeOne,
 } from './schemas'
 import {
     UpdateJournalEntryFeature,
@@ -41,13 +41,18 @@ export class UpdateJournalEntryHandler
         if (!current) {
             throw new NotFoundError({ message: 'Запись не найдена' })
         }
-        // The game fields sent (empty clears); a «Специфика» after the edit
-        // still needs its start and goal.
-        const game = {
-            ...(gameStart !== undefined ? { gameStart: gameField(gameStart) } : {}),
-            ...(gameMyGoal !== undefined ? { gameMyGoal: gameField(gameMyGoal) } : {}),
-            ...(gameTheirGoal !== undefined ? { gameTheirGoal: gameField(gameTheirGoal) } : {}),
-        }
+        // The game fields sent (empty clears); leaving «Специфика» clears all
+        // three. A «Специфика» after the edit still needs its start and goal.
+        const leavesGame = kind !== undefined && kind !== 'game'
+        const game = leavesGame
+            ? { gameStart: null, gameMyGoal: null, gameTheirGoal: null }
+            : {
+                  ...(gameStart !== undefined ? { gameStart: gameField(gameStart) } : {}),
+                  ...(gameMyGoal !== undefined ? { gameMyGoal: gameField(gameMyGoal) } : {}),
+                  ...(gameTheirGoal !== undefined
+                      ? { gameTheirGoal: gameField(gameTheirGoal) }
+                      : {}),
+              }
         assertGameFields(
             kind !== undefined ? kind : current.kind,
             game.gameStart !== undefined ? game.gameStart : current.gameStart,
@@ -87,6 +92,6 @@ export class UpdateJournalEntryHandler
             },
             include: journalEntryInclude,
         })
-        return serializeEntry(entry)
+        return await serializeOne(this.prisma, entry)
     }
 }

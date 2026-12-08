@@ -5,7 +5,7 @@ import {
     GetJournalSummaryFeature,
     GetJournalSummaryFeatureResponse,
 } from './get-journal-summary.feature'
-import type { JournalCheckResult } from './schemas'
+import { loadWinRates, type JournalCheckResult } from './schemas'
 import { splitCore, summarizeGames, summarizeJournal } from './training-journal-utils'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -46,7 +46,7 @@ export class GetJournalSummaryHandler
             }),
             // Notes made a focus in the window (whenever written).
             this.prisma.trainingJournalEntry.findMany({
-                where: { ...scope, focusedAt: { gte: since } },
+                where: { ...scope, focusedAt: { gte: since, lt: tomorrow } },
                 select: { plan: { select: { isCore: true } } },
             }),
             // «Специфики» written in the window or played (checked) in it.
@@ -63,14 +63,24 @@ export class GetJournalSummaryHandler
                     id: true,
                     body: true,
                     createdAt: true,
+                    // The latest check (the note keeps it until re-focused).
+                    checkedAt: true,
                     plan: { select: { title: true } },
+                    // Only the newest scored check, for the last score; the win
+                    // rate comes from grouped sums below.
                     checks: {
+                        where: { rounds: { not: null } },
                         orderBy: [{ checkedAt: 'desc' }, { id: 'asc' }],
+                        take: 1,
                         select: { checkedAt: true, wins: true, rounds: true },
                     },
                 },
             }),
         ])
+        const rates = await loadWinRates(
+            this.prisma,
+            games.map((g) => g.id),
+        )
         const summary = summarizeJournal(
             rows.map((r) => ({
                 id: r.id,
@@ -96,13 +106,24 @@ export class GetJournalSummaryHandler
                 focused.map((r) => ({ planIsCore: r.plan?.isCore ?? false })),
             ),
             games: summarizeGames(
-                games.map((g) => ({
-                    id: g.id,
-                    body: g.body,
-                    planTitle: g.plan?.title ?? null,
-                    createdAt: g.createdAt,
-                    checks: g.checks,
-                })),
+                games.map((g) => {
+                    const scored = g.checks[0]
+                    const times = [g.checkedAt, scored?.checkedAt].flatMap((t) =>
+                        t ? [t.getTime()] : [],
+                    )
+                    return {
+                        id: g.id,
+                        body: g.body,
+                        planTitle: g.plan?.title ?? null,
+                        createdAt: g.createdAt,
+                        lastCheckedAt: times.length > 0 ? new Date(Math.max(...times)) : null,
+                        lastScore:
+                            scored && scored.wins !== null && scored.rounds !== null
+                                ? { wins: scored.wins, rounds: scored.rounds }
+                                : null,
+                        winRate: rates.get(g.id) ?? null,
+                    }
+                }),
             ),
         }
     }

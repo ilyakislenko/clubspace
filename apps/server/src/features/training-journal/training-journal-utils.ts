@@ -68,20 +68,6 @@ export function summarizeJournal(
     return { total: rows.length, counts, topPlans, openTries, lastCheck }
 }
 
-type ScoredCheck = { wins: number | null; rounds: number | null }
-
-/** Rounds won of rounds played over every scored check (0..1); null = none. */
-export const winRate = (checks: readonly ScoredCheck[]): number | null => {
-    let wins = 0
-    let rounds = 0
-    for (const c of checks) {
-        if (c.rounds === null || c.wins === null) continue
-        wins += c.wins
-        rounds += c.rounds
-    }
-    return rounds > 0 ? wins / rounds : null
-}
-
 /**
  * A score's verdict: two thirds of the rounds or more = «Да», a third or more
  * = «Частично», less = «Нет». Integer arithmetic, so 2/3 is exactly «Да».
@@ -118,8 +104,11 @@ export type GameRow = {
     body: string
     planTitle: string | null
     createdAt: Date
-    // Newest first.
-    checks: readonly (ScoredCheck & { checkedAt: Date })[]
+    // The latest check (any kind); null = never checked.
+    lastCheckedAt: Date | null
+    lastScore: { wins: number; rounds: number } | null
+    // From the grouped sums over every scored check (loadWinRates).
+    winRate: number | null
 }
 
 export type GameSummary = {
@@ -139,20 +128,14 @@ export const summarizeGames = (games: readonly GameRow[]): GameSummary[] =>
     games
         .map((g) => ({
             game: g,
-            activity: Math.max(g.createdAt.getTime(), g.checks[0]?.checkedAt.getTime() ?? 0),
+            activity: Math.max(g.createdAt.getTime(), g.lastCheckedAt?.getTime() ?? 0),
         }))
         .sort((a, b) => b.activity - a.activity || a.game.id.localeCompare(b.game.id))
         .slice(0, SUMMARY_GAMES)
-        .map(({ game }) => {
-            const scored = game.checks.find(
-                (c): c is { checkedAt: Date; wins: number; rounds: number } =>
-                    c.rounds !== null && c.wins !== null,
-            )
-            return {
-                id: game.id,
-                title: excerpt(game.body, GAME_TITLE_LENGTH),
-                planTitle: game.planTitle,
-                lastScore: scored ? { wins: scored.wins, rounds: scored.rounds } : null,
-                winRate: winRate(game.checks),
-            }
-        })
+        .map(({ game }) => ({
+            id: game.id,
+            title: excerpt(game.body, GAME_TITLE_LENGTH),
+            planTitle: game.planTitle,
+            lastScore: game.lastScore,
+            winRate: game.winRate,
+        }))

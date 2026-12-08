@@ -7,7 +7,7 @@ import {
     CheckJournalFocusFeatureResponse,
 } from './check-journal-focus.feature'
 import { findOwnEntry } from './journal-focus'
-import { journalEntryInclude, serializeEntry } from './schemas'
+import { journalEntryInclude, serializeOne } from './schemas'
 import { deriveCheckResult } from './training-journal-utils'
 
 @Feature(CheckJournalFocusFeature)
@@ -57,6 +57,6 @@ export class CheckJournalFocusHandler
             where: { id: entry.id },
             include: journalEntryInclude,
         })
-        return serializeEntry(updated)
+        return await serializeOne(this.prisma, updated)
     }
 }

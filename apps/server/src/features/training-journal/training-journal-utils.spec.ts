@@ -4,7 +4,6 @@ import {
     splitCore,
     summarizeGames,
     summarizeJournal,
-    winRate,
     type GameRow,
     type SummaryRow,
 } from './training-journal-utils'
@@ -109,23 +108,6 @@ describe('excerpt', () => {
     })
 })
 
-describe('winRate', () => {
-    it('sums rounds won over rounds played across scored checks only', () => {
-        expect(
-            winRate([
-                { wins: 3, rounds: 5 },
-                { wins: 1, rounds: 5 },
-                { wins: null, rounds: null },
-            ]),
-        ).toBe(0.4)
-    })
-
-    it('is null with no scored check', () => {
-        expect(winRate([])).toBeNull()
-        expect(winRate([{ wins: null, rounds: null }])).toBeNull()
-    })
-})
-
 describe('deriveCheckResult', () => {
     it.each([
         [2, 3, 'yes'],
@@ -154,17 +136,20 @@ describe('splitCore', () => {
 
 describe('summarizeGames', () => {
     const day = (d: number, h = 12) => new Date(Date.UTC(2026, 6, d, h))
-    const g = (id: string, createdAt: Date, checks: GameRow['checks'] = []): GameRow => ({
+    const g = (id: string, createdAt: Date, over: Partial<GameRow> = {}): GameRow => ({
         id,
         body: `Специфика ${id}`,
         planTitle: null,
         createdAt,
-        checks,
+        lastCheckedAt: null,
+        lastScore: null,
+        winRate: null,
+        ...over,
     })
 
     it('orders by the latest check, else when written, at most 5', () => {
         const out = summarizeGames([
-            g('old-played', day(1), [{ checkedAt: day(19), wins: 1, rounds: 2 }]),
+            g('old-played', day(1), { lastCheckedAt: day(19) }),
             g('new', day(18)),
             g('a', day(2)),
             g('b', day(3)),
@@ -174,24 +159,16 @@ describe('summarizeGames', () => {
         expect(out.map((x) => x.id)).toEqual(['old-played', 'new', 'd', 'c', 'b'])
     })
 
-    it('reports the last scored check and the rate over all of them', () => {
+    it('passes the last score and win rate through, with a short title', () => {
         const [out] = summarizeGames([
-            g('x', day(1), [
-                { checkedAt: day(5), wins: null, rounds: null },
-                { checkedAt: day(4), wins: 2, rounds: 4 },
-                { checkedAt: day(3), wins: 4, rounds: 4 },
-            ]),
+            g('x', day(1), { lastScore: { wins: 2, rounds: 4 }, winRate: 0.75, body: 'а'.repeat(80) }),
         ])
         expect(out).toEqual({
             id: 'x',
-            title: 'Специфика x',
+            title: `${'а'.repeat(59)}…`,
             planTitle: null,
             lastScore: { wins: 2, rounds: 4 },
             winRate: 0.75,
         })
-    })
-
-    it('has no score for a game never played', () => {
-        expect(summarizeGames([g('x', day(1))])[0]).toMatchObject({ lastScore: null, winRate: null })
     })
 })

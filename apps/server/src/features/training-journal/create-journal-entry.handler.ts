@@ -53,6 +53,7 @@ export class CreateJournalEntryHandler
             },
             include: journalEntryInclude,
         })
-        return serializeEntry(entry)
+        // Just written: no checks yet, so no win rate.
+        return serializeEntry(entry, null)
     }
 }
