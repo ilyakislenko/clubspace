@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { StudyPlanBranchSchema, StudyPlanDetailSchema } from './schemas'
+import {
+    StudyPlanBranchSchema,
+    StudyPlanComboReactionSchema,
+    StudyPlanDetailSchema,
+} from './schemas'
 
 // From a bookmark / A–B segment, a chapter or the current moment — the app
 // copies the moment, its end and a title; the server only checks them.
@@ -15,6 +19,10 @@ export const AddMyStudyPlanItemFeatureInputSchema = z.object({
     nextPlanId: z.string().uuid().nullable().default(null),
     // The situation it answers («Колено стоит»).
     branch: StudyPlanBranchSchema.default(null),
+    // «Связка»: another step of this plan to follow up with, and how the
+    // partner answers (checked in the handler; kept only with a step).
+    comboItemId: z.string().uuid().nullable().default(null),
+    comboReaction: StudyPlanComboReactionSchema.default(null),
 })
 
 export const AddMyStudyPlanItemFeatureOutputSchema = StudyPlanDetailSchema

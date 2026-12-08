@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import { z } from 'zod'
 
 import { CourseAccessService } from '../../domains/playlist/services/course-access.service'
@@ -5,6 +6,7 @@ import { PrismaService, type PrismaTransactionClientType } from '../../infrastru
 import { BadRequestError, NotFoundError } from '../../shared/errors/shared.errors'
 import {
     StudyPlanBranchSchema,
+    StudyPlanComboReactionSchema,
     StudyPlanDescriptionSchema,
     StudyPlanTitleSchema,
 } from '../study-plans/schemas'
@@ -24,6 +26,10 @@ export const PlanTemplateItemInputSchema = z.object({
     branch: StudyPlanBranchSchema.default(null),
     // Another template of the club this moment leads to («Дальше → …»).
     nextTemplateId: z.string().uuid().nullable().default(null),
+    // «Связка»: another item of this list to follow up with, by its index,
+    // and how the partner answers (kept only with an item).
+    comboIndex: z.number().int().min(0).nullable().default(null),
+    comboReaction: StudyPlanComboReactionSchema.default(null),
 })
 export type PlanTemplateItemInput = z.infer<typeof PlanTemplateItemInputSchema>
 
@@ -66,6 +72,9 @@ export const PlanTemplateItemSchema = z.object({
     // Whether the caller may watch the video now; when not, its details stay hidden.
     accessible: z.boolean(),
     nextTemplate: TemplateRefSchema.nullable(),
+    // «Связка»: another item of this template, and how the partner answers.
+    comboItemId: z.string().uuid().nullable(),
+    comboReaction: z.string().nullable(),
     video: z
         .object({
             id: z.string().uuid(),
@@ -138,6 +147,17 @@ export async function assertTemplateContent(
     if (p.items.some((i) => !isValidItemRange(i.startSec, i.endSec))) {
         throw new BadRequestError({ message: 'Конец отрезка должен быть позже начала' })
     }
+    if (
+        p.items.some(
+            (item, index) =>
+                item.comboIndex !== null &&
+                (item.comboIndex === index || item.comboIndex >= p.items.length),
+        )
+    ) {
+        throw new BadRequestError({
+            message: 'Связка — только с другим фрагментом этого же шаблона',
+        })
+    }
     const videoIds = [...new Set(p.items.map((i) => i.videoId))]
     if (videoIds.length > 0) {
         const found = await prisma.video.count({
@@ -167,22 +187,33 @@ export async function assertTemplateContent(
     }
 }
 
-/** Rows to store for a template's items, in the given order. */
+/**
+ * Rows to store for a template's items, in the given order; ids are made
+ * here so a «Связка» (`comboIndex`) points to its item in the same insert.
+ */
 export const templateItemRows = (
     templateId: string,
     items: readonly PlanTemplateItemInput[],
-) =>
-    items.map((item, position) => ({
-        templateId,
-        position,
-        videoId: item.videoId,
-        startSec: item.startSec,
-        endSec: item.endSec,
-        title: item.title,
-        note: item.note || null,
-        branch: item.branch || null,
-        nextTemplateId: item.nextTemplateId,
-    }))
+) => {
+    const ids = items.map(() => randomUUID())
+    return items.map((item, position) => {
+        const comboItemId = item.comboIndex === null ? null : (ids[item.comboIndex] ?? null)
+        return {
+            id: ids[position],
+            templateId,
+            position,
+            videoId: item.videoId,
+            startSec: item.startSec,
+            endSec: item.endSec,
+            title: item.title,
+            note: item.note || null,
+            branch: item.branch || null,
+            nextTemplateId: item.nextTemplateId,
+            comboItemId,
+            comboReaction: comboItemId ? item.comboReaction || null : null,
+        }
+    })
+}
 
 /** Next free position at the end of the club's list. */
 export async function nextTemplatePosition(
@@ -261,6 +292,8 @@ export async function loadTemplateDetail(
                 branch: item.branch,
                 accessible,
                 nextTemplate: item.nextTemplate,
+                comboItemId: item.comboItemId,
+                comboReaction: item.comboReaction,
                 video: accessible
                     ? {
                           id: item.video.id,

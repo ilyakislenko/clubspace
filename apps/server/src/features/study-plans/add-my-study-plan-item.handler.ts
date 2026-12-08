@@ -10,7 +10,13 @@ import {
     AddMyStudyPlanItemFeature,
     AddMyStudyPlanItemFeatureResponse,
 } from './add-my-study-plan-item.feature'
-import { assertLinkablePlan, loadOwnPlan, loadPlanDetail, touchPlan } from './schemas'
+import {
+    assertComboItem,
+    assertLinkablePlan,
+    loadOwnPlan,
+    loadPlanDetail,
+    touchPlan,
+} from './schemas'
 import { isValidItemRange, MAX_STUDY_PLAN_ITEMS } from './study-plans-utils'
 
 @Feature(AddMyStudyPlanItemFeature)
@@ -35,6 +41,13 @@ export class AddMyStudyPlanItemHandler
         const plan = await loadOwnPlan(this.prisma, f)
         if (payload.nextPlanId) {
             await assertLinkablePlan(this.prisma, plan, payload.nextPlanId)
+        }
+        if (payload.comboItemId) {
+            await assertComboItem(this.prisma, {
+                planId: plan.id,
+                comboItemId: payload.comboItemId,
+                selfId: null,
+            })
         }
 
         // Only a lesson of the plan's club the member may watch right now
@@ -81,6 +94,8 @@ export class AddMyStudyPlanItemHandler
                     note: payload.note || null,
                     nextPlanId: payload.nextPlanId,
                     branch: payload.branch || null,
+                    comboItemId: payload.comboItemId,
+                    comboReaction: payload.comboItemId ? payload.comboReaction || null : null,
                 },
             })
         })

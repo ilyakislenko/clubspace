@@ -1562,17 +1562,25 @@ model StudyPlanItem {
   // template): links filled in later find exactly this moment. No foreign
   // key — replacing a template's items leaves an old copy's ids unmatched.
   templateItemId String? @db.Uuid
+  // «Связка»: the step of this plan to go to when the partner answers this
+  // one (`comboReaction`: how). Same plan only (checked by the API);
+  // deleting that step clears the link.
+  comboItemId   String? @db.Uuid
+  comboReaction String? @db.VarChar(200)
   createdAt   DateTime  @default(now())
 
   plan     StudyPlan  @relation("StudyPlanItems", fields: [planId], references: [id], onDelete: Cascade)
   nextPlan StudyPlan? @relation("StudyPlanItemNext", fields: [nextPlanId], references: [id], onDelete: SetNull)
   video    Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  comboItem StudyPlanItem?  @relation("StudyPlanItemCombo", fields: [comboItemId], references: [id], onDelete: SetNull)
+  comboOf   StudyPlanItem[] @relation("StudyPlanItemCombo")
   // The member's journal notes about this step (TrainingJournalEntry.planItemId).
   journalEntries TrainingJournalEntry[]
 
   @@index([planId, position])
   @@index([videoId])
   @@index([nextPlanId])
+  @@index([comboItemId])
 }
 
 // «Планы клуба»: a ready-made study plan the club's staff hand out. Members
@@ -1622,15 +1630,21 @@ model StudyPlanTemplateItem {
   note           String?  @db.Text
   branch         String?  @db.VarChar(80)
   nextTemplateId String?  @db.Uuid
+  // «Связка» to another item of this template (see StudyPlanItem).
+  comboItemId    String?  @db.Uuid
+  comboReaction  String?  @db.VarChar(200)
   createdAt      DateTime @default(now())
 
   template     StudyPlanTemplate  @relation("StudyPlanTemplateItems", fields: [templateId], references: [id], onDelete: Cascade)
   nextTemplate StudyPlanTemplate? @relation("StudyPlanTemplateItemNext", fields: [nextTemplateId], references: [id], onDelete: SetNull)
   video        Video              @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  comboItem    StudyPlanTemplateItem?  @relation("StudyPlanTemplateItemCombo", fields: [comboItemId], references: [id], onDelete: SetNull)
+  comboOf      StudyPlanTemplateItem[] @relation("StudyPlanTemplateItemCombo")
 
   @@index([templateId, position])
   @@index([videoId])
   @@index([nextTemplateId])
+  @@index([comboItemId])
 }
 
 // «Разбор видео»: a member's own clip (drilling, sparring) sent to the club's

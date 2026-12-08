@@ -296,4 +296,52 @@ describe('club plan templates', () => {
         expect(await ctx.prisma.studyPlanTemplate.count()).toBe(0)
         expect(await ctx.prisma.studyPlan.count()).toBe(0)
     })
+
+    it('carries a «Связка» through publishing and copying; deleting its step clears it', async () => {
+        const c = await setup()
+        const w = c.workspace.id
+        const other = await createPlan(w, c.coachActor, 'Другой', [{ videoId: c.v1.id, startSec: 1 }])
+        const guard = await createPlan(w, c.coachActor, 'Гард', [
+            { videoId: c.v1.id, startSec: 10 },
+            { videoId: c.v2.id, startSec: 20 },
+        ])
+        const read = async (planId: string, actor: Actor) =>
+            (await ctx.http().get(`${plans(w)}/${planId}`).set(...actor.auth).expect(200)).body
+                .items as Array<{ id: string; comboItemId: string | null; comboReaction: string | null }>
+        const [a, b] = await read(guard, c.coachActor)
+        const [elsewhere] = await read(other, c.coachActor)
+        const patch = (itemId: string, body: object) =>
+            ctx.http().patch(`${plans(w)}/${guard}/items/${itemId}`).set(...c.coachActor.auth).send(body)
+
+        await patch(a.id, { comboItemId: a.id }).expect(400)
+        await patch(a.id, { comboItemId: elsewhere.id }).expect(400)
+        await patch(a.id, { comboItemId: b.id, comboReaction: 'Встаёт' }).expect(200)
+
+        const published = await ctx
+            .http()
+            .post(`${templates(w)}/from-plan/${guard}`)
+            .set(...c.coachActor.auth)
+            .send({})
+            .expect(200)
+        const tItems = published.body.template.items
+        expect(tItems[0]).toMatchObject({ comboItemId: tItems[1].id, comboReaction: 'Встаёт' })
+
+        const copy = await ctx
+            .http()
+            .post(`${templates(w)}/${published.body.template.id}/add-to-my-plans`)
+            .set(...c.studentActor.auth)
+            .expect(200)
+        expect(copy.body.items[0]).toMatchObject({
+            comboItemId: copy.body.items[1].id,
+            comboReaction: 'Встаёт',
+        })
+
+        // The database clears a follow-up whose step is deleted.
+        await ctx
+            .http()
+            .delete(`${plans(w)}/${guard}/items/${b.id}`)
+            .set(...c.coachActor.auth)
+            .expect(200)
+        expect((await read(guard, c.coachActor))[0].comboItemId).toBeNull()
+    })
 })

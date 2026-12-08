@@ -16,6 +16,7 @@ import { useToast } from "../../shared/components/Toast"
 import { errorMessage } from "../../shared/error-message"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
+import { comboLine, comboOf } from "./plan-combo"
 import { sharedTitlePrefix } from "./plan-map-layout"
 import {
   buildPlanTree,
@@ -188,7 +189,9 @@ export function PlanOutline({
         </Pressable>
       )
     } else if (node.kind === "item") {
-      const label = techniqueLabel(node.title, categories.get(node.planId) ?? new Set())
+      const planCategories = categories.get(node.planId) ?? new Set<string>()
+      const label = techniqueLabel(node.title, planCategories)
+      const combo = comboOf(plans.get(node.planId)?.items ?? [], node.index, planCategories)
       const { link } = row
       const repeat = link?.state === "repeat"
       const opens = link && link.state !== "repeat" && link.state !== "far" ? link : null
@@ -198,12 +201,19 @@ export function PlanOutline({
       }
       const body = (
         <>
-          <Text
-            numberOfLines={2}
-            style={[styles.label, styles.itemText, !node.accessible && styles.lockedText]}
-          >
-            {label}
-          </Text>
+          <View style={styles.labelColumn}>
+            <Text
+              numberOfLines={2}
+              style={[styles.itemText, !node.accessible && styles.lockedText]}
+            >
+              {label}
+            </Text>
+            {combo && (
+              <Text numberOfLines={1} style={styles.comboText}>
+                ↳ {comboLine(combo)}
+              </Text>
+            )}
+          </View>
           {notesMark(notes)}
           {repeat && (
             <View style={styles.notes}>
@@ -214,7 +224,7 @@ export function PlanOutline({
       )
       const a11y = `${node.title}${notesLabel(notes)}${
         link ? `, дальше план «${short(link.title)}»${repeat ? ", уже выше в дереве" : ""}` : ""
-      }${node.accessible ? "" : ", недоступно"}`
+      }${combo ? `, связка: ${comboLine(combo)}` : ""}${node.accessible ? "" : ", недоступно"}`
       const leaf = node.accessible ? (
         dot
       ) : (
@@ -307,6 +317,14 @@ export function PlanOutline({
 
   const item = selected ? plans.get(selected.node.planId)?.items[selected.node.index] : null
   const link = selected?.link
+  const combo = selected
+    ? comboOf(
+        plans.get(selected.node.planId)?.items ?? [],
+        selected.node.index,
+        categories.get(selected.node.planId) ?? new Set(),
+      )
+    : null
+  const comboStep = combo && selected ? plans.get(selected.node.planId)?.items[combo.index] : null
   return (
     <>
       <ScrollView
@@ -340,6 +358,22 @@ export function PlanOutline({
               {item.accessible ? "Смотреть" : "Видео недоступно"}
             </Text>
           </Pressable>
+          {combo && (
+            <View style={styles.comboBlock}>
+              <Text style={styles.comboSheetText}>↳ {comboLine(combo)}</Text>
+              {comboStep?.accessible && (
+                <Pressable
+                  onPress={() => sheet.run(() => onPlay(selected.node.planId, combo.index))}
+                  accessibilityRole="button"
+                  style={styles.planButton}
+                >
+                  <Text numberOfLines={2} style={styles.planButtonText}>
+                    Смотреть «{combo.label}»
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
           {link && (
             <Pressable
               onPress={() => sheet.run(() => onOpenPlan(link.planId, link.title))}
@@ -381,7 +415,11 @@ const makeStyles = (theme: Theme) =>
     label: { flex: 1, marginLeft: -theme.spacing(1), color: theme.colors.text },
     rootText: { fontSize: 17, lineHeight: 22, fontWeight: "700" },
     branchText: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
-    itemText: { fontSize: 15, lineHeight: 20 },
+    labelColumn: { flex: 1, marginLeft: -theme.spacing(1), gap: 2 },
+    itemText: { fontSize: 15, lineHeight: 20, color: theme.colors.text },
+    comboText: { fontSize: 13, lineHeight: 18, color: theme.colors.muted },
+    comboBlock: { gap: theme.spacing(1) },
+    comboSheetText: { fontSize: 15, lineHeight: 21, color: theme.colors.muted },
     lockedText: { color: theme.colors.muted },
     planText: { fontSize: 15, lineHeight: 20, fontWeight: "700" },
     trailingText: { marginLeft: theme.spacing(2), fontSize: 13, color: theme.colors.muted },

@@ -65,6 +65,8 @@ type TemplateItem = {
     note: string | null
     branch: string | null
     nextTemplateId: string | null
+    comboItemId: string | null
+    comboReaction: string | null
     createdAt: Date
 }
 type Plan = {
@@ -89,6 +91,8 @@ type PlanItem = {
     note: string | null
     branch: string | null
     nextPlanId: string | null
+    comboItemId: string | null
+    comboReaction: string | null
     practicedAt: Date | null
     templateItemId?: string | null
     createdAt: Date
@@ -148,6 +152,8 @@ const templateItem = (id: string, over: Partial<TemplateItem> = {}): TemplateIte
     note: null,
     branch: null,
     nextTemplateId: null,
+    comboItemId: null,
+    comboReaction: null,
     createdAt: T0,
     ...over,
 })
@@ -174,6 +180,8 @@ const planItem = (id: string, over: Partial<PlanItem> = {}): PlanItem => ({
     note: null,
     branch: null,
     nextPlanId: null,
+    comboItemId: null,
+    comboReaction: null,
     practicedAt: null,
     createdAt: T0,
     ...over,
@@ -850,6 +858,55 @@ describe('AddPlanTemplateToMyPlans (a member takes one)', () => {
     it("refuses another club's template", async () => {
         const d = build({ templates: [template('tW', { workspaceId: 'w2' })] })
         await expect(addToMine(d, M1, 'tW')).rejects.toBeInstanceOf(NotFoundError)
+    })
+})
+
+describe('«Связка» across copies: the follow-up points to the copy of its step', () => {
+    it('a direct template stores it by index and refuses itself or a missing index', async () => {
+        const d = build()
+        const step = { videoId: 'v1', startSec: 5, endSec: null, title: '', note: null, branch: null, nextTemplateId: null, comboIndex: null, comboReaction: null }
+        const out = await create(d, coach, {
+            items: [{ ...step, comboIndex: 1, comboReaction: 'Встаёт' }, { ...step, startSec: 9 }],
+        })
+        expect(out.items[0]).toMatchObject({ comboItemId: out.items[1].id, comboReaction: 'Встаёт' })
+        expect(out.items[1]).toMatchObject({ comboItemId: null, comboReaction: null })
+        for (const comboIndex of [0, 2]) {
+            await expect(
+                create(d, coach, { items: [{ ...step, comboIndex }, step] }),
+            ).rejects.toBeInstanceOf(BadRequestError)
+        }
+        expect(d.templates).toHaveLength(1)
+    })
+
+    it('publishing a plan points it to the snapshot of its step', async () => {
+        const d = build({
+            plans: [plan('p1')],
+            planItems: [
+                planItem('i1', { position: 0, comboItemId: 'i2', comboReaction: 'Отходит' }),
+                planItem('i2', { position: 1, startSec: 20 }),
+            ],
+        })
+        const { template: out } = await publish(d, coach, 'p1')
+        expect(out.items.map((i) => [i.startSec, i.comboItemId, i.comboReaction])).toEqual([
+            [10, out.items[1].id, 'Отходит'],
+            [20, null, null],
+        ])
+    })
+
+    it("a member's copy points it to the copy of its step", async () => {
+        const d = build({
+            templates: [template('tA')],
+            templateItems: [
+                templateItem('a1', { position: 0, comboItemId: 'a2', comboReaction: 'Встаёт' }),
+                templateItem('a2', { position: 1, startSec: 20 }),
+            ],
+        })
+        const copy = await addToMine(d, M1, 'tA')
+        expect(copy.items.map((i) => [i.startSec, i.comboItemId, i.comboReaction])).toEqual([
+            [10, copy.items[1].id, 'Встаёт'],
+            [20, null, null],
+        ])
+        expect(copy.items[1].id).not.toBe('a2')
     })
 })
 
