@@ -317,6 +317,11 @@ import { ListJournalHandler } from '../features/training-journal/list-journal.ha
 import { CreateJournalEntryHandler } from '../features/training-journal/create-journal-entry.handler'
 import { DeleteJournalEntryHandler } from '../features/training-journal/delete-journal-entry.handler'
 import { UpdateJournalEntryHandler } from '../features/training-journal/update-journal-entry.handler'
+import { SetJournalFocusHandler } from '../features/training-journal/set-journal-focus.handler'
+import { ClearJournalFocusHandler } from '../features/training-journal/clear-journal-focus.handler'
+import { GetJournalFocusHandler } from '../features/training-journal/get-journal-focus.handler'
+import { CheckJournalFocusHandler } from '../features/training-journal/check-journal-focus.handler'
+import { GetJournalSummaryHandler } from '../features/training-journal/get-journal-summary.handler'
 import { LeaderboardController } from '../features/attendance-leaderboard/leaderboard.controller'
 import { GetAttendanceLeaderboardHandler } from '../features/attendance-leaderboard/get-attendance-leaderboard.handler'
 import { SetLeaderboardVisibilityHandler } from '../features/attendance-leaderboard/set-leaderboard-visibility.handler'
@@ -1387,6 +1392,11 @@ const handlers: ModuleMetadata['providers'] = [
     CreateJournalEntryHandler,
     DeleteJournalEntryHandler,
     UpdateJournalEntryHandler,
+    SetJournalFocusHandler,
+    ClearJournalFocusHandler,
+    GetJournalFocusHandler,
+    CheckJournalFocusHandler,
+    GetJournalSummaryHandler,
     ListAchievementsHandler,
     CreateAchievementHandler,
     UpdateAchievementHandler,

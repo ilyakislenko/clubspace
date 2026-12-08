@@ -4,44 +4,52 @@ import { getApiClient } from "./client"
 
 export type Journal = ApiTypes.ListJournalOutputOutput
 export type JournalEntry = Journal["entries"][number]
+export type JournalKind = NonNullable<JournalEntry["kind"]>
+export type JournalCheckResult = NonNullable<JournalEntry["checkResult"]>
+export type JournalSummary = ApiTypes.GetJournalSummaryOutputOutput
+export type JournalEntryInput = ApiTypes.CreateJournalEntryInput
+export type JournalEntryPatch = ApiTypes.UpdateJournalEntryInput
 
 const base = (workspaceId: string) => `/workspaces/${workspaceId}/me/journal`
 
-// The member's own training journal, newest first.
+// The member's own training journal, newest first; optionally only one type,
+// or the notes about one plan / one step.
 export const getMyJournal = async (params: {
   workspaceId: string
+  kind?: JournalKind
+  planId?: string
+  planItemId?: string
 }): Promise<Journal> =>
   await getApiClient().request<Journal>({
     method: "get",
     url: base(params.workspaceId),
+    params: {
+      ...(params.kind ? { kind: params.kind } : {}),
+      ...(params.planId ? { planId: params.planId } : {}),
+      ...(params.planItemId ? { planItemId: params.planItemId } : {}),
+    },
   })
 
 export const createJournalEntry = async (params: {
   workspaceId: string
-  body: string
-  entryDate?: string
+  data: JournalEntryInput
 }): Promise<JournalEntry> =>
-  await getApiClient().request<
-    JournalEntry,
-    { body: string; entryDate?: string }
-  >({
+  await getApiClient().request<JournalEntry, JournalEntryInput>({
     method: "post",
     url: base(params.workspaceId),
-    data: {
-      body: params.body,
-      ...(params.entryDate ? { entryDate: params.entryDate } : {}),
-    },
+    data: params.data,
   })
 
+// Only the fields sent change (null clears the type, plan or step).
 export const updateJournalEntry = async (params: {
   workspaceId: string
   entryId: string
-  body: string
+  data: JournalEntryPatch
 }): Promise<JournalEntry> =>
-  await getApiClient().request<JournalEntry, { body: string }>({
+  await getApiClient().request<JournalEntry, JournalEntryPatch>({
     method: "patch",
     url: `${base(params.workspaceId)}/${params.entryId}`,
-    data: { body: params.body },
+    data: params.data,
   })
 
 export const deleteJournalEntry = async (params: {
@@ -51,4 +59,59 @@ export const deleteJournalEntry = async (params: {
   await getApiClient().request<{ status: "deleted" }>({
     method: "delete",
     url: `${base(params.workspaceId)}/${params.entryId}`,
+  })
+
+// «Фокус на тренировку»: the note chosen for the next training (with its
+// check once checked), or null.
+export const getJournalFocus = async (params: {
+  workspaceId: string
+}): Promise<JournalEntry | null> => {
+  const res = await getApiClient().request<ApiTypes.GetJournalFocusOutputOutput>({
+    method: "get",
+    url: `${base(params.workspaceId)}/focus`,
+  })
+  return res.focus
+}
+
+// Makes this note the one focus (drops any other unchecked one).
+export const setJournalFocus = async (params: {
+  workspaceId: string
+  entryId: string
+}): Promise<JournalEntry> =>
+  await getApiClient().request<JournalEntry>({
+    method: "post",
+    url: `${base(params.workspaceId)}/${params.entryId}/focus`,
+  })
+
+// «Снять фокус».
+export const clearJournalFocus = async (params: {
+  workspaceId: string
+  entryId: string
+}): Promise<JournalEntry> =>
+  await getApiClient().request<JournalEntry>({
+    method: "delete",
+    url: `${base(params.workspaceId)}/${params.entryId}/focus`,
+  })
+
+// «Проверил?» — only the current focus.
+export const checkJournalFocus = async (params: {
+  workspaceId: string
+  entryId: string
+  data: ApiTypes.CheckJournalFocusInput
+}): Promise<JournalEntry> =>
+  await getApiClient().request<JournalEntry, ApiTypes.CheckJournalFocusInput>({
+    method: "post",
+    url: `${base(params.workspaceId)}/${params.entryId}/check`,
+    data: params.data,
+  })
+
+// «За неделю»: the last `days` training days at a glance.
+export const getJournalSummary = async (params: {
+  workspaceId: string
+  days?: number
+}): Promise<JournalSummary> =>
+  await getApiClient().request<JournalSummary>({
+    method: "get",
+    url: `${base(params.workspaceId)}/summary`,
+    params: { days: params.days ?? 7 },
   })

@@ -1529,6 +1529,8 @@ model StudyPlan {
   template    StudyPlanTemplate? @relation("StudyPlanTemplateCopies", fields: [templateId], references: [id], onDelete: SetNull)
   // The club template published from this plan («Сделать шаблоном клуба»).
   publishedAs StudyPlanTemplate? @relation("StudyPlanTemplateSource")
+  // The member's journal notes about this plan (TrainingJournalEntry.planId).
+  journalEntries TrainingJournalEntry[]
 
   @@index([userId, workspaceId, updatedAt])
   @@index([counterPlanId])
@@ -1562,6 +1564,8 @@ model StudyPlanItem {
   plan     StudyPlan  @relation("StudyPlanItems", fields: [planId], references: [id], onDelete: Cascade)
   nextPlan StudyPlan? @relation("StudyPlanItemNext", fields: [nextPlanId], references: [id], onDelete: SetNull)
   video    Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  // The member's journal notes about this step (TrainingJournalEntry.planItemId).
+  journalEntries TrainingJournalEntry[]
 
   @@index([planId, position])
   @@index([videoId])
@@ -2975,7 +2979,29 @@ model TrainingJournalEntry {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // What the note is: 'worked' («Сработало») | 'mistake' («Ошибка») |
+  // 'try' («Попробовать»); null = untyped.
+  kind String? @db.VarChar(16)
+  // The member's own plan (position) the note is about. Deleting the plan
+  // keeps the note.
+  planId String?    @db.Uuid
+  plan   StudyPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  // The step of that plan the note is about (its plan is always `planId`).
+  // Deleting the step keeps the note on the plan.
+  planItemId String?        @db.Uuid
+  planItem   StudyPlanItem? @relation(fields: [planItemId], references: [id], onDelete: SetNull)
+  // When the member chose this note as the focus for the next training. Kept
+  // after the check (history); at most one unchecked focus per member and club.
+  focusedAt   DateTime?
+  // When the member checked the focus after training, and how it went:
+  // 'yes' | 'partly' | 'no', with an optional short note (≤ 2000).
+  checkedAt   DateTime?
+  checkResult String?   @db.VarChar(16)
+  checkNote   String?   @db.Text
+
   @@index([workspaceId, userId, entryDate])
+  @@index([userId, workspaceId, planId])
+  @@index([userId, workspaceId, focusedAt])
 }
 
 // What an achievement is measured against. Sport-agnostic — a count of

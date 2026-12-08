@@ -1,59 +1,274 @@
-import { NotFoundError } from '../../shared/errors/shared.errors'
+import {
+    BadRequestError,
+    ConflictError,
+    NotFoundError,
+} from '../../shared/errors/shared.errors'
+import { CheckJournalFocusFeature } from './check-journal-focus.feature'
+import { CheckJournalFocusHandler } from './check-journal-focus.handler'
+import { ClearJournalFocusFeature } from './clear-journal-focus.feature'
+import { ClearJournalFocusHandler } from './clear-journal-focus.handler'
 import { CreateJournalEntryFeature } from './create-journal-entry.feature'
 import { CreateJournalEntryHandler } from './create-journal-entry.handler'
 import { DeleteJournalEntryFeature } from './delete-journal-entry.feature'
 import { DeleteJournalEntryHandler } from './delete-journal-entry.handler'
+import { GetJournalFocusFeature } from './get-journal-focus.feature'
+import { GetJournalFocusHandler } from './get-journal-focus.handler'
+import {
+    GetJournalSummaryFeature,
+    GetJournalSummaryInputSchema,
+} from './get-journal-summary.feature'
+import { GetJournalSummaryHandler } from './get-journal-summary.handler'
 import { ListJournalFeature } from './list-journal.feature'
 import { ListJournalHandler } from './list-journal.handler'
-import { UpdateJournalEntryFeature } from './update-journal-entry.feature'
+import { SetJournalFocusFeature } from './set-journal-focus.feature'
+import { SetJournalFocusHandler } from './set-journal-focus.handler'
+import {
+    UpdateJournalEntryFeature,
+    UpdateJournalEntryInputSchema,
+} from './update-journal-entry.feature'
 import { UpdateJournalEntryHandler } from './update-journal-entry.handler'
 
-const row = (over: Partial<Record<string, unknown>> = {}) => ({
+type Row = {
+    id: string
+    workspaceId: string
+    userId: string
+    entryDate: Date
+    body: string
+    kind: string | null
+    planId: string | null
+    planItemId: string | null
+    focusedAt: Date | null
+    checkedAt: Date | null
+    checkResult: string | null
+    checkNote: string | null
+    createdAt: Date
+    updatedAt: Date
+}
+
+const row = (over: Partial<Row> = {}): Row => ({
     id: 'e1',
+    workspaceId: 'w1',
+    userId: 'u1',
     entryDate: new Date('2026-07-20T00:00:00Z'),
     body: 'worked on triangle',
+    kind: null,
+    planId: null,
+    planItemId: null,
+    focusedAt: null,
+    checkedAt: null,
+    checkResult: null,
+    checkNote: null,
     createdAt: new Date('2026-07-20T18:00:00Z'),
     updatedAt: new Date('2026-07-20T18:00:00Z'),
     ...over,
 })
 
+// The caller's plans and steps: p1 (steps i1, i2), p2 (step i3); someone
+// else's plan px (step ix).
+const PLANS = [
+    { id: 'p1', userId: 'u1', workspaceId: 'w1', title: 'Half guard' },
+    { id: 'p2', userId: 'u1', workspaceId: 'w1', title: 'Mount' },
+    { id: 'px', userId: 'u2', workspaceId: 'w1', title: 'Theirs' },
+    { id: 'pw', userId: 'u1', workspaceId: 'w2', title: 'Other club' },
+]
+const ITEMS = [
+    { id: 'i1', planId: 'p1', title: 'Sweep' },
+    { id: 'i2', planId: 'p1', title: 'Back take' },
+    { id: 'i3', planId: 'p2', title: 'Armbar' },
+    { id: 'ix', planId: 'px', title: 'Their step' },
+]
+
+type Cond = unknown
+const matches = (value: unknown, cond: Cond): boolean => {
+    if (cond instanceof Date) return value instanceof Date && value.getTime() === cond.getTime()
+    if (cond !== null && typeof cond === 'object') {
+        const c = cond as { not?: unknown; lte?: Date; gte?: Date; lt?: Date }
+        if ('not' in c && (c.not === null ? value === null : value === c.not)) return false
+        if (c.lte && !(value instanceof Date && value <= c.lte)) return false
+        if (c.gte && !(value instanceof Date && value >= c.gte)) return false
+        if (c.lt && !(value instanceof Date && value < c.lt)) return false
+        return true
+    }
+    return value === cond
+}
+
+// An in-memory journal for the calls these handlers make, so the specs check
+// what ends up stored rather than the literal queries.
+const build = (rows: Row[] = []) => {
+    const where = (w: Record<string, Cond>) => (r: Row) =>
+        Object.entries(w).every(([k, c]) => matches(r[k as keyof Row], c))
+    const withTitles = (r: Row) => ({
+        ...r,
+        plan: PLANS.find((p) => p.id === r.planId) ?? null,
+        planItem: ITEMS.find((i) => i.id === r.planItemId) ?? null,
+    })
+    const byFocusDesc = (a: Row, b: Row) =>
+        (b.focusedAt?.getTime() ?? 0) - (a.focusedAt?.getTime() ?? 0)
+    let seq = 0
+    const db = {
+        trainingJournalEntry: {
+            findFirst: jest.fn(
+                async (args: { where: Record<string, Cond>; orderBy?: unknown }) => {
+                    const hits = rows.filter(where(args.where))
+                    if (args.orderBy) hits.sort(byFocusDesc)
+                    return hits[0] ? withTitles(hits[0]) : null
+                },
+            ),
+            findFirstOrThrow: jest.fn(async (args: { where: Record<string, Cond> }) =>
+                withTitles(rows.find(where(args.where))!),
+            ),
+            create: jest.fn(async ({ data }: { data: Partial<Row> }) => {
+                const created = row({ id: `new-${++seq}`, ...data })
+                rows.push(created)
+                return withTitles(created)
+            }),
+            update: jest.fn(
+                async ({ where: w, data }: { where: { id: string }; data: Partial<Row> }) => {
+                    const target = rows.find((r) => r.id === w.id)!
+                    Object.assign(target, data)
+                    return withTitles(target)
+                },
+            ),
+            updateMany: jest.fn(
+                async ({ where: w, data }: { where: Record<string, Cond>; data: Partial<Row> }) => {
+                    const hits = rows.filter(where(w))
+                    for (const hit of hits) Object.assign(hit, data)
+                    return { count: hits.length }
+                },
+            ),
+        },
+        studyPlan: {
+            findFirst: jest.fn(
+                async ({ where: w }: { where: { id: string; userId: string; workspaceId: string } }) =>
+                    PLANS.find(
+                        (p) =>
+                            p.id === w.id &&
+                            p.userId === w.userId &&
+                            p.workspaceId === w.workspaceId,
+                    ) ?? null,
+            ),
+        },
+        studyPlanItem: {
+            findFirst: jest.fn(
+                async ({
+                    where: w,
+                }: {
+                    where: { id: string; plan: { userId: string; workspaceId: string } }
+                }) => {
+                    const item = ITEMS.find((i) => i.id === w.id)
+                    const plan = PLANS.find((p) => p.id === item?.planId)
+                    return item &&
+                        plan?.userId === w.plan.userId &&
+                        plan.workspaceId === w.plan.workspaceId
+                        ? { planId: item.planId }
+                        : null
+                },
+            ),
+        },
+    }
+    const prisma = {
+        ...db,
+        // An interactive transaction runs on the same in-memory journal.
+        $transaction: jest.fn(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db)),
+    }
+    return { prisma, rows }
+}
+
+type Deps = ReturnType<typeof build>
+const p = (d: Deps) => d.prisma as never
+
+const create = (d: Deps, payload: Record<string, unknown>) =>
+    new CreateJournalEntryHandler(p(d)).execute(
+        new CreateJournalEntryFeature({ body: 'note', ...payload } as never, 'w1', 'u1'),
+    )
+const update = (d: Deps, payload: Record<string, unknown>, entryId = 'e1') =>
+    new UpdateJournalEntryHandler(p(d)).execute(
+        new UpdateJournalEntryFeature(payload as never, 'w1', 'u1', entryId),
+    )
+const focus = (d: Deps, entryId: string) =>
+    new SetJournalFocusHandler(p(d)).execute(new SetJournalFocusFeature('w1', 'u1', entryId))
+const unfocus = (d: Deps, entryId: string) =>
+    new ClearJournalFocusHandler(p(d)).execute(new ClearJournalFocusFeature('w1', 'u1', entryId))
+const current = (d: Deps) =>
+    new GetJournalFocusHandler(p(d)).execute(new GetJournalFocusFeature('w1', 'u1'))
+const check = (d: Deps, entryId: string, payload: Record<string, unknown>) =>
+    new CheckJournalFocusHandler(p(d)).execute(
+        new CheckJournalFocusFeature(payload as never, 'w1', 'u1', entryId),
+    )
+
 describe('createJournalEntry', () => {
     it('trims the body and defaults the date to today, scoped to the member', async () => {
-        const create = jest.fn().mockResolvedValue(row())
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prisma: any = { trainingJournalEntry: { create } }
-        await new CreateJournalEntryHandler(prisma).execute(
-            new CreateJournalEntryFeature({ body: '  hi  ' }, 'w1', 'u1'),
-        )
-        const data = create.mock.calls[0][0].data
-        expect(data.workspaceId).toBe('w1')
-        expect(data.userId).toBe('u1')
-        expect(data.body).toBe('hi')
+        const d = build()
+        const out = await create(d, { body: '  hi  ' })
+        const data = d.prisma.trainingJournalEntry.create.mock.calls[0][0].data
+        expect(data).toMatchObject({
+            workspaceId: 'w1',
+            userId: 'u1',
+            body: 'hi',
+            kind: null,
+            planId: null,
+            planItemId: null,
+        })
         expect(data.entryDate).toBeInstanceOf(Date)
+        expect(out).toMatchObject({ kind: null, planTitle: null, focusedAt: null })
     })
 
     it('honours an explicit entryDate', async () => {
-        const create = jest.fn().mockResolvedValue(row())
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prisma: any = { trainingJournalEntry: { create } }
-        await new CreateJournalEntryHandler(prisma).execute(
-            new CreateJournalEntryFeature(
-                { body: 'x', entryDate: '2026-06-15' },
-                'w1',
-                'u1',
-            ),
+        const d = build()
+        await create(d, { body: 'x', entryDate: '2026-06-15' })
+        expect(
+            d.prisma.trainingJournalEntry.create.mock.calls[0][0].data.entryDate.toISOString(),
+        ).toBe('2026-06-15T00:00:00.000Z')
+    })
+
+    it('stores the type and the own plan, returning its title', async () => {
+        const d = build()
+        const out = await create(d, { kind: 'mistake', planId: 'p1' })
+        expect(out).toMatchObject({
+            kind: 'mistake',
+            planId: 'p1',
+            planTitle: 'Half guard',
+            planItemId: null,
+            planItemTitle: null,
+        })
+    })
+
+    it('takes the plan from a step sent alone', async () => {
+        const d = build()
+        const out = await create(d, { planItemId: 'i3' })
+        expect(out).toMatchObject({
+            planId: 'p2',
+            planTitle: 'Mount',
+            planItemId: 'i3',
+            planItemTitle: 'Armbar',
+        })
+    })
+
+    it.each([
+        ['someone else’s plan', { planId: 'px' }],
+        ['a plan of another club', { planId: 'pw' }],
+        ['a missing plan', { planId: 'nope' }],
+        ['someone else’s step', { planItemId: 'ix' }],
+        ['a missing step', { planItemId: 'nope' }],
+    ])('404s %s and stores nothing', async (_, payload) => {
+        const d = build()
+        await expect(create(d, payload)).rejects.toBeInstanceOf(NotFoundError)
+        expect(d.rows).toHaveLength(0)
+    })
+
+    it('refuses a step of another plan than planId', async () => {
+        const d = build()
+        await expect(create(d, { planId: 'p1', planItemId: 'i3' })).rejects.toBeInstanceOf(
+            BadRequestError,
         )
-        expect(create.mock.calls[0][0].data.entryDate.toISOString()).toBe(
-            '2026-06-15T00:00:00.000Z',
-        )
+        expect(d.rows).toHaveLength(0)
     })
 })
 
 describe('deleteJournalEntry', () => {
     it('deletes only the caller’s own entry', async () => {
         const deleteMany = jest.fn().mockResolvedValue({ count: 1 })
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prisma: any = { trainingJournalEntry: { deleteMany } }
+        const prisma = { trainingJournalEntry: { deleteMany } } as never
         const out = await new DeleteJournalEntryHandler(prisma).execute(
             new DeleteJournalEntryFeature('w1', 'u1', 'e1'),
         )
@@ -64,12 +279,11 @@ describe('deleteJournalEntry', () => {
     })
 
     it('404s when nothing matched (not owned / missing)', async () => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prisma: any = {
+        const prisma = {
             trainingJournalEntry: {
                 deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
             },
-        }
+        } as never
         await expect(
             new DeleteJournalEntryHandler(prisma).execute(
                 new DeleteJournalEntryFeature('w1', 'u1', 'nope'),
@@ -79,33 +293,67 @@ describe('deleteJournalEntry', () => {
 })
 
 describe('updateJournalEntry', () => {
-    it('rewrites the trimmed body of the caller’s own entry and returns it', async () => {
-        const updateMany = jest.fn().mockResolvedValue({ count: 1 })
-        const findFirstOrThrow = jest
-            .fn()
-            .mockResolvedValue(row({ body: 'fixed', updatedAt: new Date('2026-07-21T09:00:00Z') }))
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prisma: any = { trainingJournalEntry: { updateMany, findFirstOrThrow } }
-        const out = await new UpdateJournalEntryHandler(prisma).execute(
-            new UpdateJournalEntryFeature({ body: '  fixed  ' }, 'w1', 'u1', 'e1'),
-        )
-        expect(updateMany).toHaveBeenCalledWith({
-            where: { id: 'e1', workspaceId: 'w1', userId: 'u1' },
-            data: { body: 'fixed' },
+    it('rewrites the trimmed body of the caller’s own entry; links stay', async () => {
+        const d = build([row({ planId: 'p1', planItemId: 'i1', kind: 'worked' })])
+        const out = await update(d, { body: '  fixed  ' })
+        expect(d.rows[0]).toMatchObject({
+            body: 'fixed',
+            kind: 'worked',
+            planId: 'p1',
+            planItemId: 'i1',
         })
         expect(out).toMatchObject({ id: 'e1', body: 'fixed', entryDate: '2026-07-20' })
+        expect(d.prisma.studyPlan.findFirst).not.toHaveBeenCalled()
     })
 
-    it('404s when nothing matched (not owned / missing)', async () => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prisma: any = {
-            trainingJournalEntry: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
-        }
-        await expect(
-            new UpdateJournalEntryHandler(prisma).execute(
-                new UpdateJournalEntryFeature({ body: 'x' }, 'w1', 'u1', 'nope'),
-            ),
-        ).rejects.toBeInstanceOf(NotFoundError)
+    it('404s someone else’s / another club’s / a missing entry, changing nothing', async () => {
+        const d = build([row({ userId: 'u2' }), row({ id: 'e2', workspaceId: 'w2' })])
+        await expect(update(d, { body: 'x' }, 'e1')).rejects.toBeInstanceOf(NotFoundError)
+        await expect(update(d, { body: 'x' }, 'e2')).rejects.toBeInstanceOf(NotFoundError)
+        await expect(update(d, { body: 'x' }, 'nope')).rejects.toBeInstanceOf(NotFoundError)
+        expect(d.rows.map((r) => r.body)).toEqual(['worked on triangle', 'worked on triangle'])
+    })
+
+    it('sets and clears the type alone', async () => {
+        const d = build([row()])
+        await update(d, { kind: 'try' })
+        expect(d.rows[0].kind).toBe('try')
+        await update(d, { kind: null })
+        expect(d.rows[0].kind).toBeNull()
+    })
+
+    it('a new plan drops the old plan’s step; the same plan keeps it', async () => {
+        const d = build([row({ planId: 'p1', planItemId: 'i1' })])
+        await update(d, { planId: 'p1' })
+        expect(d.rows[0]).toMatchObject({ planId: 'p1', planItemId: 'i1' })
+        await update(d, { planId: 'p2' })
+        expect(d.rows[0]).toMatchObject({ planId: 'p2', planItemId: null })
+    })
+
+    it('a step alone moves the note to its plan; clearing it keeps the plan', async () => {
+        const d = build([row({ planId: 'p1', planItemId: 'i1' })])
+        await update(d, { planItemId: 'i3' })
+        expect(d.rows[0]).toMatchObject({ planId: 'p2', planItemId: 'i3' })
+        await update(d, { planItemId: null })
+        expect(d.rows[0]).toMatchObject({ planId: 'p2', planItemId: null })
+    })
+
+    it('clearing the plan clears the step', async () => {
+        const d = build([row({ planId: 'p1', planItemId: 'i1' })])
+        const out = await update(d, { planId: null })
+        expect(d.rows[0]).toMatchObject({ planId: null, planItemId: null })
+        expect(out.planTitle).toBeNull()
+    })
+
+    it('refuses someone else’s plan or step, and a step of another plan', async () => {
+        const d = build([row({ planId: 'p1', planItemId: 'i1' })])
+        await expect(update(d, { planId: 'px' })).rejects.toBeInstanceOf(NotFoundError)
+        await expect(update(d, { planItemId: 'ix' })).rejects.toBeInstanceOf(NotFoundError)
+        await expect(update(d, { planId: 'p1', planItemId: 'i3' })).rejects.toBeInstanceOf(
+            BadRequestError,
+        )
+        expect(d.rows[0]).toMatchObject({ planId: 'p1', planItemId: 'i1' })
+        expect(d.prisma.trainingJournalEntry.update).not.toHaveBeenCalled()
     })
 })
 
@@ -113,8 +361,7 @@ describe('listJournal', () => {
     it('queries the member’s own entries newest-first with counts', async () => {
         const findMany = jest.fn().mockResolvedValue([row()])
         const count = jest.fn().mockResolvedValue(1)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const prisma: any = { trainingJournalEntry: { findMany, count } }
+        const prisma = { trainingJournalEntry: { findMany, count } } as never
         const out = await new ListJournalHandler(prisma).execute(
             new ListJournalFeature({}, 'w1', 'u1'),
         )
@@ -124,5 +371,233 @@ describe('listJournal', () => {
         })
         expect(out.total).toBe(1)
         expect(out.entries[0]).toMatchObject({ id: 'e1', entryDate: '2026-07-20' })
+    })
+
+    it('narrows by type, plan and step, still within the member’s own', async () => {
+        const findMany = jest.fn().mockResolvedValue([])
+        const count = jest.fn().mockResolvedValue(0)
+        const prisma = { trainingJournalEntry: { findMany, count } } as never
+        await new ListJournalHandler(prisma).execute(
+            new ListJournalFeature({ kind: 'try', planId: 'p1', planItemId: 'i1' }, 'w1', 'u1'),
+        )
+        const expected = {
+            workspaceId: 'w1',
+            userId: 'u1',
+            kind: 'try',
+            planId: 'p1',
+            planItemId: 'i1',
+        }
+        expect(findMany.mock.calls[0][0].where).toEqual(expected)
+        expect(count.mock.calls[0][0].where).toEqual(expected)
+    })
+})
+
+describe('journal focus', () => {
+    const at = (h: number) => new Date(Date.UTC(2026, 6, 20, h))
+
+    it('makes the entry the single unchecked focus; checked ones keep their history', async () => {
+        const d = build([
+            row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
+            row({ id: 'prev', focusedAt: at(3) }),
+            row({ id: 'e1', checkedAt: at(0), checkResult: 'no', checkNote: 'n' }),
+            row({ id: 'theirs', userId: 'u2', focusedAt: at(3) }),
+        ])
+        const out = await focus(d, 'e1')
+        const byId = new Map(d.rows.map((r) => [r.id, r]))
+        expect(byId.get('prev')!.focusedAt).toBeNull()
+        expect(byId.get('old')!.focusedAt).toEqual(at(1))
+        expect(byId.get('theirs')!.focusedAt).toEqual(at(3))
+        expect(out).toMatchObject({
+            id: 'e1',
+            checkedAt: null,
+            checkResult: null,
+            checkNote: null,
+        })
+        expect(out.focusedAt).not.toBeNull()
+        const unchecked = d.rows.filter((r) => r.userId === 'u1' && r.focusedAt && !r.checkedAt)
+        expect(unchecked.map((r) => r.id)).toEqual(['e1'])
+        expect((await current(d)).focus?.id).toBe('e1')
+    })
+
+    it('404s someone else’s entry and leaves the current focus alone', async () => {
+        const d = build([row({ id: 'mine', focusedAt: at(3) }), row({ id: 'e1', userId: 'u2' })])
+        await expect(focus(d, 'e1')).rejects.toBeInstanceOf(NotFoundError)
+        await expect(unfocus(d, 'e1')).rejects.toBeInstanceOf(NotFoundError)
+        expect(d.rows[0].focusedAt).toEqual(at(3))
+    })
+
+    it('reads no focus when none was chosen', async () => {
+        await expect(current(build([row()]))).resolves.toEqual({ focus: null })
+    })
+
+    it('keeps a checked focus current until another is chosen', async () => {
+        const d = build([
+            row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
+        ])
+        expect((await current(d)).focus).toMatchObject({ id: 'old', checkResult: 'yes' })
+    })
+
+    it('«Снять фокус» leaves no focus, not even an earlier checked one', async () => {
+        const d = build([
+            row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
+            row({ id: 'e1', focusedAt: at(3), checkedAt: at(4), checkResult: 'partly' }),
+        ])
+        const out = await unfocus(d, 'e1')
+        expect(out).toMatchObject({ id: 'e1', focusedAt: null, checkResult: 'partly' })
+        await expect(current(d)).resolves.toEqual({ focus: null })
+        expect(d.rows[0].checkResult).toBe('yes')
+    })
+
+    it('checks the current focus with a trimmed note; focusedAt stays', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3) })])
+        const out = await check(d, 'e1', { result: 'partly', note: '  half way  ' })
+        expect(out).toMatchObject({
+            checkResult: 'partly',
+            checkNote: 'half way',
+            focusedAt: at(3).toISOString(),
+        })
+        expect(out.checkedAt).not.toBeNull()
+    })
+
+    it('stores no note for an empty one', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3) })])
+        await check(d, 'e1', { result: 'yes', note: '   ' })
+        expect(d.rows[0]).toMatchObject({ checkResult: 'yes', checkNote: null })
+    })
+
+    it('refuses to check an entry that is not the current focus (409)', async () => {
+        const d = build([
+            row({ id: 'old', focusedAt: at(1), checkedAt: at(2), checkResult: 'yes' }),
+            row({ id: 'e1', focusedAt: at(3) }),
+            row({ id: 'plain' }),
+        ])
+        await expect(check(d, 'plain', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
+        await expect(check(d, 'old', { result: 'no' })).rejects.toBeInstanceOf(ConflictError)
+        expect(d.rows[0].checkResult).toBe('yes')
+        expect(d.rows[2].checkedAt).toBeNull()
+    })
+
+    it('404s checking someone else’s entry', async () => {
+        const d = build([row({ id: 'e1', userId: 'u2', focusedAt: at(3) })])
+        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(NotFoundError)
+        expect(d.rows[0].checkedAt).toBeNull()
+    })
+
+    it('refuses to check a focus checked meanwhile (409), keeping the first answer', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3) })])
+        // Another device checks between this request's read and its write.
+        d.prisma.trainingJournalEntry.updateMany.mockImplementationOnce(async () => {
+            Object.assign(d.rows[0], { checkedAt: at(4), checkResult: 'no' })
+            return { count: 0 }
+        })
+        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
+        expect(d.rows[0].checkResult).toBe('no')
+    })
+
+    it('refuses to check an already checked focus again (409)', async () => {
+        const d = build([row({ id: 'e1', focusedAt: at(3), checkedAt: at(4), checkResult: 'no' })])
+        await expect(check(d, 'e1', { result: 'yes' })).rejects.toBeInstanceOf(ConflictError)
+        expect(d.rows[0].checkResult).toBe('no')
+    })
+
+    it('sets the focus in a Serializable transaction', async () => {
+        const d = build([row()])
+        await focus(d, 'e1')
+        expect(d.prisma.$transaction.mock.calls[0][1]).toEqual({ isolationLevel: 'Serializable' })
+    })
+
+    it('retries a set that lost a serialization conflict once', async () => {
+        const d = build([row({ id: 'prev', focusedAt: at(3) }), row()])
+        d.prisma.$transaction.mockRejectedValueOnce({ code: 'P2034' })
+        const out = await focus(d, 'e1')
+        expect(out.id).toBe('e1')
+        expect(d.prisma.$transaction).toHaveBeenCalledTimes(2)
+        expect(d.rows[0].focusedAt).toBeNull()
+    })
+
+    it('refuses (409) when the set loses twice, and passes other errors through', async () => {
+        const d = build([row()])
+        d.prisma.$transaction
+            .mockRejectedValueOnce({ code: 'P2034' })
+            .mockRejectedValueOnce({ code: 'P2034' })
+        await expect(focus(d, 'e1')).rejects.toBeInstanceOf(ConflictError)
+        expect(d.rows[0].focusedAt).toBeNull()
+        const boom = new Error('db down')
+        d.prisma.$transaction.mockRejectedValueOnce(boom)
+        await expect(focus(d, 'e1')).rejects.toBe(boom)
+    })
+})
+
+describe('journal inputs', () => {
+    it('refuses an edit that changes nothing; any one field is enough', () => {
+        expect(UpdateJournalEntryInputSchema.safeParse({}).success).toBe(false)
+        expect(UpdateJournalEntryInputSchema.safeParse({ kind: null }).success).toBe(true)
+        expect(UpdateJournalEntryInputSchema.safeParse({ planItemId: null }).success).toBe(true)
+        expect(UpdateJournalEntryInputSchema.safeParse({ kind: 'other' }).success).toBe(false)
+    })
+
+    it('takes 1–90 summary days', () => {
+        expect(GetJournalSummaryInputSchema.safeParse({ days: '0' }).success).toBe(false)
+        expect(GetJournalSummaryInputSchema.safeParse({ days: '91' }).success).toBe(false)
+        expect(GetJournalSummaryInputSchema.parse({ days: '90' })).toEqual({ days: 90 })
+    })
+})
+
+describe('getJournalSummary', () => {
+    beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-07-20T15:00:00Z'))
+    })
+    afterEach(() => jest.useRealTimers())
+
+    const run = (
+        payload: { days?: number },
+        rows: unknown[] = [],
+        lastCheck: unknown = null,
+    ) => {
+        const findMany = jest.fn().mockResolvedValue(rows)
+        const findFirst = jest.fn().mockResolvedValue(lastCheck)
+        const prisma = { trainingJournalEntry: { findMany, findFirst } }
+        const out = new GetJournalSummaryHandler(prisma as never).execute(
+            new GetJournalSummaryFeature(payload, 'w1', 'u1'),
+        )
+        return { out, findMany, findFirst }
+    }
+
+    it('reads the member’s own last 7 training days, today included', async () => {
+        const { out, findMany, findFirst } = run({})
+        await expect(out).resolves.toMatchObject({ days: 7, total: 0, lastCheck: null })
+        expect(findMany.mock.calls[0][0].where).toEqual({
+            workspaceId: 'w1',
+            userId: 'u1',
+            entryDate: { gte: new Date('2026-07-14T00:00:00Z'), lt: new Date('2026-07-21T00:00:00Z') },
+        })
+        expect(findFirst.mock.calls[0][0].where).toEqual({
+            workspaceId: 'w1',
+            userId: 'u1',
+            checkedAt: { gte: new Date('2026-07-14T00:00:00Z') },
+        })
+    })
+
+    it('honours days and returns the aggregation with the last check', async () => {
+        const { out, findMany } = run(
+            { days: 1 },
+            [
+                { id: 'a', body: 'try x', kind: 'try', planId: 'p1', checkResult: null, plan: { title: 'Half' } },
+                { id: 'b', body: 'ok', kind: 'worked', planId: 'p1', checkResult: null, plan: { title: 'Half' } },
+            ],
+            { id: 'a', checkResult: 'partly', checkedAt: new Date('2026-07-20T12:00:00Z') },
+        )
+        await expect(out).resolves.toEqual({
+            days: 1,
+            total: 2,
+            counts: { worked: 1, mistake: 0, try: 1, none: 0 },
+            topPlans: [{ id: 'p1', title: 'Half', count: 2 }],
+            openTries: [{ id: 'a', excerpt: 'try x', planTitle: 'Half' }],
+            lastCheck: { entryId: 'a', result: 'partly', checkedAt: '2026-07-20T12:00:00.000Z' },
+        })
+        expect(findMany.mock.calls[0][0].where.entryDate).toEqual({
+            gte: new Date('2026-07-20T00:00:00Z'),
+            lt: new Date('2026-07-21T00:00:00Z'),
+        })
     })
 })

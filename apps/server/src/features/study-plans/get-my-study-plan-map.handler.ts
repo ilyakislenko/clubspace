@@ -31,6 +31,8 @@ export class GetMyStudyPlanMapHandler
             select: {
                 id: true,
                 title: true,
+                // The member's journal notes about each plan, in the same query.
+                _count: { select: { journalEntries: { where: { userId } } } },
                 items: {
                     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
                     select: {
@@ -80,6 +82,7 @@ export class GetMyStudyPlanMapHandler
                 id: p.id,
                 title: p.title,
                 itemCount: p.items.length,
+                myNotesCount: p._count.journalEntries,
             })),
             edges: [...edges.values()].sort(
                 (a, b) =>

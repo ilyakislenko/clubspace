@@ -31,6 +31,8 @@ export const StudyPlanItemSchema = z.object({
     accessible: z.boolean(),
     // Another plan of the member this moment leads to («Дальше → …»).
     nextPlan: PlanRefSchema.nullable(),
+    // The member's journal notes about this step.
+    myNotesCount: z.number().int(),
     video: z
         .object({
             id: z.string().uuid(),
@@ -55,6 +57,8 @@ export const StudyPlanDetailSchema = z.object({
     publishedTemplateId: z.string().uuid().nullable(),
     // Play order.
     items: z.array(StudyPlanItemSchema),
+    // The member's journal notes about this plan (its steps' included).
+    myNotesCount: z.number().int(),
 })
 
 export type StudyPlanDetail = z.infer<typeof StudyPlanDetailSchema>
@@ -138,16 +142,26 @@ export async function loadPlanDetail(
             select: { id: true },
         }),
     ])
-    const items = await prisma.studyPlanItem.findMany({
-        where: { planId: plan.id },
-        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        include: {
-            video: {
-                select: { id: true, title: true, thumbnailUrl: true, duration: true },
+    const [items, notes] = await Promise.all([
+        prisma.studyPlanItem.findMany({
+            where: { planId: plan.id },
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            include: {
+                video: {
+                    select: { id: true, title: true, thumbnailUrl: true, duration: true },
+                },
+                nextPlan: { select: { id: true, title: true } },
             },
-            nextPlan: { select: { id: true, title: true } },
-        },
-    })
+        }),
+        // One grouped count: per step, plus the notes on the plan itself
+        // (planItemId null); their sum is the plan's.
+        prisma.trainingJournalEntry.groupBy({
+            by: ['planItemId'],
+            where: { userId: plan.userId, workspaceId: plan.workspaceId, planId: plan.id },
+            _count: { _all: true },
+        }),
+    ])
+    const notesByItem = new Map(notes.map((n) => [n.planItemId, n._count._all]))
     const watchable = await courseAccess.watchableVideoIds(
         plan.workspaceId,
         plan.userId,
@@ -162,6 +176,7 @@ export async function loadPlanDetail(
         templateId: plan.templateId,
         publishedTemplateId: published?.id ?? null,
         counterPlan,
+        myNotesCount: notes.reduce((sum, n) => sum + n._count._all, 0),
         items: items.map((item) => {
             const accessible = watchable.has(item.videoId)
             return {
@@ -177,6 +192,7 @@ export async function loadPlanDetail(
                 createdAt: item.createdAt.toISOString(),
                 accessible,
                 nextPlan: item.nextPlan,
+                myNotesCount: notesByItem.get(item.id) ?? 0,
                 video: accessible
                     ? {
                           id: item.video.id,

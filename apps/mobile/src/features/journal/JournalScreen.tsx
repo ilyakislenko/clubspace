@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react"
+import type { NativeStackScreenProps } from "@react-navigation/native-stack"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Keyboard,
@@ -8,89 +9,200 @@ import {
   View,
   type ScrollViewInstance,
 } from "react-native"
-import { showAlert } from "../../shared/alert"
-import { Icon } from "../../shared/components/Icon"
-import { Pressable } from "../../shared/components/Pressable"
-import { TextInput } from "../../shared/components/TextInput"
 import { SafeAreaView } from "react-native-safe-area-context"
+
+import type { RootStackParamList } from "../../app/navigation"
+import { showAlert } from "../../shared/alert"
+import {
+  checkJournalFocus,
+  clearJournalFocus,
+  createJournalEntry,
+  deleteJournalEntry,
+  getJournalFocus,
+  getJournalSummary,
+  getMyJournal,
+  setJournalFocus,
+  updateJournalEntry,
+  type JournalCheckResult,
+  type JournalEntry,
+  type JournalEntryPatch,
+  type JournalKind,
+  type JournalSummary,
+} from "../../shared/api/journal"
+import { useAuth } from "../../shared/auth-context"
 import {
   CenteredColumn,
   READABLE_WIDTH,
 } from "../../shared/components/CenteredColumn"
-
-import {
-  createJournalEntry,
-  deleteJournalEntry,
-  getMyJournal,
-  updateJournalEntry,
-  type JournalEntry,
-} from "../../shared/api/journal"
-import { useAuth } from "../../shared/auth-context"
-import { useVocabulary } from "../../shared/use-vocabulary"
 import { ErrorRetry } from "../../shared/components/ErrorRetry"
+import { Icon } from "../../shared/components/Icon"
 import { KeyboardAvoidingContainer } from "../../shared/components/KeyboardAvoidingContainer"
+import { Pressable } from "../../shared/components/Pressable"
+import { Sheet, useSheetAction } from "../../shared/components/Sheet"
+import { TextInput } from "../../shared/components/TextInput"
+import { useToast } from "../../shared/components/Toast"
 import { errorMessage } from "../../shared/error-message"
 import type { Theme } from "../../shared/theme"
 import { useTheme, useThemedStyles } from "../../shared/theme-context"
 import { useKeepFocusedInputVisible } from "../../shared/use-keep-focused-input-visible"
+import { useVocabulary } from "../../shared/use-vocabulary"
+import { planChanged } from "../study-plans/plan-store"
+import { FocusCard } from "./FocusCard"
+import {
+  entryMetaLine,
+  fmtJournalDate,
+  KIND_LABEL,
+  KINDS,
+  type JournalPosition,
+  positionLabel,
+  positionOf,
+} from "./journal-format"
+import { KindPicker } from "./KindPicker"
+import { PositionField } from "./PositionField"
+import { WeekSummary } from "./WeekSummary"
 
-const fmtDate = (ymd: string): string =>
-  new Date(`${ymd}T00:00:00Z`).toLocaleDateString("ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  })
+type Props = NativeStackScreenProps<RootStackParamList, "Journal">
 
-export function JournalScreen() {
+type Editing = {
+  id: string
+  draft: string
+  kind: JournalKind | null
+  position: JournalPosition | null
+}
+
+const samePosition = (a: JournalPosition | null, b: JournalPosition | null) =>
+  a?.planId === b?.planId && (a?.planItemId ?? null) === (b?.planItemId ?? null)
+
+// The member's training journal: the focus for the next training on top,
+// then the composer (text; type and «Позиция» once there is text), «За
+// неделю» folded, a type filter, the notes. Opened from a plan, it shows only
+// that plan's (or step's) notes, with «Все записи» to drop the filter.
+export function JournalScreen({ route, navigation }: Props) {
   const theme = useTheme()
   const styles = useThemedStyles(makeStyles)
   const scrollRef = useRef<ScrollViewInstance>(null)
   const keyboardScroll = useKeepFocusedInputVisible(scrollRef)
   const { workspace } = useAuth()
   const vocabulary = useVocabulary()
+  const { showToast } = useToast()
+  const workspaceId = workspace?.workspaceId ?? null
+  const planFilter = route.params ?? null
+  const filterPlanId = planFilter?.planId
+  const filterPlanTitle = planFilter?.planTitle
+  const filterItemId = planFilter?.planItemId
+  const filterItemTitle = planFilter?.planItemTitle
+  // The plan (or step) the journal is filtered to — also where a note written
+  // here goes.
+  const filterPosition = useMemo<JournalPosition | null>(
+    () =>
+      filterPlanId
+        ? {
+            planId: filterPlanId,
+            planTitle: filterPlanTitle ?? "",
+            planItemId: filterItemId ?? null,
+            planItemTitle: filterItemTitle ?? null,
+          }
+        : null,
+    [filterPlanId, filterPlanTitle, filterItemId, filterItemTitle],
+  )
 
   const [entries, setEntries] = useState<JournalEntry[] | null>(null)
+  const [kindFilter, setKindFilter] = useState<JournalKind | null>(null)
+  const [focus, setFocus] = useState<JournalEntry | null>(null)
+  const [summary, setSummary] = useState<JournalSummary | null>(null)
   const [body, setBody] = useState("")
+  const [kind, setKind] = useState<JournalKind | null>(null)
+  const [position, setPosition] = useState<JournalPosition | null>(filterPosition)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // What the ErrorRetry button re-runs: a failed save must retry the save
   // (the draft is still in the box), not reload the list.
   const [failedAction, setFailedAction] = useState<"load" | "save" | "edit">("load")
   // The one entry being edited in place (tap an entry), and its draft.
-  const [editing, setEditing] = useState<{ id: string; draft: string } | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
   const [savingEdit, setSavingEdit] = useState(false)
+  // The entry whose «⋯» menu is open.
+  const [menuFor, setMenuFor] = useState<JournalEntry | null>(null)
+  const menu = useSheetAction({ onClosed: () => setMenuFor(null) })
+
+  // Opened again from another plan or step (the screen stays, its params
+  // change): the composer takes the new position, the type filter and an
+  // open edit are dropped.
+  useEffect(() => {
+    setPosition(filterPosition)
+    setKindFilter(null)
+    setEditing(null)
+  }, [filterPosition])
 
   const load = useCallback(async () => {
-    if (!workspace) return
+    if (!workspaceId) return
     setError(null)
     try {
-      const res = await getMyJournal({ workspaceId: workspace.workspaceId })
+      const res = await getMyJournal({
+        workspaceId,
+        kind: kindFilter ?? undefined,
+        planId: filterPlanId,
+        planItemId: filterItemId,
+      })
       setEntries(res.entries)
     } catch (err) {
       setFailedAction("load")
       setError(errorMessage(err, "Не удалось загрузить дневник"))
     }
-  }, [workspace])
+  }, [workspaceId, kindFilter, filterPlanId, filterItemId])
+
+  // The focus and the week: secondary — on failure they just stay hidden.
+  // The week isn't shown in a plan's notes.
+  const loadAside = useCallback(async () => {
+    if (!workspaceId) return
+    const [nextFocus, nextSummary] = await Promise.all([
+      getJournalFocus({ workspaceId }).catch(() => undefined),
+      filterPlanId ? undefined : getJournalSummary({ workspaceId }).catch(() => undefined),
+    ])
+    if (nextFocus !== undefined) setFocus(nextFocus)
+    if (nextSummary !== undefined) setSummary(nextSummary)
+  }, [workspaceId, filterPlanId])
 
   useEffect(() => {
     void load()
   }, [load])
+  useEffect(() => {
+    void loadAside()
+  }, [loadAside])
+
+  // Plan screens show note counts: refresh them after a change that touched a plan.
+  const plansTouched = (...positions: (JournalPosition | null)[]) => {
+    if (workspaceId && positions.some((p) => p)) void planChanged(workspaceId)
+  }
 
   const add = async () => {
-    if (!workspace || saving) return
+    if (!workspaceId || saving) return
     const text = body.trim()
     if (!text) return
     setSaving(true)
     setError(null)
     try {
       const entry = await createJournalEntry({
-        workspaceId: workspace.workspaceId,
-        body: text,
+        workspaceId,
+        data: {
+          body: text,
+          kind,
+          planId: position?.planId ?? null,
+          planItemId: position?.planItemId ?? null,
+        },
       })
-      setEntries((prev) => [entry, ...(prev ?? [])])
+      const shown =
+        (!kindFilter || entry.kind === kindFilter) &&
+        (!filterPlanId || entry.planId === filterPlanId) &&
+        (!filterItemId || entry.planItemId === filterItemId)
+      if (shown) setEntries((prev) => [entry, ...(prev ?? [])])
       setBody("")
+      setKind(null)
+      setPosition(filterPosition)
       // Put the keyboard away so the saved entry is visible under the form.
       Keyboard.dismiss()
+      plansTouched(positionOf(entry))
+      void loadAside()
     } catch (err) {
       setFailedAction("save")
       setError(errorMessage(err, "Не удалось сохранить запись"))
@@ -107,7 +219,7 @@ export function JournalScreen() {
     // A fresh keyboard show for the entry's field, so it scrolls into view
     // even when the composer had the keyboard open.
     Keyboard.dismiss()
-    setEditing({ id: entry.id, draft: entry.body })
+    setEditing({ id: entry.id, draft: entry.body, kind: entry.kind, position: positionOf(entry) })
   }
 
   const cancelEdit = () => {
@@ -116,25 +228,34 @@ export function JournalScreen() {
   }
 
   const saveEdit = async () => {
-    if (!workspace || !editing || savingEdit) return
+    if (!workspaceId || !editing || savingEdit) return
     const text = editing.draft.trim()
     const current = entries?.find((e) => e.id === editing.id)
-    if (!text) return
-    if (current && current.body === text) {
+    if (!text || !current) return
+    const before = positionOf(current)
+    const data: JournalEntryPatch = {
+      ...(text !== current.body ? { body: text } : {}),
+      ...(editing.kind !== current.kind ? { kind: editing.kind } : {}),
+      ...(!samePosition(editing.position, before)
+        ? {
+            planId: editing.position?.planId ?? null,
+            planItemId: editing.position?.planItemId ?? null,
+          }
+        : {}),
+    }
+    if (Object.keys(data).length === 0) {
       setEditing(null)
       return
     }
     setSavingEdit(true)
     setError(null)
     try {
-      const updated = await updateJournalEntry({
-        workspaceId: workspace.workspaceId,
-        entryId: editing.id,
-        body: text,
-      })
+      const updated = await updateJournalEntry({ workspaceId, entryId: editing.id, data })
       setEntries((list) => (list ?? []).map((e) => (e.id === updated.id ? updated : e)))
       setEditing(null)
       Keyboard.dismiss()
+      if ("planId" in data) plansTouched(before, positionOf(updated))
+      void loadAside()
     } catch (err) {
       // The draft stays open, so «Повторить» saves it again.
       setFailedAction("edit")
@@ -145,7 +266,7 @@ export function JournalScreen() {
   }
 
   const remove = (entry: JournalEntry) => {
-    if (!workspace) return
+    if (!workspaceId) return
     showAlert("Удалить запись?", undefined, [
       { text: "Отмена", style: "cancel" },
       {
@@ -157,10 +278,9 @@ export function JournalScreen() {
             // Optimistic removal.
             setEntries((list) => (list ?? []).filter((e) => e.id !== entry.id))
             try {
-              await deleteJournalEntry({
-                workspaceId: workspace.workspaceId,
-                entryId: entry.id,
-              })
+              await deleteJournalEntry({ workspaceId, entryId: entry.id })
+              plansTouched(positionOf(entry))
+              void loadAside()
             } catch (err) {
               setEntries(prev)
               setFailedAction("load")
@@ -172,7 +292,52 @@ export function JournalScreen() {
     ])
   }
 
-  if (!workspace) return null
+  const makeFocus = async (entryId: string) => {
+    if (!workspaceId) return
+    try {
+      setFocus(await setJournalFocus({ workspaceId, entryId }))
+      showToast("Фокус выбран")
+    } catch (err) {
+      showToast(errorMessage(err, "Не удалось сделать фокусом"), "error")
+    }
+  }
+
+  const dropFocus = async (entry: JournalEntry) => {
+    if (!workspaceId) return
+    const prev = focus
+    setFocus(null)
+    try {
+      await clearJournalFocus({ workspaceId, entryId: entry.id })
+    } catch (err) {
+      setFocus(prev)
+      showToast(errorMessage(err, "Не удалось снять фокус"), "error")
+    }
+  }
+
+  // Throws on failure: the check sheet keeps the answer and says so.
+  const check = async (result: JournalCheckResult, note: string) => {
+    if (!workspaceId || !focus) return
+    const updated = await checkJournalFocus({
+      workspaceId,
+      entryId: focus.id,
+      data: { result, ...(note ? { note } : {}) },
+    })
+    setFocus(updated)
+    void loadAside()
+  }
+
+  const openMenu = (entry: JournalEntry) => {
+    if (editing) return
+    setMenuFor(entry)
+    menu.open()
+  }
+
+  if (!workspace || !workspaceId) return null
+
+  // The focus still to train on (a checked one only shows its answer).
+  const liveFocusId = focus && !focus.checkedAt ? focus.id : null
+  const showKindFilter = kindFilter !== null || !!entries?.some((e) => e.kind)
+  const composerOpen = !!body.trim() || kind !== null || position !== null
 
   return (
     <SafeAreaView style={styles.root} edges={["bottom"]}>
@@ -188,9 +353,33 @@ export function JournalScreen() {
         // keyboard and the entry isn't saved.
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.subtitle}>
-          Личные заметки после {vocabulary.session.genPl} — видны только вам.
-        </Text>
+        {planFilter ? (
+          <View style={styles.filterBar}>
+            <Text style={styles.filterTitle} numberOfLines={2}>
+              Заметки: {filterPosition ? positionLabel(filterPosition) : ""}
+            </Text>
+            <Pressable
+              onPress={() => navigation.replace("Journal")}
+              accessibilityRole="button"
+              style={styles.filterAll}
+            >
+              <Text style={styles.link}>Все записи</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.subtitle}>
+              Личные заметки после {vocabulary.session.genPl} — видны только вам.
+            </Text>
+            {focus ? (
+              <FocusCard
+                focus={focus}
+                onCheck={check}
+                onClear={() => void dropFocus(focus)}
+              />
+            ) : null}
+          </>
+        )}
 
         <View style={styles.composer}>
           <TextInput
@@ -202,6 +391,18 @@ export function JournalScreen() {
             maxLength={5000}
             style={styles.input}
           />
+          {composerOpen ? (
+            <>
+              <KindPicker value={kind} onChange={setKind} disabled={saving} />
+              <PositionField
+                workspaceId={workspaceId}
+                text={body}
+                value={position}
+                onChange={setPosition}
+                disabled={saving}
+              />
+            </>
+          ) : null}
           <Pressable
             style={({ pressed }) => [
               styles.addBtn,
@@ -223,91 +424,198 @@ export function JournalScreen() {
           />
         )}
 
+        {!planFilter && summary && summary.total > 0 ? (
+          <WeekSummary
+            summary={summary}
+            focusId={liveFocusId}
+            showLastCheck={!focus?.checkedAt}
+            onFocus={(id) => void makeFocus(id)}
+          />
+        ) : null}
+
+        {showKindFilter ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipsScroll}
+            contentContainerStyle={styles.chips}
+            accessibilityLabel="Тип записей"
+          >
+            {[null, ...KINDS].map((k) => {
+              const selected = kindFilter === k
+              return (
+                <Pressable
+                  key={k ?? "all"}
+                  onPress={() => setKindFilter(k)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.chip, selected && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, selected && styles.chipTextOn]}>
+                    {k ? KIND_LABEL[k] : "Все"}
+                  </Text>
+                </Pressable>
+              )
+            })}
+          </ScrollView>
+        ) : null}
+
         {!entries && !error ? (
           <View style={styles.center}>
             <ActivityIndicator color={theme.colors.accent} />
           </View>
         ) : entries && entries.length === 0 ? (
           <Text style={styles.empty}>
-            Пока пусто. Добавьте первую запись после {vocabulary.session.gen}.
+            {kindFilter || planFilter
+              ? "Таких записей пока нет."
+              : `Пока пусто. Добавьте первую запись после ${vocabulary.session.gen}.`}
           </Text>
         ) : (
           <View style={styles.rows}>
-            {entries?.map((entry) =>
-              editing?.id === entry.id ? (
-                <View key={entry.id} style={styles.card}>
-                  <Text style={styles.cardDate}>{fmtDate(entry.entryDate)}</Text>
-                  <TextInput
-                    value={editing.draft}
-                    onChangeText={(draft) => setEditing({ id: entry.id, draft })}
-                    multiline
-                    autoFocus
-                    maxLength={5000}
-                    style={styles.input}
-                    accessibilityLabel="Текст записи"
-                  />
-                  {error && failedAction === "edit" && (
-                    <Text style={styles.editError}>{error}</Text>
-                  )}
-                  <View style={styles.editActions}>
-                    <Pressable
-                      onPress={cancelEdit}
+            {entries?.map((entry) => {
+              if (editing?.id === entry.id) {
+                return (
+                  <View key={entry.id} style={styles.card}>
+                    <Text style={styles.cardDate}>{fmtJournalDate(entry.entryDate)}</Text>
+                    <TextInput
+                      value={editing.draft}
+                      onChangeText={(draft) => setEditing({ ...editing, draft })}
+                      multiline
+                      autoFocus
+                      maxLength={5000}
+                      style={styles.input}
+                      accessibilityLabel="Текст записи"
+                    />
+                    <KindPicker
+                      value={editing.kind}
+                      onChange={(k) => setEditing({ ...editing, kind: k })}
                       disabled={savingEdit}
-                      style={styles.cancelBtn}
-                    >
-                      <Text style={styles.cancelText}>Отмена</Text>
-                    </Pressable>
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.addBtn,
-                        (pressed || savingEdit || !editing.draft.trim()) && styles.addBtnDim,
-                      ]}
-                      onPress={() => void saveEdit()}
-                      disabled={savingEdit || !editing.draft.trim()}
-                    >
-                      <Text style={styles.addBtnText}>
-                        {savingEdit ? "Сохраняем…" : "Сохранить"}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : (
-                <View key={entry.id} style={styles.card}>
-                  <View style={styles.cardHead}>
-                    <Text style={styles.cardDate}>{fmtDate(entry.entryDate)}</Text>
-                    <View style={styles.cardActions}>
+                    />
+                    <PositionField
+                      workspaceId={workspaceId}
+                      text={editing.draft}
+                      value={editing.position}
+                      onChange={(p) => setEditing({ ...editing, position: p })}
+                      disabled={savingEdit}
+                    />
+                    {error && failedAction === "edit" && (
+                      <Text style={styles.editError}>{error}</Text>
+                    )}
+                    <View style={styles.editActions}>
                       <Pressable
-                        onPress={() => startEdit(entry)}
-                        hitSlop={8}
-                        accessibilityLabel="Изменить запись"
+                        onPress={cancelEdit}
+                        disabled={savingEdit}
+                        style={styles.cancelBtn}
                       >
-                        <Icon name="create-outline" size={18} color={theme.colors.muted} />
+                        <Text style={styles.cancelText}>Отмена</Text>
                       </Pressable>
                       <Pressable
-                        onPress={() => remove(entry)}
-                        hitSlop={8}
-                        accessibilityLabel="Удалить запись"
+                        style={({ pressed }) => [
+                          styles.addBtn,
+                          (pressed || savingEdit || !editing.draft.trim()) && styles.addBtnDim,
+                        ]}
+                        onPress={() => void saveEdit()}
+                        disabled={savingEdit || !editing.draft.trim()}
                       >
-                        <Text style={styles.delete}>✕</Text>
+                        <Text style={styles.addBtnText}>
+                          {savingEdit ? "Сохраняем…" : "Сохранить"}
+                        </Text>
                       </Pressable>
                     </View>
                   </View>
+                )
+              }
+              const meta = entryMetaLine(entry)
+              const focused = entry.id === liveFocusId
+              return (
+                <View key={entry.id} style={styles.card}>
+                  <View style={styles.cardHead}>
+                    <Text style={styles.cardDate}>
+                      {fmtJournalDate(entry.entryDate)}
+                      {focused ? <Text style={styles.focused}> · в фокусе</Text> : null}
+                    </Text>
+                    <Pressable
+                      onPress={() => openMenu(entry)}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel="Действия с записью"
+                    >
+                      <Icon name="ellipsis-horizontal" size={20} color={theme.colors.muted} />
+                    </Pressable>
+                  </View>
                   <Pressable
                     onPress={() => startEdit(entry)}
+                    onLongPress={() => openMenu(entry)}
                     accessibilityRole="button"
                     accessibilityHint="Изменить запись"
                   >
                     <Text style={styles.cardBody}>{entry.body}</Text>
                   </Pressable>
+                  {meta ? (
+                    <Text style={styles.cardMeta} numberOfLines={1}>
+                      {meta}
+                    </Text>
+                  ) : null}
                 </View>
-              ),
-            )}
+              )
+            })}
           </View>
         )}
       </ScrollView>
       </KeyboardAvoidingContainer>
       </CenteredColumn>
+
+      {menu.mounted && menuFor ? (
+        <Sheet title="Запись" {...menu.sheetProps}>
+          {menuFor.id === liveFocusId ? (
+            <MenuRow
+              icon="flag-outline"
+              label="Снять фокус"
+              onPress={() => menu.apply(() => void dropFocus(menuFor))}
+            />
+          ) : (
+            <MenuRow
+              icon="flag-outline"
+              label={`Сделать фокусом на ${vocabulary.session.acc}`}
+              onPress={() => menu.apply(() => void makeFocus(menuFor.id))}
+            />
+          )}
+          <MenuRow
+            icon="create-outline"
+            label="Изменить"
+            onPress={() => menu.run(() => startEdit(menuFor))}
+          />
+          <MenuRow
+            icon="trash-outline"
+            label="Удалить"
+            destructive
+            onPress={() => menu.run(() => remove(menuFor))}
+          />
+        </Sheet>
+      ) : null}
     </SafeAreaView>
+  )
+}
+
+function MenuRow({
+  icon,
+  label,
+  destructive = false,
+  onPress,
+}: {
+  icon: "flag-outline" | "create-outline" | "trash-outline"
+  label: string
+  destructive?: boolean
+  onPress: () => void
+}) {
+  const theme = useTheme()
+  const styles = useThemedStyles(makeStyles)
+  const color = destructive ? theme.colors.danger : theme.colors.text
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.menuRow}>
+      <Icon name={icon} size={20} color={color} />
+      <Text style={[styles.menuText, { color }]}>{label}</Text>
+    </Pressable>
   )
 }
 
@@ -322,6 +630,10 @@ const makeStyles = (theme: Theme) =>
       color: theme.colors.muted,
       marginTop: -theme.spacing(1),
     },
+    filterBar: { flexDirection: "row", alignItems: "center", gap: theme.spacing(3) },
+    filterTitle: { flex: 1, color: theme.colors.text, fontSize: 16, fontWeight: "600" },
+    filterAll: { minHeight: 44, justifyContent: "center" },
+    link: { color: theme.colors.accent, fontSize: 15, fontWeight: "600" },
     composer: {
       padding: theme.spacing(4),
       borderRadius: theme.radius.lg,
@@ -353,6 +665,20 @@ const makeStyles = (theme: Theme) =>
       fontWeight: "700",
       fontSize: 14,
     },
+    chipsScroll: { flexGrow: 0 },
+    chips: { gap: theme.spacing(2) },
+    chip: {
+      minHeight: 36,
+      justifyContent: "center",
+      paddingHorizontal: theme.spacing(3),
+      borderRadius: theme.radius.full,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    chipOn: { backgroundColor: theme.colors.accent, borderColor: theme.colors.accent },
+    chipText: { color: theme.colors.text, fontSize: 14, fontWeight: "500" },
+    chipTextOn: { color: theme.colors.accentText, fontWeight: "700" },
     empty: { color: theme.colors.muted, fontSize: 14, lineHeight: 20 },
     rows: { gap: theme.spacing(3) },
     card: {
@@ -369,7 +695,8 @@ const makeStyles = (theme: Theme) =>
       justifyContent: "space-between",
     },
     cardDate: { ...theme.typography.label, color: theme.colors.muted },
-    delete: { color: theme.colors.muted, fontSize: 16, fontWeight: "700" },
+    focused: { color: theme.colors.accent },
+    cardMeta: { color: theme.colors.muted, fontSize: 13 },
     editActions: {
       flexDirection: "row",
       justifyContent: "flex-end",
@@ -384,10 +711,16 @@ const makeStyles = (theme: Theme) =>
     },
     cancelText: { color: theme.colors.muted, fontWeight: "600", fontSize: 14 },
     editError: { color: theme.colors.danger, fontSize: 13, lineHeight: 18 },
-    cardActions: { flexDirection: "row", alignItems: "center", gap: theme.spacing(4) },
     cardBody: {
       color: theme.colors.text,
       fontSize: 15,
       lineHeight: 21,
     },
+    menuRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: theme.spacing(3),
+      minHeight: 48,
+    },
+    menuText: { fontSize: 16 },
   })

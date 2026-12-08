@@ -44,6 +44,33 @@ import {
     UpdateJournalEntryOutputSchema,
     type UpdateJournalEntryFeatureResponse,
 } from './update-journal-entry.feature'
+import {
+    CheckJournalFocusFeature,
+    CheckJournalFocusInputSchema,
+    CheckJournalFocusOutputSchema,
+    type CheckJournalFocusFeatureResponse,
+} from './check-journal-focus.feature'
+import {
+    ClearJournalFocusFeature,
+    ClearJournalFocusOutputSchema,
+    type ClearJournalFocusFeatureResponse,
+} from './clear-journal-focus.feature'
+import {
+    GetJournalFocusFeature,
+    GetJournalFocusOutputSchema,
+    type GetJournalFocusFeatureResponse,
+} from './get-journal-focus.feature'
+import {
+    GetJournalSummaryFeature,
+    GetJournalSummaryInputSchema,
+    GetJournalSummaryOutputSchema,
+    type GetJournalSummaryFeatureResponse,
+} from './get-journal-summary.feature'
+import {
+    SetJournalFocusFeature,
+    SetJournalFocusOutputSchema,
+    type SetJournalFocusFeatureResponse,
+} from './set-journal-focus.feature'
 
 class ListJournalQuery extends createZodDto(ListJournalInputSchema) {}
 class ListJournalOutput extends createZodDto(ListJournalOutputSchema) {}
@@ -62,6 +89,13 @@ class UpdateJournalEntryInput extends createZodDto(
 class UpdateJournalEntryOutput extends createZodDto(
     UpdateJournalEntryOutputSchema,
 ) {}
+class GetJournalFocusOutput extends createZodDto(GetJournalFocusOutputSchema) {}
+class SetJournalFocusOutput extends createZodDto(SetJournalFocusOutputSchema) {}
+class ClearJournalFocusOutput extends createZodDto(ClearJournalFocusOutputSchema) {}
+class CheckJournalFocusInput extends createZodDto(CheckJournalFocusInputSchema) {}
+class CheckJournalFocusOutput extends createZodDto(CheckJournalFocusOutputSchema) {}
+class GetJournalSummaryQuery extends createZodDto(GetJournalSummaryInputSchema) {}
+class GetJournalSummaryOutput extends createZodDto(GetJournalSummaryOutputSchema) {}
 
 // A member's own training journal — member-scoped, no @Roles.
 @Controller('workspaces/:workspaceId/me/journal')
@@ -80,6 +114,72 @@ export class TrainingJournalController {
         return this.bus.execute<ListJournalFeature, ListJournalFeatureResponse>(
             new ListJournalFeature(query, workspaceId, user.userId),
         )
+    }
+
+    // The note chosen as the focus for the next training, or null.
+    @Get('focus')
+    @ZodResponse({ type: GetJournalFocusOutput })
+    async getJournalFocus(
+        @Param('workspaceId') workspaceId: string,
+        @CurrentUser() user: CurrentUserPayload,
+    ) {
+        return this.bus.execute<GetJournalFocusFeature, GetJournalFocusFeatureResponse>(
+            new GetJournalFocusFeature(workspaceId, user.userId),
+        )
+    }
+
+    // «За неделю»: counts by type, top plans, open «Попробовать», last check.
+    @Get('summary')
+    @ZodResponse({ type: GetJournalSummaryOutput })
+    async getJournalSummary(
+        @Param('workspaceId') workspaceId: string,
+        @Query() query: GetJournalSummaryQuery,
+        @CurrentUser() user: CurrentUserPayload,
+    ) {
+        return this.bus.execute<
+            GetJournalSummaryFeature,
+            GetJournalSummaryFeatureResponse
+        >(new GetJournalSummaryFeature(query, workspaceId, user.userId))
+    }
+
+    @Post(':entryId/focus')
+    @ZodResponse({ type: SetJournalFocusOutput })
+    async setJournalFocus(
+        @Param('workspaceId') workspaceId: string,
+        @Param('entryId') entryId: string,
+        @CurrentUser() user: CurrentUserPayload,
+    ) {
+        return this.bus.execute<SetJournalFocusFeature, SetJournalFocusFeatureResponse>(
+            new SetJournalFocusFeature(workspaceId, user.userId, entryId),
+        )
+    }
+
+    @Delete(':entryId/focus')
+    @ZodResponse({ type: ClearJournalFocusOutput })
+    async clearJournalFocus(
+        @Param('workspaceId') workspaceId: string,
+        @Param('entryId') entryId: string,
+        @CurrentUser() user: CurrentUserPayload,
+    ) {
+        return this.bus.execute<
+            ClearJournalFocusFeature,
+            ClearJournalFocusFeatureResponse
+        >(new ClearJournalFocusFeature(workspaceId, user.userId, entryId))
+    }
+
+    // «Проверил?» after training — only the current focus (409 otherwise).
+    @Post(':entryId/check')
+    @ZodResponse({ type: CheckJournalFocusOutput })
+    async checkJournalFocus(
+        @Param('workspaceId') workspaceId: string,
+        @Param('entryId') entryId: string,
+        @Body() body: CheckJournalFocusInput,
+        @CurrentUser() user: CurrentUserPayload,
+    ) {
+        return this.bus.execute<
+            CheckJournalFocusFeature,
+            CheckJournalFocusFeatureResponse
+        >(new CheckJournalFocusFeature(body, workspaceId, user.userId, entryId))
     }
 
     @Post()

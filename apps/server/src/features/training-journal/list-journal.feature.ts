@@ -1,10 +1,14 @@
 import { z } from 'zod'
 
-import { JournalEntrySchema } from './schemas'
+import { JournalEntrySchema, JournalKindSchema } from './schemas'
 
 export const ListJournalInputSchema = z.object({
     curPage: z.coerce.number().int().positive().optional(),
     perPage: z.coerce.number().int().positive().max(100).optional(),
+    // Only notes of this type / about this plan / about this step.
+    kind: JournalKindSchema.optional(),
+    planId: z.string().uuid().optional(),
+    planItemId: z.string().uuid().optional(),
 })
 
 export const ListJournalOutputSchema = z.object({
