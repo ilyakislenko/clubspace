@@ -11,11 +11,18 @@ export const CHECKED_FOCUS_SHOWN_MS = 24 * 60 * 60 * 1000
  * The member's focuses, newest first: every unchecked one, and the checked
  * ones checked within the last day (their answer still shows).
  */
-export const findFocuses = (prisma: PrismaService, scope: Scope, now: Date) =>
+export const findFocuses = (
+    prisma: PrismaService,
+    scope: Scope,
+    now: Date,
+    // Only the focuses about this plan.
+    planId?: string,
+) =>
     prisma.trainingJournalEntry.findMany({
         where: {
             workspaceId: scope.workspaceId,
             userId: scope.userId,
+            ...(planId ? { planId } : {}),
             focusedAt: { not: null },
             OR: [
                 { checkedAt: null },

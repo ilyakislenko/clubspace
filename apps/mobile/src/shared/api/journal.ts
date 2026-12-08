@@ -62,13 +62,16 @@ export const deleteJournalEntry = async (params: {
   })
 
 // «Фокус на тренировку»: the notes chosen for the next training, newest
-// first — every unchecked one and those checked within the last day.
+// first — every unchecked one and those checked within the last day;
+// `planId` = only those about that plan.
 export const getJournalFocuses = async (params: {
   workspaceId: string
+  planId?: string
 }): Promise<JournalEntry[]> => {
   const res = await getApiClient().request<ApiTypes.GetJournalFocusOutputOutput>({
     method: "get",
     url: `${base(params.workspaceId)}/focus`,
+    params: params.planId ? { planId: params.planId } : {},
   })
   return res.focuses
 }

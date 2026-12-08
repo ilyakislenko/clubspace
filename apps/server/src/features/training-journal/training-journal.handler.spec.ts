@@ -198,8 +198,8 @@ const focus = (d: Deps, entryId: string) =>
     new SetJournalFocusHandler(p(d)).execute(new SetJournalFocusFeature('w1', 'u1', entryId))
 const unfocus = (d: Deps, entryId: string) =>
     new ClearJournalFocusHandler(p(d)).execute(new ClearJournalFocusFeature('w1', 'u1', entryId))
-const current = (d: Deps) =>
-    new GetJournalFocusHandler(p(d)).execute(new GetJournalFocusFeature('w1', 'u1'))
+const current = (d: Deps, payload: { planId?: string } = {}) =>
+    new GetJournalFocusHandler(p(d)).execute(new GetJournalFocusFeature(payload, 'w1', 'u1'))
 const check = (d: Deps, entryId: string, payload: Record<string, unknown>) =>
     new CheckJournalFocusHandler(p(d)).execute(
         new CheckJournalFocusFeature(payload as never, 'w1', 'u1', entryId),
@@ -490,6 +490,24 @@ describe('journal focus', () => {
 
         it('reads no focuses when none was chosen', async () => {
             await expect(current(build([row()]))).resolves.toEqual({ focuses: [], focus: null })
+        })
+
+        it('narrows to one plan, still only the caller’s own focuses and the same window', async () => {
+            const d = build([
+                row({ id: 'p1-open', planId: 'p1', planItemId: 'i1', focusedAt: at(3) }),
+                row({ id: 'p1-stale', planId: 'p1', focusedAt: at(1), checkedAt: at(2) }),
+                row({ id: 'p2-open', planId: 'p2', focusedAt: at(4) }),
+                row({ id: 'none-open', focusedAt: at(5) }),
+                row({ id: 'theirs', userId: 'u2', planId: 'p1', focusedAt: at(6) }),
+            ])
+            const out = await current(d, { planId: 'p1' })
+            expect(out.focuses.map((e) => e.id)).toEqual(['p1-open'])
+            expect(out.focuses[0]).toMatchObject({ planTitle: 'Half guard', planItemTitle: 'Sweep' })
+            // Someone else's plan: like the list's filter, simply nothing.
+            await expect(current(d, { planId: 'px' })).resolves.toEqual({
+                focuses: [],
+                focus: null,
+            })
         })
     })
 
