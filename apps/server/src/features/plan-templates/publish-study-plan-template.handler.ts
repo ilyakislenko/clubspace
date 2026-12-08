@@ -55,6 +55,9 @@ export class PublishStudyPlanTemplateHandler
                 note: true,
                 branch: true,
                 nextPlanId: true,
+                id: true,
+                comboItemId: true,
+                comboReaction: true,
             },
         })
         const linkedPlanIds = [
@@ -120,10 +123,16 @@ export class PublishStudyPlanTemplateHandler
                 })
             }
             if (items.length > 0) {
+                // A «Связка» points to its step's place in the snapshot.
+                const indexOf = new Map(items.map((i, index) => [i.id, index]))
                 await tx.studyPlanTemplateItem.createMany({
                     data: templateItemRows(
                         row.id,
-                        items.map((i) => ({ ...i, nextTemplateId: linkOf(i.nextPlanId) })),
+                        items.map((i) => ({
+                            ...i,
+                            nextTemplateId: linkOf(i.nextPlanId),
+                            comboIndex: i.comboItemId ? (indexOf.get(i.comboItemId) ?? null) : null,
+                        })),
                     ),
                 })
             }

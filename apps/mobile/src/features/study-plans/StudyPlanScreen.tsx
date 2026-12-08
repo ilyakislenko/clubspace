@@ -1,6 +1,6 @@
 import { useFocusEffect } from "@react-navigation/native"
 import type { NativeStackScreenProps } from "@react-navigation/native-stack"
-import React, { useCallback, useEffect, useMemo, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   FlatList,
@@ -63,7 +63,9 @@ import {
 } from "../offline/use-bulk-download"
 import { formatBookmarkTime } from "../video/format-position"
 import { BranchField } from "./BranchField"
+import { ComboField, type ComboValue } from "./ComboField"
 import { type PlanLink, PlanLinkField } from "./PlanLinkField"
+import { comboLine, comboOf } from "./plan-combo"
 import { adjacentPlayableIndex } from "./plan-playback"
 import { swapIds } from "./plan-order"
 import {
@@ -73,6 +75,7 @@ import {
   templatesChanged,
 } from "./plan-store"
 import { groupPlanItems, todayItems } from "./plan-tree"
+import { categoryHeads } from "./plan-tree-label"
 import { PlanTextModal } from "./PlanTextModal"
 import { TemplateCategoryModal } from "./TemplateCategoryModal"
 import { usePlanTemplates } from "./use-plan-templates"
@@ -147,9 +150,16 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const [nextPlan, setNextPlan] = useState<PlanLink | null>(null)
   const [branch, setBranch] = useState("")
   const [counterPlan, setCounterPlan] = useState<PlanLink | null>(null)
+  // The «Связка» picked in the item's editor, saved with the texts.
+  const [combo, setCombo] = useState<ComboValue>({ itemId: null, reaction: "" })
   // «Основа», toggled in the plan's editor, saved with the texts.
   const [isCore, setIsCore] = useState(false)
   const [openBranches, setOpenBranches] = useState<ReadonlySet<string>>(new Set())
+  // A «Связка» tapped: its follow-up is scrolled to once its row shows, then
+  // lit for a moment.
+  const listRef = useRef<FlatList<Row>>(null)
+  const [jumpTo, setJumpTo] = useState<string | null>(null)
+  const [lit, setLit] = useState<string | null>(null)
   // Today's picks, fixed when the plan first shows: marking one «получилось»
   // ticks it instead of swapping it for the next.
   const [todayIds, setTodayIds] = useState<string[] | null>(null)
@@ -211,8 +221,8 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     }
   }
 
-  // «Дерево плана» once there is a tree: situations or links to other plans.
-  const hasTree = !!plan?.items.some((i) => i.branch || i.nextPlan)
+  // «Дерево плана» once there is a tree: situations, links to other plans or «Связки».
+  const hasTree = !!plan?.items.some((i) => i.branch || i.nextPlan || i.comboItemId)
   useEffect(() => {
     if (!plan) return
     navigation.setOptions({
@@ -239,6 +249,44 @@ export function StudyPlanScreen({ route, navigation }: Props) {
       setTodayIds(todayItems(plan.items).map((i) => plan.items[i].id))
     }
   }, [plan, todayIds])
+
+  // The plan's title categories («Вход:»), for the short labels of follow-ups.
+  const categories = useMemo(() => categoryHeads((plan?.items ?? []).map((i) => i.title)), [plan])
+  const groups = useMemo(() => (plan ? groupPlanItems(plan.items) : null), [plan])
+  const rows = useMemo((): Row[] => {
+    if (!plan) return []
+    const itemRows = (members: { item: StudyPlanItem; index: number }[]): Row[] =>
+      members.map(({ item, index }, k) => ({
+        kind: "item",
+        item,
+        index,
+        prev: members[k - 1]?.index ?? null,
+        next: members[k + 1]?.index ?? null,
+      }))
+    return groups
+      ? groups.flatMap((g): Row[] => {
+          const key = g.branch ?? NO_BRANCH
+          const open = openBranches.has(key)
+          return [
+            { kind: "group", key, branch: g.branch, count: g.items.length, open },
+            ...(open ? itemRows(g.items) : []),
+          ]
+        })
+      : itemRows(plan.items.map((item, index) => ({ item, index })))
+  }, [plan, groups, openBranches])
+  useEffect(() => {
+    if (!jumpTo) return
+    const at = rows.findIndex((r) => r.kind === "item" && r.item.id === jumpTo)
+    if (at === -1) return
+    setJumpTo(null)
+    setLit(jumpTo)
+    listRef.current?.scrollToIndex({ index: at, viewPosition: 0.3, animated: true })
+  }, [jumpTo, rows])
+  useEffect(() => {
+    if (!lit) return
+    const timer = setTimeout(() => setLit(null), 1600)
+    return () => clearTimeout(timer)
+  }, [lit])
 
   // Runs an edit; the server's answer replaces the plan on screen.
   const edit = async (
@@ -281,7 +329,15 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   const editItem = (item: StudyPlanItem) => {
     setNextPlan(item.nextPlan)
     setBranch(item.branch ?? "")
+    setCombo({ itemId: item.comboItemId ?? null, reaction: item.comboReaction ?? "" })
     setEditing({ kind: "item", item })
+  }
+
+  // Shows a «Связка»'s follow-up: its situation unfolds, the list scrolls to it.
+  const jump = (target: StudyPlanItem) => {
+    const key = target.branch || NO_BRANCH
+    setOpenBranches((prev) => (prev.has(key) ? prev : new Set(prev).add(key)))
+    setJumpTo(target.id)
   }
 
   const editPlan = () => {
@@ -391,6 +447,8 @@ export function StudyPlanScreen({ route, navigation }: Props) {
               note: text || null,
               nextPlanId: nextPlan?.id ?? null,
               branch: branch.trim() || null,
+              comboItemId: combo.itemId,
+              comboReaction: combo.itemId ? combo.reaction.trim() || null : null,
             },
           })
     resource.mutate(updated)
@@ -428,25 +486,6 @@ export function StudyPlanScreen({ route, navigation }: Props) {
   }
 
   const firstPlayable = adjacentPlayableIndex(plan.items, -1, 1)
-  const groups = groupPlanItems(plan.items)
-  const itemRows = (members: { item: StudyPlanItem; index: number }[]): Row[] =>
-    members.map(({ item, index }, k) => ({
-      kind: "item",
-      item,
-      index,
-      prev: members[k - 1]?.index ?? null,
-      next: members[k + 1]?.index ?? null,
-    }))
-  const rows: Row[] = groups
-    ? groups.flatMap((g): Row[] => {
-        const key = g.branch ?? NO_BRANCH
-        const open = openBranches.has(key)
-        return [
-          { kind: "group", key, branch: g.branch, count: g.items.length, open },
-          ...(open ? itemRows(g.items) : []),
-        ]
-      })
-    : itemRows(plan.items.map((item, index) => ({ item, index })))
   const branches = groups?.flatMap((g) => (g.branch ? [g.branch] : [])) ?? []
   const today = (todayIds ?? []).flatMap((id) => {
     const index = plan.items.findIndex((i) => i.id === id)
@@ -480,8 +519,9 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     const time = formatBookmarkTime({ positionSec: item.startSec, endSec: item.endSec })
     const name = item.title || item.video?.title || "Без названия"
     const next = item.nextPlan
+    const link = comboOf(plan.items, index, categories)
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, lit === item.id && styles.cardLit]}>
         <Pressable
           onPress={() => play(index)}
           disabled={!item.accessible}
@@ -523,6 +563,18 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           </View>
         </Pressable>
         {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
+        {link ? (
+          <Pressable
+            onPress={() => jump(plan.items[link.index])}
+            accessibilityRole="button"
+            accessibilityLabel={`Связка: ${comboLine(link)}. Показать фрагмент ${link.index + 1}`}
+            style={({ pressed }) => [styles.next, pressed && styles.pressed]}
+          >
+            <Text style={styles.comboText} numberOfLines={2}>
+              ↳ {comboLine(link)}
+            </Text>
+          </Pressable>
+        ) : null}
         {next ? (
           <Pressable
             onPress={() => openPlan(next)}
@@ -562,7 +614,7 @@ export function StudyPlanScreen({ route, navigation }: Props) {
           <View style={styles.spacer} />
           <SmallButton
             label="Изменить"
-            accessibilityLabel="Изменить название, заметку, ситуацию и «Дальше»"
+            accessibilityLabel="Изменить название, заметку, ситуацию, «Дальше» и «Связку»"
             disabled={busy}
             onPress={() => editItem(item)}
           />
@@ -581,6 +633,15 @@ export function StudyPlanScreen({ route, navigation }: Props) {
     <SafeAreaView style={styles.root} edges={["bottom"]}>
       <CenteredColumn maxWidth={READABLE_WIDTH}>
         <FlatList
+          ref={listRef}
+          onScrollToIndexFailed={({ index, averageItemLength }) => {
+            // Rows of unknown height: land near it, then aim again.
+            listRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: false })
+            setTimeout(
+              () => listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true }),
+              100,
+            )
+          }}
           data={rows}
           keyExtractor={(row) => (row.kind === "group" ? `g:${row.key}` : row.item.id)}
           renderItem={renderRow}
@@ -802,6 +863,13 @@ export function StudyPlanScreen({ route, navigation }: Props) {
                 value={nextPlan}
                 onChange={setNextPlan}
               />
+              <ComboField
+                items={plan.items}
+                index={plan.items.findIndex((i) => i.id === editing.item.id)}
+                categories={categories}
+                value={combo}
+                onChange={setCombo}
+              />
             </>
           ) : null}
           {editing.kind === "plan" && workspaceId ? (
@@ -994,6 +1062,7 @@ const makeStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.border,
     },
+    cardLit: { borderColor: theme.colors.accent },
     head: { flexDirection: "row", gap: theme.spacing(3), alignItems: "center" },
     pressed: { opacity: 0.85 },
     disabled: { opacity: 0.4 },
@@ -1031,6 +1100,7 @@ const makeStyles = (theme: Theme) =>
     note: { ...theme.typography.body, color: theme.colors.text },
     next: { minHeight: 44, justifyContent: "center" },
     nextText: { fontSize: 14, fontWeight: "600", color: theme.colors.accent },
+    comboText: { fontSize: 14, color: theme.colors.muted },
     countRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing(3) },
     notesLink: { minHeight: 44, justifyContent: "center" },
     notesButton: { flexDirection: "row", alignItems: "center", gap: 4 },

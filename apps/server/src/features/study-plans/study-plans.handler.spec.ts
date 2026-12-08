@@ -52,6 +52,8 @@ type Item = {
     note: string | null
     branch: string | null
     nextPlanId: string | null
+    comboItemId: string | null
+    comboReaction: string | null
     practicedAt: Date | null
     createdAt: Date
 }
@@ -88,6 +90,8 @@ const item = (id: string, over: Partial<Item> = {}): Item => ({
     note: null,
     branch: null,
     nextPlanId: null,
+    comboItemId: null,
+    comboReaction: null,
     practicedAt: null,
     createdAt: day(1),
     ...over,
@@ -569,6 +573,8 @@ describe('GetMyStudyPlanHandler', () => {
             createdAt: day(1).toISOString(),
             accessible: true,
             nextPlan: null,
+            comboItemId: null,
+            comboReaction: null,
             myNotesCount: 0,
             video: {
                 id: 'v1',
@@ -887,6 +893,52 @@ describe('situations and training marks', () => {
         const deps = build({ items: [item('i1')] })
         await updateItem(deps, 'i1', { practiced: true, note: 'держать локоть' })
         expect(deps.plans[0].updatedAt).not.toEqual(day(1))
+    })
+})
+
+describe('«Связка»: a step to follow up with when the partner answers', () => {
+    const steps = () => [
+        item('a', { position: 0 }),
+        item('b', { position: 1 }),
+        item('x', { planId: 'p2' }),
+    ]
+    const plans = () => [plan('p1'), plan('p2')]
+
+    it('stores the follow-up and the reaction given when adding, and returns them', async () => {
+        const deps = build({ plans: plans(), items: steps() })
+        const res = await add(deps, { comboItemId: 'b', comboReaction: 'Встаёт' })
+        expect(res.items[2]).toMatchObject({ comboItemId: 'b', comboReaction: 'Встаёт' })
+    })
+
+    it('sets, changes and drops the follow-up; the reaction goes with it', async () => {
+        const deps = build({ plans: plans(), items: steps() })
+        const set = await updateItem(deps, 'a', { comboItemId: 'b', comboReaction: 'Встаёт' })
+        expect(set.items[0]).toMatchObject({ comboItemId: 'b', comboReaction: 'Встаёт' })
+        const reworded = await updateItem(deps, 'a', { comboReaction: 'Отходит' })
+        expect(reworded.items[0]).toMatchObject({ comboItemId: 'b', comboReaction: 'Отходит' })
+        const dropped = await updateItem(deps, 'a', { comboItemId: null })
+        expect(dropped.items[0]).toMatchObject({ comboItemId: null, comboReaction: null })
+        // A reaction alone, with no follow-up, isn't kept.
+        const alone = await updateItem(deps, 'a', { comboReaction: 'Встаёт' })
+        expect(alone.items[0].comboReaction).toBeNull()
+    })
+
+    it.each([
+        ['the step itself', 'a'],
+        ["another plan's step", 'x'],
+        ['a missing step', 'nope'],
+    ])('refuses to follow up with %s (400), changing nothing', async (_, comboItemId) => {
+        const deps = build({ plans: plans(), items: steps() })
+        await expect(updateItem(deps, 'a', { comboItemId })).rejects.toBeInstanceOf(
+            BadRequestError,
+        )
+        expect(deps.prisma.studyPlanItem.update).not.toHaveBeenCalled()
+    })
+
+    it.each(['x', 'nope'])("refuses a new step following up with %s (400)", async (comboItemId) => {
+        const deps = build({ plans: plans(), items: steps() })
+        await expect(add(deps, { comboItemId })).rejects.toBeInstanceOf(BadRequestError)
+        expect(deps.prisma.studyPlanItem.create).not.toHaveBeenCalled()
     })
 })
 

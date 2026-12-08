@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { StudyPlanBranchSchema, StudyPlanDetailSchema } from './schemas'
+import {
+    StudyPlanBranchSchema,
+    StudyPlanComboReactionSchema,
+    StudyPlanDetailSchema,
+} from './schemas'
 
 // Only the fields sent change; the range is checked after merging.
 export const UpdateMyStudyPlanItemFeatureInputSchema = z.object({
@@ -12,6 +16,10 @@ export const UpdateMyStudyPlanItemFeatureInputSchema = z.object({
     nextPlanId: z.string().uuid().nullable().optional(),
     // The situation it answers; null/empty = none.
     branch: StudyPlanBranchSchema.optional(),
+    // «Связка»: another step of this plan to follow up with (null drops it,
+    // with its reaction), and how the partner answers.
+    comboItemId: z.string().uuid().nullable().optional(),
+    comboReaction: StudyPlanComboReactionSchema.optional(),
     // Marked «получилось» in training (stamped now) or unmarked. Doesn't count
     // as editing the plan: the list order stays.
     practiced: z.boolean().optional(),

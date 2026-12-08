@@ -3946,6 +3946,8 @@ export type CreateMyStudyPlanOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;
@@ -3986,6 +3988,8 @@ export type GetMyStudyPlanOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;
@@ -4033,6 +4037,8 @@ export type UpdateMyStudyPlanOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;
@@ -4056,6 +4062,8 @@ export type AddMyStudyPlanItemInput = {
     note?: string | null;
     nextPlanId?: string | null;
     branch?: string | null;
+    comboItemId?: string | null;
+    comboReaction?: string | null;
 };
 
 export type AddMyStudyPlanItemOutputOutput = {
@@ -4087,6 +4095,8 @@ export type AddMyStudyPlanItemOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;
@@ -4131,6 +4141,8 @@ export type ReorderMyStudyPlanItemsOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;
@@ -4149,6 +4161,8 @@ export type UpdateMyStudyPlanItemInput = {
     endSec?: number | null;
     nextPlanId?: string | null;
     branch?: string | null;
+    comboItemId?: string | null;
+    comboReaction?: string | null;
     practiced?: boolean;
 };
 
@@ -4181,6 +4195,8 @@ export type UpdateMyStudyPlanItemOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;
@@ -4221,6 +4237,8 @@ export type DeleteMyStudyPlanItemOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;
@@ -4262,6 +4280,8 @@ export type CreatePlanTemplateInput = {
         note?: string | null;
         branch?: string | null;
         nextTemplateId?: string | null;
+        comboIndex?: number | null;
+        comboReaction?: string | null;
     }>;
 };
 
@@ -4293,6 +4313,8 @@ export type CreatePlanTemplateOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         video: {
             id: string;
             title: string;
@@ -4357,6 +4379,8 @@ export type PublishStudyPlanTemplateOutputOutput = {
                 id: string;
                 title: string;
             } | null;
+            comboItemId: string | null;
+            comboReaction: string | null;
             video: {
                 id: string;
                 title: string;
@@ -4395,6 +4419,8 @@ export type GetPlanTemplateOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         video: {
             id: string;
             title: string;
@@ -4443,6 +4469,8 @@ export type UpdatePlanTemplateOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         video: {
             id: string;
             title: string;
@@ -4461,6 +4489,8 @@ export type ReplacePlanTemplateItemsInput = {
         note?: string | null;
         branch?: string | null;
         nextTemplateId?: string | null;
+        comboIndex?: number | null;
+        comboReaction?: string | null;
     }>;
     /**
      * The updatedAt the client last read; a newer row refuses the save with 409 STALE_UPDATE
@@ -4496,6 +4526,8 @@ export type ReplacePlanTemplateItemsOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         video: {
             id: string;
             title: string;
@@ -4538,6 +4570,8 @@ export type AddPlanTemplateToMyPlansOutputOutput = {
             id: string;
             title: string;
         } | null;
+        comboItemId: string | null;
+        comboReaction: string | null;
         myNotesCount: number;
         video: {
             id: string;

@@ -9,6 +9,8 @@ export const StudyPlanTitleSchema = z.string().trim().min(1).max(120)
 export const StudyPlanDescriptionSchema = z.string().trim().max(2000).nullable()
 // The situation an item answers («Колено стоит»); empty = none.
 export const StudyPlanBranchSchema = z.string().trim().max(80).nullable()
+// «Связка»: how the partner answers a step, before its follow-up; empty = none.
+export const StudyPlanComboReactionSchema = z.string().trim().max(200).nullable()
 
 const PlanRefSchema = z.object({ id: z.string().uuid(), title: z.string() })
 
@@ -31,6 +33,10 @@ export const StudyPlanItemSchema = z.object({
     accessible: z.boolean(),
     // Another plan of the member this moment leads to («Дальше → …»).
     nextPlan: PlanRefSchema.nullable(),
+    // «Связка»: the step of this plan to go to when the partner answers this
+    // one, and how he answers.
+    comboItemId: z.string().uuid().nullable(),
+    comboReaction: z.string().nullable(),
     // The member's journal notes about this step.
     myNotesCount: z.number().int(),
     video: z
@@ -127,6 +133,26 @@ export async function assertLinkablePlan(
     }
 }
 
+/**
+ * A step another step of the plan may follow up with («Связка»): another step
+ * of the same plan — a step of another plan, or the step itself, is refused.
+ */
+export async function assertComboItem(
+    prisma: Pick<PrismaService, 'studyPlanItem'>,
+    p: { planId: string; comboItemId: string; selfId: string | null },
+): Promise<void> {
+    if (p.comboItemId === p.selfId) {
+        throw new BadRequestError({ message: 'Фрагмент нельзя связать с самим собой' })
+    }
+    const combo = await prisma.studyPlanItem.findUnique({
+        where: { id: p.comboItemId },
+        select: { planId: true },
+    })
+    if (combo?.planId !== p.planId) {
+        throw new BadRequestError({ message: 'Связка — только с фрагментом этого же плана' })
+    }
+}
+
 /** The plan with its items in play order, each flagged watchable or not. */
 export async function loadPlanDetail(
     prisma: PrismaService,
@@ -196,6 +222,8 @@ export async function loadPlanDetail(
                 createdAt: item.createdAt.toISOString(),
                 accessible,
                 nextPlan: item.nextPlan,
+                comboItemId: item.comboItemId,
+                comboReaction: item.comboReaction,
                 myNotesCount: notesByItem.get(item.id) ?? 0,
                 video: accessible
                     ? {

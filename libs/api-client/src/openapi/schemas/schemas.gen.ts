@@ -4475,6 +4475,19 @@ export const ReplacePlanTemplateItemsInputSchema = {
                         pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
                         default: null,
                         nullable: true
+                    },
+                    comboIndex: {
+                        type: 'integer',
+                        minimum: 0,
+                        maximum: 9007199254740991,
+                        default: null,
+                        nullable: true
+                    },
+                    comboReaction: {
+                        type: 'string',
+                        maxLength: 200,
+                        default: null,
+                        nullable: true
                     }
                 },
                 required: [
@@ -4675,6 +4688,19 @@ export const CreatePlanTemplateInputSchema = {
                         pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
                         default: null,
                         nullable: true
+                    },
+                    comboIndex: {
+                        type: 'integer',
+                        minimum: 0,
+                        maximum: 9007199254740991,
+                        default: null,
+                        nullable: true
+                    },
+                    comboReaction: {
+                        type: 'string',
+                        maxLength: 200,
+                        default: null,
+                        nullable: true
                     }
                 },
                 required: [
@@ -4721,6 +4747,17 @@ export const UpdateMyStudyPlanItemInputSchema = {
         branch: {
             type: 'string',
             maxLength: 80,
+            nullable: true
+        },
+        comboItemId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            nullable: true
+        },
+        comboReaction: {
+            type: 'string',
+            maxLength: 200,
             nullable: true
         },
         practiced: {
@@ -4788,6 +4825,19 @@ export const AddMyStudyPlanItemInputSchema = {
         branch: {
             type: 'string',
             maxLength: 80,
+            default: null,
+            nullable: true
+        },
+        comboItemId: {
+            type: 'string',
+            format: 'uuid',
+            pattern: '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            default: null,
+            nullable: true
+        },
+        comboReaction: {
+            type: 'string',
+            maxLength: 200,
             default: null,
             nullable: true
         }

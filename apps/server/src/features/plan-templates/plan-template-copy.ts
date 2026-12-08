@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto'
+
 import type { PrismaTransactionClientType } from '../../infrastructure/prisma'
 import { NotFoundError } from '../../shared/errors/shared.errors'
 import { practiceKey } from './plan-templates-utils'
@@ -16,6 +18,8 @@ type TemplateForCopy = {
         note: string | null
         branch: string | null
         nextTemplateId: string | null
+        comboItemId: string | null
+        comboReaction: string | null
     }>
 }
 
@@ -49,6 +53,8 @@ async function loadTemplatesForCopy(
                     note: true,
                     branch: true,
                     nextTemplateId: true,
+                    comboItemId: true,
+                    comboReaction: true,
                 },
             },
         },
@@ -141,8 +147,11 @@ export async function copyTemplatesToMember(
             },
         })
         if (t.items.length > 0) {
+            // Ids made here, so a «Связка» points to its step in the same insert.
+            const idOf = new Map(t.items.map((item) => [item.id, randomUUID()]))
             await tx.studyPlanItem.createMany({
                 data: t.items.map((item, position) => ({
+                    id: idOf.get(item.id),
                     planId,
                     position,
                     videoId: item.videoId,
@@ -152,6 +161,8 @@ export async function copyTemplatesToMember(
                     note: item.note,
                     branch: item.branch,
                     nextPlanId: linkOf(item.nextTemplateId),
+                    comboItemId: item.comboItemId ? (idOf.get(item.comboItemId) ?? null) : null,
+                    comboReaction: item.comboReaction,
                     practicedAt: practiced.get(practiceKey(item)) ?? null,
                     templateItemId: item.id,
                 })),
