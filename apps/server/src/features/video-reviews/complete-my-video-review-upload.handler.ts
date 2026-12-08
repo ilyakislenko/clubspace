@@ -43,7 +43,7 @@ export class CompleteMyVideoReviewUploadHandler
             return await serializeReviewSummary(this.files, request)
         }
 
-        await receiveReviewClipUpload(
+        const moved = await receiveReviewClipUpload(
             {
                 prisma: this.prisma,
                 files: this.files,
@@ -52,15 +52,18 @@ export class CompleteMyVideoReviewUploadHandler
             },
             clip,
         )
-        await notifyCoachesOfReview(this.notifications, this.prisma, {
-            workspaceId: f.workspaceId,
-            requestId: request.id,
-            memberUserId: f.userId,
-            memberName: person(request.member).name,
-            title: request.title,
-        })
-        // The clip is a request now: staff «Заявки» update live.
-        this.realtime.invalidate(f.workspaceId, ['requests'])
+        // A concurrent «complete» moved it first and told the coaches.
+        if (moved) {
+            await notifyCoachesOfReview(this.notifications, this.prisma, {
+                workspaceId: f.workspaceId,
+                requestId: request.id,
+                memberUserId: f.userId,
+                memberName: person(request.member).name,
+                title: request.title,
+            })
+            // The clip is a request now: staff «Заявки» update live.
+            this.realtime.invalidate(f.workspaceId, ['requests'])
+        }
         return await serializeReviewSummary(this.files, {
             ...request,
             clip: { ...clip, status: 'uploaded' },

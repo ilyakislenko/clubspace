@@ -73,8 +73,10 @@ export async function signReviewClipUpload(
 
 /**
  * «complete»: measures what arrived, refuses (and removes) a file over the
- * limit, otherwise marks the clip uploaded and queues the transcode. The
- * caller has checked the clip is the member's and still `uploading`.
+ * limit, otherwise moves the clip from `uploading` to `uploaded` and queues the
+ * transcode. Returns whether this call made that move: of two concurrent
+ * «complete»s only one queues (and the caller tells others) — the other gets
+ * false and does nothing more.
  */
 export async function receiveReviewClipUpload(
     deps: {
@@ -84,7 +86,7 @@ export async function receiveReviewClipUpload(
         log: (message: string) => void
     },
     clip: { id: string; rawBucket: string; rawKey: string },
-): Promise<void> {
+): Promise<boolean> {
     const { prisma, files } = deps
     const size = await files.getObjectSize({ bucket: clip.rawBucket, key: clip.rawKey })
     if (size === null) {
@@ -106,9 +108,11 @@ export async function receiveReviewClipUpload(
             )
         throw new BadRequestError({ message })
     }
-    await prisma.reviewClip.update({
-        where: { id: clip.id },
+    const moved = await prisma.reviewClip.updateMany({
+        where: { id: clip.id, status: 'uploading' },
         data: { status: 'uploaded', sizeBytes: BigInt(size) },
     })
+    if (moved.count === 0) return false
     await deps.transcode.enqueueReviewClip(clip.id)
+    return true
 }

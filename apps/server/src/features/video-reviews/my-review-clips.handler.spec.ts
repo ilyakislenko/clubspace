@@ -4,6 +4,7 @@ jest.mock('../../domains/video/services/video.service', () => ({
 
 import {
     BadRequestError,
+    ConflictError,
     ForbiddenError,
     NotFoundError,
 } from '../../shared/errors/shared.errors'
@@ -191,6 +192,20 @@ const build = (o: { clips?: Clip[]; notes?: Note[]; objectSize?: number } = {}) 
                     Object.assign(clips.find((c) => c.id === where.id)!, data)
                 },
             ),
+            // Only a clip still in the status asked for moves.
+            updateMany: jest.fn(
+                async ({
+                    where,
+                    data,
+                }: {
+                    where: { id: string; status: string }
+                    data: Partial<Clip>
+                }) => {
+                    const row = clips.find((c) => c.id === where.id && c.status === where.status)
+                    if (row) Object.assign(row, data)
+                    return { count: row ? 1 : 0 }
+                },
+            ),
             delete: jest.fn(async ({ where }: { where: { id: string } }) => {
                 clips.splice(clips.findIndex((c) => c.id === where.id), 1)
                 // FK cascade.
@@ -233,6 +248,14 @@ const build = (o: { clips?: Clip[]; notes?: Note[]; objectSize?: number } = {}) 
                     return row
                 },
             ),
+            // The claim: only a note not yet in the journal.
+            updateMany: jest.fn(
+                async ({ where }: { where: { id: string; journalEntryId: null } }) => ({
+                    count: notes.some((n) => n.id === where.id && n.journalEntryId === null)
+                        ? 1
+                        : 0,
+                }),
+            ),
             delete: jest.fn(async ({ where }: { where: { id: string } }) => {
                 notes.splice(notes.findIndex((n) => n.id === where.id), 1)
             }),
@@ -274,7 +297,11 @@ const build = (o: { clips?: Clip[]; notes?: Note[]; objectSize?: number } = {}) 
                 return data
             }),
         },
-        $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+        // Interactive transactions run on the same in-memory club.
+        $transaction: jest.fn(
+            async (fn: (tx: never) => Promise<unknown>, _options?: unknown): Promise<unknown> =>
+                fn(prisma as never),
+        ),
     }
     const files = {
         getMaxVideoUploadBytes: jest.fn(() => 2 * 1024 ** 3),
@@ -378,6 +405,24 @@ describe('CreateMyReviewClipHandler', () => {
             clip: { status: 'uploading' },
         })
     })
+
+    it('counts and creates in one serializable transaction, retrying a conflict once', async () => {
+        const d = build({ clips: [] })
+        d.prisma.$transaction.mockRejectedValueOnce({ code: 'P2034' })
+        await expect(create(d)).resolves.toMatchObject({ clip: { status: 'uploading' } })
+        expect(d.prisma.$transaction).toHaveBeenCalledTimes(2)
+        expect(d.prisma.$transaction.mock.calls[1][1]).toEqual({ isolationLevel: 'Serializable' })
+        expect(d.clips).toHaveLength(1)
+    })
+
+    it('answers 409 when the retry conflicts again', async () => {
+        const d = build({ clips: [] })
+        d.prisma.$transaction
+            .mockRejectedValueOnce({ code: 'P2034' })
+            .mockRejectedValueOnce({ code: 'P2034' })
+        await expect(create(d)).rejects.toBeInstanceOf(ConflictError)
+        expect(d.clips).toEqual([])
+    })
 })
 
 describe('CompleteMyReviewClipUploadHandler', () => {
@@ -394,6 +439,13 @@ describe('CompleteMyReviewClipUploadHandler', () => {
         expect(d.clips[0]).toMatchObject({ status: 'uploaded', sizeBytes: BigInt(1000) })
         expect(d.transcode.enqueueReviewClip).toHaveBeenCalledWith(CLIP)
         expect(res.status).toBe('processing')
+    })
+
+    it('a concurrent «complete» that lost the move queues nothing', async () => {
+        const d = uploading()
+        d.prisma.reviewClip.updateMany.mockResolvedValueOnce({ count: 0 })
+        await complete(d)
+        expect(d.transcode.enqueueReviewClip).not.toHaveBeenCalled()
     })
 
     it('fails and removes an upload over the limit', async () => {
@@ -672,6 +724,15 @@ describe('AddMyReviewNoteToJournalHandler', () => {
         const again = await toJournal(d, 'n1')
         expect(d.entries).toHaveLength(1)
         expect(again.notes[0].journalEntryId).toBe(d.entries[0].id)
+    })
+
+    it('a concurrent «В дневник» that lost the claim makes no entry', async () => {
+        const d = build({ notes: [note('n1')] })
+        // The other request claimed the note after we read it.
+        d.prisma.reviewNote.updateMany.mockResolvedValueOnce({ count: 0 })
+        await toJournal(d, 'n1')
+        expect(d.prisma.trainingJournalEntry.create).not.toHaveBeenCalled()
+        expect(d.prisma.reviewNote.update).not.toHaveBeenCalled()
     })
 
     it.each([

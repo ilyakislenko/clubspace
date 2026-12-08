@@ -155,8 +155,8 @@ export class DeleteMyReviewNoteHandler
 /**
  * «В дневник»: a journal entry for today with the note's text, where it came
  * from («(разбор <clip>, m:ss)»), its type and plan/step — so it counts in the
- * journal's summary and can become a focus. Once per note: asking again while
- * the entry exists changes nothing.
+ * journal's summary and can become a focus. Once per note: the note is claimed
+ * first, so a repeated or concurrent «В дневник» keeps the one entry made.
  */
 @Feature(AddMyReviewNoteToJournalFeature)
 export class AddMyReviewNoteToJournalHandler
@@ -179,8 +179,15 @@ export class AddMyReviewNoteToJournalHandler
             const entryId = randomUUID()
             // Date-only column: today at UTC midnight, as a new journal entry.
             const day = new Date().toISOString().slice(0, 10)
-            await this.prisma.$transaction([
-                this.prisma.trainingJournalEntry.create({
+            await this.prisma.$transaction(async (tx) => {
+                // The claim locks the note: a concurrent «В дневник» waits here,
+                // then finds it taken and makes nothing.
+                const claimed = await tx.reviewNote.updateMany({
+                    where: { id: note.id, journalEntryId: null },
+                    data: { updatedAt: new Date() },
+                })
+                if (claimed.count === 0) return
+                await tx.trainingJournalEntry.create({
                     data: {
                         id: entryId,
                         workspaceId: f.workspaceId,
@@ -190,12 +197,12 @@ export class AddMyReviewNoteToJournalHandler
                         kind: note.kind,
                         ...links,
                     },
-                }),
-                this.prisma.reviewNote.update({
+                })
+                await tx.reviewNote.update({
                     where: { id: note.id },
                     data: { journalEntryId: entryId },
-                }),
-            ])
+                })
+            })
         }
         return await serializeMyReviewClipDetail(this.prisma, this.files, clip, f.userId)
     }

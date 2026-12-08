@@ -258,6 +258,20 @@ const build = (
                     return row
                 },
             ),
+            // Only a clip still in the status asked for moves.
+            updateMany: jest.fn(
+                async ({
+                    where,
+                    data,
+                }: {
+                    where: { id: string; status: string }
+                    data: Partial<Clip>
+                }) => {
+                    const row = clips.find((c) => c.id === where.id && c.status === where.status)
+                    if (row) Object.assign(row, data)
+                    return { count: row ? 1 : 0 }
+                },
+            ),
             delete: jest.fn(async ({ where }: { where: { id: string } }) => {
                 clips.splice(clips.findIndex((c) => c.id === where.id), 1)
                 // FK cascade.
@@ -501,6 +515,16 @@ describe('CompleteMyVideoReviewUploadHandler', () => {
         expect(d.notifications.notifyUser).toHaveBeenCalledWith(
             expect.objectContaining({ userId: OWNER, refId: 'r1:owner' }),
         )
+    })
+
+    it('a concurrent «complete» that lost the move queues and tells no one', async () => {
+        const d = build(uploading())
+        // The other request moved the clip between our read and our write.
+        d.prisma.reviewClip.updateMany.mockResolvedValueOnce({ count: 0 })
+        await complete(d)
+        expect(d.transcode.enqueueReviewClip).not.toHaveBeenCalled()
+        expect(d.notifications.notifyWorkspace).not.toHaveBeenCalled()
+        expect(d.realtime.invalidate).not.toHaveBeenCalled()
     })
 
     it("tells only the member's group coaches (deduped) and the head coaches", async () => {
