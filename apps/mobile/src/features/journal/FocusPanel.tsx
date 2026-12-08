@@ -44,21 +44,22 @@ export function FocusPanel({
   )
 
   // The screen stays open across the training: re-render when the next
-  // «Проверил?» is due, so it appears without leaving and coming back.
-  const [, setTick] = useState(0)
+  // «Проверил?» is due, so it appears without leaving and coming back. Only
+  // due times still ahead count; each re-render schedules the one after.
+  const [tick, setTick] = useState(0)
+  const now = Date.now()
   const nextCheckAt = Math.min(
-    ...focuses.flatMap((f) =>
-      !f.checkedAt && f.focusedAt ? [Date.parse(f.focusedAt) + CHECK_AFTER_MS] : [],
-    ),
+    ...focuses.flatMap((f) => {
+      const due = !f.checkedAt && f.focusedAt ? Date.parse(f.focusedAt) + CHECK_AFTER_MS : NaN
+      return due > now ? [due] : []
+    }),
   )
   useEffect(() => {
-    const wait = nextCheckAt - Date.now()
-    if (!Number.isFinite(wait) || wait <= 0) return
-    const timer = setTimeout(() => setTick((t) => t + 1), wait)
+    if (!Number.isFinite(nextCheckAt)) return
+    const timer = setTimeout(() => setTick((t) => t + 1), Math.max(0, nextCheckAt - Date.now()))
     return () => clearTimeout(timer)
-  }, [nextCheckAt])
+  }, [nextCheckAt, tick])
 
-  const now = Date.now()
   const startCheck = (entry: JournalEntry, result: JournalCheckResult) => {
     setChecking({ entry, result })
     sheet.open()

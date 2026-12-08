@@ -295,10 +295,16 @@ export function JournalScreen({ route, navigation }: Props) {
 
   const makeFocus = async (entryId: string) => {
     if (!workspaceId) return
+    const already = focuses.some((f) => f.id === entryId && !f.checkedAt)
     try {
       const added = await setJournalFocus({ workspaceId, entryId })
-      setFocuses((list) => [added, ...list.filter((f) => f.id !== added.id)])
-      showToast("Добавлено в фокус")
+      // Newest focus first, like the server's list.
+      setFocuses((list) =>
+        [added, ...list.filter((f) => f.id !== added.id)].sort((a, b) =>
+          (b.focusedAt ?? "").localeCompare(a.focusedAt ?? ""),
+        ),
+      )
+      showToast(already ? "Уже в фокусе" : "Добавлено в фокус")
     } catch (err) {
       showToast(errorMessage(err, "Не удалось сделать фокусом"), "error")
     }

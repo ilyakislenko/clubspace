@@ -428,12 +428,22 @@ describe('journal focus', () => {
     })
 
     it('re-focusing a checked focus starts it over', async () => {
-        const d = build([
-            row({ id: 'e1', focusedAt: at(1), checkedAt: at(2), checkResult: 'no', checkNote: 'n' }),
-        ])
-        const out = await focus(d, 'e1')
-        expect(out).toMatchObject({ checkedAt: null, checkResult: null, checkNote: null })
-        expect(d.rows[0].focusedAt!.getTime()).toBeGreaterThan(at(1).getTime())
+        jest.useFakeTimers().setSystemTime(new Date('2026-07-21T09:30:00Z'))
+        try {
+            const d = build([
+                row({ id: 'e1', focusedAt: at(1), checkedAt: at(2), checkResult: 'no', checkNote: 'n' }),
+            ])
+            const out = await focus(d, 'e1')
+            expect(out).toMatchObject({
+                focusedAt: '2026-07-21T09:30:00.000Z',
+                checkedAt: null,
+                checkResult: null,
+                checkNote: null,
+            })
+            expect(d.rows[0].focusedAt).toEqual(new Date('2026-07-21T09:30:00Z'))
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
     it('404s someone else’s entry and leaves the focuses alone', async () => {
