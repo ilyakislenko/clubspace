@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { isOfflineUrl } from "../offline/offline-media-cache"
+import { isIosBrowser } from "../notifications/web-push"
 import { OfflineCacheLoader } from "./offline-hls-loader"
 import { PLAYBACK_RATES } from "./player-math"
 import { fetchSubtitleText } from "./subtitle-source"
@@ -60,6 +61,8 @@ const TOUCH_DBLCLICK_MS = 500
 // After the iPhone's fullscreen player closes, a resize this soon is the
 // rotation back from it (see the scroll reset below).
 const ROTATION_WAIT_MS = 1000
+// How far ahead of the pause point iPhone Safari may resume (see below).
+const MAX_RESUME_DRIFT_SEC = 1.5
 
 function useSystemPlayerSubtitles(
   elRef: React.RefObject<HTMLVideoElement | null>,
@@ -307,6 +310,47 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     return () => {
       video.removeEventListener("webkitendfullscreen", onEnd)
       stopWaiting()
+    }
+  }, [videoEl])
+
+  // iPhone Safari resumes a paused progressive MP4 about half a second ahead
+  // of the frame it stopped on. Resume where it paused: the frame on screen
+  // (a seek made while paused moves that point). A seek still running when
+  // play starts, or a farther jump, is the app's own (a note, a plan step).
+  useEffect(() => {
+    const video = videoEl
+    if (!video || !isIosBrowser(navigator)) return
+    let pausedAt: number | null = null
+    const remember = () => {
+      if (video.paused && !video.ended) pausedAt = video.currentTime
+    }
+    const onPlay = () => {
+      const at = pausedAt
+      pausedAt = null
+      if (at == null || video.seeking) return
+      const ahead = video.currentTime - at
+      if (ahead < 0 || ahead > MAX_RESUME_DRIFT_SEC) return
+      try {
+        video.currentTime = at
+      } catch {
+        /* seek rejected — keep playing */
+      }
+    }
+    // Another source, or a seek under way: no pause point until it lands.
+    const forget = () => {
+      pausedAt = null
+    }
+    video.addEventListener("pause", remember)
+    video.addEventListener("seeking", forget)
+    video.addEventListener("seeked", remember)
+    video.addEventListener("play", onPlay)
+    video.addEventListener("loadstart", forget)
+    return () => {
+      video.removeEventListener("pause", remember)
+      video.removeEventListener("seeking", forget)
+      video.removeEventListener("seeked", remember)
+      video.removeEventListener("play", onPlay)
+      video.removeEventListener("loadstart", forget)
     }
   }, [videoEl])
 
