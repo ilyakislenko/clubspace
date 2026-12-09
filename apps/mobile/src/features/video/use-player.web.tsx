@@ -336,16 +336,18 @@ export function usePlayer(uri: string | null): UsePlayerResult {
         /* seek rejected — keep playing */
       }
     }
-    // Another source: its own pause point.
+    // Another source, or a seek under way: no pause point until it lands.
     const forget = () => {
       pausedAt = null
     }
     video.addEventListener("pause", remember)
+    video.addEventListener("seeking", forget)
     video.addEventListener("seeked", remember)
     video.addEventListener("play", onPlay)
     video.addEventListener("loadstart", forget)
     return () => {
       video.removeEventListener("pause", remember)
+      video.removeEventListener("seeking", forget)
       video.removeEventListener("seeked", remember)
       video.removeEventListener("play", onPlay)
       video.removeEventListener("loadstart", forget)
