@@ -5,7 +5,6 @@ class FakeVideo extends EventTarget {
   ended = false
   seeking = false
   trace: string[] = []
-  jumpOnNextPlay = false
   private time = 0
 
   get currentTime() {
@@ -23,10 +22,6 @@ class FakeVideo extends EventTarget {
 
   play() {
     this.paused = false
-    if (this.jumpOnNextPlay) {
-      this.time += 0.5
-      this.jumpOnNextPlay = false
-    }
     this.trace.push(`play:${this.time}`)
     this.dispatchEvent(new Event("play"))
     return Promise.resolve()
@@ -43,42 +38,36 @@ const install = (video: FakeVideo) =>
   installIosResumeCorrection(video as unknown as HTMLVideoElement)
 
 describe("installIosResumeCorrection", () => {
-  it("pauses before correcting Safari's forward jump, then resumes at the pause point", () => {
+  it("seeks before the original play call, without pausing or replaying", () => {
     const video = new FakeVideo()
     video.currentTime = 12
+    const nativePlay = video.play
     const cleanup = install(video)
     video.dispatchEvent(new Event("pause"))
-    video.jumpOnNextPlay = true
 
     void video.play()
 
-    expect(video.trace.slice(-4)).toEqual([
-      "play:12.5",
-      "pause",
-      "seek:12",
-      "play:12",
-    ])
-    expect(video.currentTime).toBe(12)
+    expect(video.trace.slice(-2)).toEqual(["seek:12", "play:12"])
     expect(video.paused).toBe(false)
     cleanup()
+    expect(video.play).toBe(nativePlay)
   })
 
-  it("uses the position of a seek made while paused", () => {
+  it("seeks to a position changed while paused", () => {
     const video = new FakeVideo()
     video.currentTime = 12
     const cleanup = install(video)
     video.dispatchEvent(new Event("pause"))
     video.currentTime = 20
-    video.jumpOnNextPlay = true
 
     void video.play()
 
-    expect(video.currentTime).toBe(20)
+    expect(video.trace.slice(-2)).toEqual(["seek:20", "play:20"])
     expect(video.paused).toBe(false)
     cleanup()
   })
 
-  it("does not undo a seek that is still in progress when play starts", () => {
+  it("does not replace a seek that is still in progress when play starts", () => {
     const video = new FakeVideo()
     video.currentTime = 12
     const cleanup = install(video)
@@ -88,8 +77,8 @@ describe("installIosResumeCorrection", () => {
 
     void video.play()
 
-    expect(video.currentTime).toBe(12.5)
-    expect(video.trace).not.toContain("pause")
+    expect(video.trace.slice(1)).toEqual(["play:12.5"])
+    expect(video.paused).toBe(false)
     cleanup()
   })
 })
