@@ -12,23 +12,30 @@ type PendingPlay = { at: number; source: number }
 export function installIosResumeCorrection(video: HTMLVideoElement): () => void {
   let pausedAt: number | null = null
   let pendingPlay: PendingPlay | null = null
+  let preparingPlay: PendingPlay | null = null
   let sourceGeneration = 0
   const nativePlay = video.play.bind(video)
   const ownPlay = Object.getOwnPropertyDescriptor(video, "play")
 
   const remember = () => {
+    if (pendingPlay && Math.abs(video.currentTime - pendingPlay.at) > 0.001) {
+      pendingPlay = null
+    }
     if (video.paused && !video.ended) pausedAt = video.currentTime
   }
   const forget = () => {
     pausedAt = null
-    if (pendingPlay && Math.abs(video.currentTime - pendingPlay.at) > MIN_RESUME_DRIFT_SEC) {
-      pendingPlay = null
+    if (preparingPlay && pendingPlay === preparingPlay) {
+      preparingPlay = null
+      return
     }
+    pendingPlay = null
   }
   const onSourceChange = () => {
     sourceGeneration += 1
     pausedAt = null
     pendingPlay = null
+    preparingPlay = null
   }
   const onPlay = () => {
     const at = pendingPlay?.at ?? pausedAt
@@ -51,12 +58,15 @@ export function installIosResumeCorrection(video: HTMLVideoElement): () => void 
       if (ahead >= 0 && ahead <= MAX_RESUME_DRIFT_SEC) {
         attempt = { at, source: sourceGeneration }
         pendingPlay = attempt
+        preparingPlay = attempt
         pausedAt = null
         try {
           // Run before nativePlay(), in the original user-activated call stack.
           video.currentTime = at
+          if (!video.seeking && preparingPlay === attempt) preparingPlay = null
         } catch {
           if (pendingPlay === attempt) pendingPlay = null
+          if (preparingPlay === attempt) preparingPlay = null
         }
       }
     }

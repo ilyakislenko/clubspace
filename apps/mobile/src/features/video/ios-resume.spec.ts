@@ -148,4 +148,26 @@ describe("installIosResumeCorrection", () => {
     expect(video.currentTime).toBe(12.4)
     cleanup()
   })
+
+  it("keeps a one-frame seek made while a play attempt is pending", async () => {
+    const video = new FakeVideo()
+    video.currentTime = 12
+    const delayedPlay = Promise.withResolvers<void>()
+    let calls = 0
+    video.play = () => {
+      calls += 1
+      return calls === 1 ? delayedPlay.promise : Promise.resolve()
+    }
+    const cleanup = install(video)
+    video.dispatchEvent(new Event("pause"))
+    const first = video.play()
+
+    video.currentTime = 12.02
+    delayedPlay.reject(new Error("play blocked"))
+    await expect(first).rejects.toThrow("play blocked")
+    void video.play()
+
+    expect(video.currentTime).toBe(12.02)
+    cleanup()
+  })
 })
