@@ -7,9 +7,12 @@ const MIN_RESUME_DRIFT_SEC = 0.05
  * gesture-blocked play() call. The play event remains a fallback for native
  * iOS fullscreen controls, which do not call the element's JS play method.
  */
+type PendingPlay = { at: number; source: number }
+
 export function installIosResumeCorrection(video: HTMLVideoElement): () => void {
   let pausedAt: number | null = null
-  let pendingPlayAt: number | null = null
+  let pendingPlay: PendingPlay | null = null
+  let sourceGeneration = 0
   const nativePlay = video.play.bind(video)
   const ownPlay = Object.getOwnPropertyDescriptor(video, "play")
 
@@ -18,14 +21,18 @@ export function installIosResumeCorrection(video: HTMLVideoElement): () => void 
   }
   const forget = () => {
     pausedAt = null
+    if (pendingPlay && Math.abs(video.currentTime - pendingPlay.at) > MIN_RESUME_DRIFT_SEC) {
+      pendingPlay = null
+    }
   }
   const onSourceChange = () => {
+    sourceGeneration += 1
     pausedAt = null
-    pendingPlayAt = null
+    pendingPlay = null
   }
   const onPlay = () => {
-    const at = pendingPlayAt ?? pausedAt
-    pendingPlayAt = null
+    const at = pendingPlay?.at ?? pausedAt
+    pendingPlay = null
     pausedAt = null
     if (at == null || video.seeking) return
     const ahead = video.currentTime - at
@@ -38,26 +45,27 @@ export function installIosResumeCorrection(video: HTMLVideoElement): () => void 
   }
   const wrappedPlay = (): Promise<void> => {
     const at = pausedAt
+    let attempt: PendingPlay | null = null
     if (at != null && video.paused && !video.ended && !video.seeking) {
       const ahead = video.currentTime - at
       if (ahead >= 0 && ahead <= MAX_RESUME_DRIFT_SEC) {
-        pendingPlayAt = at
+        attempt = { at, source: sourceGeneration }
+        pendingPlay = attempt
         pausedAt = null
         try {
           // Run before nativePlay(), in the original user-activated call stack.
           video.currentTime = at
         } catch {
-          pendingPlayAt = null
+          if (pendingPlay === attempt) pendingPlay = null
         }
       }
     }
     const result = nativePlay()
-    const target = pendingPlayAt
-    if (target != null) {
+    if (attempt) {
       void result.catch(() => {
-        if (pendingPlayAt === target) {
-          pendingPlayAt = null
-          pausedAt = target
+        if (pendingPlay === attempt && sourceGeneration === attempt.source) {
+          pendingPlay = null
+          pausedAt = attempt.at
         }
       })
     }

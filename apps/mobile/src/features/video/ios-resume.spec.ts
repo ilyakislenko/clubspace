@@ -119,4 +119,33 @@ describe("installIosResumeCorrection", () => {
     expect(video.paused).toBe(false)
     cleanup()
   })
+
+  it("ignores a rejected play from an old source after a later seek", async () => {
+    const video = new FakeVideo()
+    video.currentTime = 12
+    const firstPlay = Promise.withResolvers<void>()
+    let calls = 0
+    video.play = () => {
+      calls += 1
+      return calls === 1 ? firstPlay.promise : Promise.resolve()
+    }
+    const cleanup = install(video)
+    video.dispatchEvent(new Event("pause"))
+    const first = video.play()
+
+    video.dispatchEvent(new Event("loadstart"))
+    video.currentTime = 12
+    video.dispatchEvent(new Event("pause"))
+    void video.play()
+    video.currentTime = 12.4
+    firstPlay.reject(new Error("old source blocked"))
+    await expect(first).rejects.toThrow("old source blocked")
+
+    video.paused = false
+    video.time = 12.4
+    video.dispatchEvent(new Event("play"))
+
+    expect(video.currentTime).toBe(12.4)
+    cleanup()
+  })
 })
