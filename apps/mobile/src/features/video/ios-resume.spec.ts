@@ -5,6 +5,7 @@ class FakeVideo extends EventTarget {
   ended = false
   seeking = false
   trace: string[] = []
+  rejectNextPlay = false
   private time = 0
 
   get currentTime() {
@@ -21,6 +22,10 @@ class FakeVideo extends EventTarget {
   }
 
   play() {
+    if (this.rejectNextPlay) {
+      this.rejectNextPlay = false
+      return Promise.reject(new Error("play blocked"))
+    }
     this.paused = false
     this.trace.push(`play:${this.time}`)
     this.dispatchEvent(new Event("play"))
@@ -64,6 +69,39 @@ describe("installIosResumeCorrection", () => {
 
     expect(video.trace.slice(-2)).toEqual(["seek:20", "play:20"])
     expect(video.paused).toBe(false)
+    cleanup()
+  })
+
+  it("clears a stale target when play is rejected before a later native seek", async () => {
+    const video = new FakeVideo()
+    video.currentTime = 12
+    const cleanup = install(video)
+    video.dispatchEvent(new Event("pause"))
+    video.rejectNextPlay = true
+
+    await expect(video.play()).rejects.toThrow("play blocked")
+    video.currentTime = 13
+    void FakeVideo.prototype.play.call(video)
+
+    expect(video.currentTime).toBe(13)
+    expect(video.trace.at(-1)).toBe("play:13")
+    cleanup()
+  })
+
+  it("clears stored positions when the source changes", async () => {
+    const video = new FakeVideo()
+    video.currentTime = 12
+    const cleanup = install(video)
+    video.dispatchEvent(new Event("pause"))
+    video.rejectNextPlay = true
+    await expect(video.play()).rejects.toThrow("play blocked")
+
+    video.dispatchEvent(new Event("loadstart"))
+    video.currentTime = 30
+    void FakeVideo.prototype.play.call(video)
+
+    expect(video.currentTime).toBe(30)
+    expect(video.trace.at(-1)).toBe("play:30")
     cleanup()
   })
 

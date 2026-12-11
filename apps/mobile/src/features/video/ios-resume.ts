@@ -19,6 +19,10 @@ export function installIosResumeCorrection(video: HTMLVideoElement): () => void 
   const forget = () => {
     pausedAt = null
   }
+  const onSourceChange = () => {
+    pausedAt = null
+    pendingPlayAt = null
+  }
   const onPlay = () => {
     const at = pendingPlayAt ?? pausedAt
     pendingPlayAt = null
@@ -47,7 +51,17 @@ export function installIosResumeCorrection(video: HTMLVideoElement): () => void 
         }
       }
     }
-    return nativePlay()
+    const result = nativePlay()
+    const target = pendingPlayAt
+    if (target != null) {
+      void result.catch(() => {
+        if (pendingPlayAt === target) {
+          pendingPlayAt = null
+          pausedAt = target
+        }
+      })
+    }
+    return result
   }
 
   video.play = wrappedPlay
@@ -55,14 +69,14 @@ export function installIosResumeCorrection(video: HTMLVideoElement): () => void 
   video.addEventListener("seeking", forget)
   video.addEventListener("seeked", remember)
   video.addEventListener("play", onPlay)
-  video.addEventListener("loadstart", forget)
+  video.addEventListener("loadstart", onSourceChange)
 
   return () => {
     video.removeEventListener("pause", remember)
     video.removeEventListener("seeking", forget)
     video.removeEventListener("seeked", remember)
     video.removeEventListener("play", onPlay)
-    video.removeEventListener("loadstart", forget)
+    video.removeEventListener("loadstart", onSourceChange)
     if (ownPlay) Object.defineProperty(video, "play", ownPlay)
     else Reflect.deleteProperty(video, "play")
   }
