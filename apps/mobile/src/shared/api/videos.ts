@@ -25,14 +25,17 @@ export const getVideoPlayback = async (params: { videoId: string }) => {
   })
 }
 
-// The URI to feed the player. Native streams HLS; browsers (except Safari)
-// can't play an HLS .m3u8 in a <video>, so on web we hand back the progressive
-// MP4 (the raw upload) instead, which plays everywhere. Its own link, signed
-// for the lesson's length — the offline-download one expires in 30 minutes.
+// Prefer native HLS where the browser supports it (Safari). Other browsers
+// use the progressive MP4 URL because they cannot play a .m3u8 in <video>.
+const supportsNativeHls = (): boolean => {
+  if (typeof document === "undefined") return false
+  return document.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== ""
+}
+
 export const getStreamingUri = async (params: {
   videoId: string
 }): Promise<string> => {
-  if (Platform.OS === "web") {
+  if (Platform.OS === "web" && !supportsNativeHls()) {
     const { url } = await getWebPlayback(params)
     return url
   }
