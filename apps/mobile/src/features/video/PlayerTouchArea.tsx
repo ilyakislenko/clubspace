@@ -13,13 +13,12 @@ type Props = {
   children: ReactNode
 }
 
-// The player container for a surface with built-in controls (Plyr on web):
-// it only *observes* touches — hold → 2x, double tap left or right of the
-// centre → ∓10 s — and leaves every tap to Plyr (which shows its controls).
-// Native draws its own controls instead (PlayerOverlay).
+// Plyr's inline web surface observes touches: 5s double-tap seek, 2x hold.
+// Native uses PlayerOverlay's own controls and keeps its 10s seek.
 export function PlayerTouchArea({ player, style, children }: Props) {
   const { boosted, seekFeedback, passiveProps } = usePlayerGestures({
     player,
+    seekBySeconds: 5,
     onSeekBy: (seconds) => {
       player.currentTime = clampSeek(player.currentTime + seconds, player.duration)
     },

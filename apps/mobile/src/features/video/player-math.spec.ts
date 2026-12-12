@@ -134,6 +134,23 @@ describe("registerTap", () => {
     expect(third.decision).toEqual({ kind: "seek", delta: -10, total: -20 })
   })
 
+  it("uses a configured 5-second seek interval", () => {
+    const first = registerTap(INITIAL_TAP_STATE, "right", 0, 5)
+    const second = registerTap(first.state, "right", 100, 5)
+    expect(second.decision).toEqual({ kind: "seek", delta: 5, total: 5 })
+    expect(registerTap(second.state, "right", 200, 5).decision).toEqual({
+      kind: "seek",
+      delta: 5,
+      total: 10,
+    })
+    const left = registerTap(INITIAL_TAP_STATE, "left", 300, 5)
+    expect(registerTap(left.state, "left", 400, 5).decision).toEqual({
+      kind: "seek",
+      delta: -5,
+      total: -5,
+    })
+  })
+
   it("does not seek when the second tap is too slow", () => {
     const first = registerTap(INITIAL_TAP_STATE, "right", 0)
     expect(registerTap(first.state, "right", DOUBLE_TAP_MS + 1).decision).toEqual({

@@ -6,6 +6,7 @@ import {
   continuesSeekRun,
   continuesTapRun,
   DOUBLE_TAP_MS,
+  DOUBLE_TAP_SEEK_SEC,
   INITIAL_TAP_STATE,
   registerTap,
   tapZone,
@@ -39,8 +40,8 @@ type Options = {
   // after DOUBLE_TAP_MS left or right of the centre, where it might still
   // become a double tap.
   onTap?: () => void
-  // A double tap left or right of the centre: seek by ±DOUBLE_TAP_SEEK_SEC.
   onSeekBy?: (seconds: number) => void
+  seekBySeconds?: number
 }
 
 // A touch relative to the picture, plus its screen position (drift check).
@@ -81,11 +82,14 @@ const onPlyrControls = (e: GestureResponderEvent): boolean => {
 }
 
 // Touch handling for the picture: hold → 2x, tap → onTap, double tap left or
-// right of the centre → onSeekBy(∓10). The speed boost is set on the player
-// directly and the speed it had when the hold began comes back on release —
-// whoever set it (our speed sheet or Plyr's own menu on web), and its saved
-// preference never changes.
-export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
+// right of the centre → onSeekBy(∓seekBySeconds). The held speed is restored
+// when the finger lifts, without changing its saved preference.
+export function usePlayerGestures({
+  player,
+  onTap,
+  onSeekBy,
+  seekBySeconds = DOUBLE_TAP_SEEK_SEC,
+}: Options) {
   const [boosted, setBoosted] = useState(false)
   const [seekFeedback, setSeekFeedback] = useState<SeekFeedback | null>(null)
   // The speed to restore on release; null = no boost running.
@@ -112,8 +116,8 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
   // reports its position relative to that control.
   const origin = useRef({ x: 0, y: 0 })
   const tapState = useRef<TapState>(INITIAL_TAP_STATE)
-  const latest = useRef({ onTap, onSeekBy })
-  latest.current = { onTap, onSeekBy }
+  const latest = useRef({ onTap, onSeekBy, seekBySeconds })
+  latest.current = { onTap, onSeekBy, seekBySeconds }
 
   useEffect(
     () => () => {
@@ -194,12 +198,17 @@ export function usePlayerGestures({ player, onTap, onSeekBy }: Options) {
     const current = touch.current
     touch.current = null
     if (endBoost() || !current || current.moved || current.held) return
-    const { onTap: tap, onSeekBy: seekBy } = latest.current
+    const {
+      onTap: tap,
+      onSeekBy: seekBy,
+      seekBySeconds: interval,
+    } = latest.current
     if (!tap && !seekBy) return
     const { state, decision } = registerTap(
       tapState.current,
       tapZone(current.x, size.current.width),
       current.at,
+      interval,
     )
     tapState.current = state
     clearTimeout(tapTimer.current)
