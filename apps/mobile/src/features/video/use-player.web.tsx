@@ -31,6 +31,8 @@ const ensurePlyrAssets = () => {
     ".plyr__video-wrapper{height:100%;background:#000;}",
     ".plyr--video{height:100%;background:#000;}",
     ".plyr video{width:100%;height:100%;object-fit:contain;}",
+    // Prevent player text from selecting on iPhone during a long press.
+    "[data-player-frame],[data-player-frame] *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;}",
     "[data-player-frame].plyr--fullscreen-fallback{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0!important;overflow:hidden!important;z-index:2147483647!important;}",
     "[data-player-frame].plyr--fullscreen-fallback .plyr{width:100%!important;height:100%!important;}",
     "[data-player-frame].plyr--fullscreen-fallback .plyr__video-wrapper{height:100%!important;}",

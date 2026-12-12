@@ -26,6 +26,12 @@ export type Release = {
  */
 export const RELEASES: readonly Release[] = [
   {
+    id: "2026-12-12-2",
+    date: "2026-12-12",
+    items: ["На iPhone при удержании видео плеер больше не выделяется синим."],
+  },
+
+  {
     id: "2026-12-12",
     date: "2026-12-12",
     items: [
