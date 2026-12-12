@@ -30,6 +30,9 @@ const ensurePlyrAssets = () => {
     ".plyr__video-wrapper{height:100%;background:#000;}",
     ".plyr--video{height:100%;background:#000;}",
     ".plyr video{width:100%;height:100%;object-fit:contain;}",
+    "[data-player-frame].plyr--fullscreen-fallback{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0!important;overflow:hidden!important;z-index:2147483647!important;}",
+    "[data-player-frame].plyr--fullscreen-fallback .plyr{width:100%!important;height:100%!important;}",
+    "[data-player-frame].plyr--fullscreen-fallback .plyr__video-wrapper{height:100%!important;}",
   ].join("")
   document.head.appendChild(style)
 }
@@ -215,6 +218,45 @@ export function usePlayer(uri: string | null): UsePlayerResult {
       lastTouchEnd = Date.now()
     }
     frame?.addEventListener("touchend", onTouchEnd, { passive: true })
+
+    // Plyr emits these events on its wrapper and bubbles them to the frame.
+    // Lift each React Native Web stacking context while the CSS fullscreen
+    // fallback is active, then restore its inline styles on exit.
+    const lifted: Array<{
+      element: HTMLElement
+      position: string
+      zIndex: string
+      overflow: string
+    }> = []
+    const restoreFallbackStacking = () => {
+      for (const saved of lifted) {
+        saved.element.style.position = saved.position
+        saved.element.style.zIndex = saved.zIndex
+        saved.element.style.overflow = saved.overflow
+      }
+      lifted.length = 0
+    }
+    const liftFallbackStacking = () => {
+      if (!frame?.classList.contains("plyr--fullscreen-fallback")) return
+      restoreFallbackStacking()
+      let ancestor = frame.parentElement
+      while (ancestor && ancestor !== document.body) {
+        lifted.push({
+          element: ancestor,
+          position: ancestor.style.position,
+          zIndex: ancestor.style.zIndex,
+          overflow: ancestor.style.overflow,
+        })
+        if (window.getComputedStyle(ancestor).position === "static") {
+          ancestor.style.position = "relative"
+        }
+        ancestor.style.zIndex = "2147483647"
+        ancestor.style.overflow = "visible"
+        ancestor = ancestor.parentElement
+      }
+    }
+    frame?.addEventListener("enterfullscreen", liftFallbackStacking)
+    frame?.addEventListener("exitfullscreen", restoreFallbackStacking)
     void import("plyr")
       .then((mod) => {
         if (destroyed) return
@@ -239,21 +281,12 @@ export function usePlayer(uri: string | null): UsePlayerResult {
           settings: ["speed"],
           speed: { selected: 1, options: [...PLAYBACK_RATES] },
           keyboard: { focused: true, global: false, seekTime: 5 },
-          // iPhone has no element Fullscreen API, only the <video>'s own
-          // player. Plyr's fallback (a fixed, viewport-sized container) can't
-          // rise above the lesson: every react-native-web View is its own
-          // `z-index: 0` stacking context, so the header and the panel below
-          // the player were drawn over the picture. There, the system player
-          // (landscape, its own speed menu); Plyr applies it to iOS user
-          // agents only, and an iPad with the API keeps Plyr's fullscreen.
+          // Keep the Plyr fullscreen controls on iOS too; never hand fullscreen
+          // playback to the system video player.
           fullscreen: {
             enabled: true,
             fallback: true,
-            iosNative: !(
-              document.fullscreenEnabled ||
-              ("webkitFullscreenEnabled" in document &&
-                document.webkitFullscreenEnabled === true)
-            ),
+            iosNative: false,
             container: `[${PLAYER_FRAME}]`,
           },
           // A double tap left or right of the centre seeks (PlayerTouchArea),
@@ -274,6 +307,9 @@ export function usePlayer(uri: string | null): UsePlayerResult {
 
     return () => {
       destroyed = true
+      restoreFallbackStacking()
+      frame?.removeEventListener("enterfullscreen", liftFallbackStacking)
+      frame?.removeEventListener("exitfullscreen", restoreFallbackStacking)
       frame?.removeEventListener("touchend", onTouchEnd)
       try {
         plyr?.destroy()
