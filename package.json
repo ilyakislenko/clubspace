@@ -170,7 +170,7 @@
     "jest-environment-jsdom": "^30.5.2",
     "jest-environment-node": "^30.0.2",
     "jest-util": "^30.0.2",
-    "jsonc-eslint-parser": "^2.1.0",
+    "jsonc-eslint-parser": "^3.3.0",
     "metro-config": "~0.88.0",
     "metro-resolver": "~0.88.0",
     "nx": "24.0.6",
