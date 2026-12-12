@@ -12,7 +12,11 @@ jest.mock('../../environments/environment', () => ({
 
 const SECRET = 'test-playback-secret-deterministic-and-long-enough'
 
-import { issuePlaybackToken, verifyPlaybackToken } from './playback-token.util'
+import {
+    issuePlaybackToken,
+    PLAYBACK_TOKEN_TTL_SECONDS,
+    verifyPlaybackToken,
+} from './playback-token.util'
 
 const signBody = (body: string) =>
     createHmac('sha256', SECRET).update(body).digest('base64url')
@@ -24,12 +28,24 @@ const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 describe('playback token', () => {
     it('round-trips an issued token back to its payload', () => {
+        const now = nowSeconds()
         const token = issuePlaybackToken({ videoId: 'vid-1', userId: 'user-1' })
         const payload = verifyPlaybackToken(token)
         expect(payload).not.toBeNull()
         expect(payload?.videoId).toBe('vid-1')
         expect(payload?.userId).toBe('user-1')
-        expect(payload?.exp).toBeGreaterThan(nowSeconds())
+        expect(payload?.exp).toBeGreaterThanOrEqual(now + PLAYBACK_TOKEN_TTL_SECONDS)
+        expect(payload?.exp).toBeLessThanOrEqual(now + PLAYBACK_TOKEN_TTL_SECONDS + 1)
+    })
+
+    it('accepts a caller-provided playback lifetime', () => {
+        const now = nowSeconds()
+        const ttl = 6 * 60 * 60
+        const payload = verifyPlaybackToken(
+            issuePlaybackToken({ videoId: 'vid-1', userId: 'user-1' }, ttl),
+        )
+        expect(payload?.exp).toBeGreaterThanOrEqual(now + ttl)
+        expect(payload?.exp).toBeLessThanOrEqual(now + ttl + 1)
     })
 
     it('rejects a tampered signature', () => {

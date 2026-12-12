@@ -1,10 +1,8 @@
-// The subtitle choice «Выкл · Русский · English»: the player's CC popover
-// (native) and the rows of the lesson's «⋯» menu (web, where Plyr's own
-// controls have no CC button of ours).
+// Subtitle choice list for the native player's CC popover. The web Plyr
+// settings menu reads all available tracks directly from the video element.
 import React, { useMemo } from "react"
 import type { StyleProp, ViewStyle } from "react-native"
 
-import { MenuOption } from "./MenuOption"
 import { PlayerChoicePopover } from "./PlaybackSpeedPicker"
 import { subtitleMenuOptions } from "./subtitle-choice"
 
@@ -41,18 +39,3 @@ export function SubtitlePopover({
   )
 }
 
-export function SubtitleMenuOptions({ subtitles, activeId, onSelect }: Props) {
-  return (
-    <>
-      {subtitleMenuOptions(subtitles).map((o) => (
-        <MenuOption
-          key={o.id ?? "off"}
-          role="radio"
-          label={o.id ? `Субтитры: ${o.label}` : "Без субтитров"}
-          selected={o.id === activeId}
-          onPress={() => onSelect(o.id)}
-        />
-      ))}
-    </>
-  )
-}

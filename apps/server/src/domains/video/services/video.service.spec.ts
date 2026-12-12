@@ -33,9 +33,14 @@ import {
     NotFoundError,
 } from '../../../shared/errors/shared.errors'
 import {
+    PLAYBACK_TOKEN_TTL_SECONDS,
+    verifyPlaybackToken,
+} from '../../../shared/utils/playback-token.util'
+import {
     tooLargeMessage,
     VideoService,
     webPlaybackTtlSeconds,
+    WEB_PLAYBACK_MAX_TTL_SECONDS,
 } from './video.service'
 
 type PrismaOverrides = {
@@ -646,6 +651,7 @@ const buildPlayback = (o: { video?: unknown; refuse?: Error }) => {
                           hlsMasterKey: 'hls/vid-1/master.m3u8',
                           rawBucket: 'raw',
                           rawKey: 'raw/vid-1/source.mp4',
+                          duration: 45 * 60,
                       },
             ),
         },
@@ -847,12 +853,44 @@ describe('VideoService.getPlaybackUrl', () => {
     const call = (service: VideoService) =>
         service.getPlaybackUrl({ videoId: 'vid-1', userId: 'u1' })
 
-    it('issues a manifest URL once the gate passes', async () => {
+    it('issues a manifest URL and keeps the existing minimum token lifetime', async () => {
+        const now = Math.floor(Date.now() / 1000)
         const { service } = buildPlayback({})
         const out = await call(service)
         expect(out.hlsUrl).toMatch(/\/videos\/vid-1\/manifest\.m3u8\?token=/)
+        const token = verifyPlaybackToken(
+            new URL(out.hlsUrl).searchParams.get('token') ?? '',
+        )
+        expect(token?.exp).toBeGreaterThanOrEqual(now + PLAYBACK_TOKEN_TTL_SECONDS)
     })
 
+
+    it.each([
+        [5 * 60 * 60, 5.5 * 60 * 60],
+        [8 * 60 * 60, WEB_PLAYBACK_MAX_TTL_SECONDS],
+    ])(
+        'keeps the manifest token valid for a long lesson and caps it at six hours',
+        async (duration, ttl) => {
+            const now = Math.floor(Date.now() / 1000)
+            const { service } = buildPlayback({
+                video: {
+                    id: 'vid-1',
+                    workspaceId: 'ws-1',
+                    status: 'ready',
+                    hlsBucket: 'hls',
+                    hlsMasterKey: 'hls/vid-1/master.m3u8',
+                    duration,
+                },
+            })
+
+            const out = await call(service)
+            const token = verifyPlaybackToken(
+                new URL(out.hlsUrl).searchParams.get('token') ?? '',
+            )
+            expect(token?.exp).toBeGreaterThanOrEqual(now + ttl)
+            expect(token?.exp).toBeLessThanOrEqual(now + ttl + 1)
+        },
+    )
     it('refuses when the gate refuses', async () => {
         const { service } = buildPlayback({ refuse: LOCKED })
         await expect(call(service)).rejects.toBe(LOCKED)

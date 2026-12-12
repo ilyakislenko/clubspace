@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 
 import { environment } from '../../environments/environment'
 
-const PLAYBACK_TOKEN_TTL_SECONDS = 4 * 60 * 60
+export const PLAYBACK_TOKEN_TTL_SECONDS = 4 * 60 * 60
 
 const sign = (payload: string) =>
     createHmac('sha256', environment.playbackTokenSecret)
@@ -25,11 +25,11 @@ export type PlaybackTokenPayload = {
     exp: number
 }
 
-export const issuePlaybackToken = (payload: {
-    videoId: string
-    userId: string
-}) => {
-    const exp = Math.floor(Date.now() / 1000) + PLAYBACK_TOKEN_TTL_SECONDS
+export const issuePlaybackToken = (
+    payload: { videoId: string; userId: string },
+    ttlSeconds = PLAYBACK_TOKEN_TTL_SECONDS,
+) => {
+    const exp = Math.floor(Date.now() / 1000) + ttlSeconds
     const body = `${payload.videoId}:${payload.userId}:${exp}`
     const signature = sign(body)
     return `${Buffer.from(body).toString('base64url')}.${signature}`

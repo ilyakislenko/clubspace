@@ -76,8 +76,8 @@ export const INITIAL_TAP_STATE: TapState = {
   streak: 0,
 }
 
-// Whether a tap in `zone` at `now` would continue the side-tap run in
-// progress: be the second tap of a double tap, or add another ±10 s.
+// Whether a tap in `zone` at `now` would continue the current side-tap run:
+// be the second tap, or add another seek interval.
 export const continuesTapRun = (
   state: TapState,
   zone: TapZone,
@@ -104,19 +104,20 @@ export type TapDecision =
   // the run so far, for the «−20 с» label.
   | { kind: "seek"; delta: number; total: number }
 
-// YouTube-style tap classification: two quick taps on the same side
-// seek ±10 s, and every further quick tap on that side adds another ±10 s.
+// Two quick taps seek by `seekSeconds` (10 by default), with each further
+// quick tap adding the same amount.
 export const registerTap = (
   state: TapState,
   zone: TapZone,
   now: number,
+  seekSeconds = DOUBLE_TAP_SEEK_SEC,
 ): { state: TapState; decision: TapDecision } => {
   if (zone === "center") {
     return { state: INITIAL_TAP_STATE, decision: { kind: "single" } }
   }
   const quick = now - state.at <= DOUBLE_TAP_MS
   if (quick && zone === state.zone) {
-    const delta = zone === "left" ? -DOUBLE_TAP_SEEK_SEC : DOUBLE_TAP_SEEK_SEC
+    const delta = zone === "left" ? -seekSeconds : seekSeconds
     const total = state.streak + delta
     return {
       state: { at: now, zone, streak: total },

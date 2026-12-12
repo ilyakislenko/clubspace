@@ -20,7 +20,10 @@ jest.mock('../../domains/playlist/services/course-access.service', () => ({
 }))
 
 import { ForbiddenError, NotFoundError } from '../../shared/errors/shared.errors'
-import { issuePlaybackToken } from '../../shared/utils/playback-token.util'
+import {
+    issuePlaybackToken,
+    verifyPlaybackToken,
+} from '../../shared/utils/playback-token.util'
 import { GetVideoManifestController } from './get-video-manifest.controller'
 
 const VIDEO = {
@@ -169,11 +172,34 @@ describe('GetVideoManifestController', () => {
             bucket: 'hls',
             key: 'hls/vid-1/master.m3u8',
         })
+        const tokenPayload = verifyPlaybackToken(token)
+        expect(tokenPayload).not.toBeNull()
         expect(files.getPresignedGetUrl).toHaveBeenCalledWith({
             bucket: 'hls',
             key: 'hls/vid-1/seg_00000.ts',
+            expiresInSeconds: expect.any(Number),
         })
+        const segmentTtl = files.getPresignedGetUrl.mock.calls[0][0].expiresInSeconds
+        if (!tokenPayload) throw new Error('The playback token fixture must be valid')
+        expect(segmentTtl).toBeLessThanOrEqual(
+            tokenPayload.exp - Math.floor(Date.now() / 1000),
+        )
         expect(out).toContain('https://signed.example/seg')
+    })
+
+    it('keeps segment URLs alive for a long HLS playback token', async () => {
+        const { controller, files } = build()
+        const ttl = 6 * 60 * 60
+        const token = issuePlaybackToken(
+            { videoId: 'vid-1', userId: 'owner-1' },
+            ttl,
+        )
+
+        await controller.getManifest('vid-1', token, undefined)
+
+        const segmentTtl = files.getPresignedGetUrl.mock.calls[0][0].expiresInSeconds
+        expect(segmentTtl).toBeGreaterThanOrEqual(ttl - 1)
+        expect(segmentTtl).toBeLessThanOrEqual(ttl)
     })
 
     it('rewrites variant playlist lines back through the proxy, not signed', async () => {

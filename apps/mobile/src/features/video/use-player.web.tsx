@@ -9,6 +9,7 @@ import { PLAYBACK_RATES } from "./player-math"
 import { fetchSubtitleText } from "./subtitle-source"
 import type {
   PlayerHandle,
+  PlayerSubtitleTrack,
   PlayerSurfaceProps,
   UsePlayerResult,
 } from "./player-types"
@@ -30,17 +31,16 @@ const ensurePlyrAssets = () => {
     ".plyr__video-wrapper{height:100%;background:#000;}",
     ".plyr--video{height:100%;background:#000;}",
     ".plyr video{width:100%;height:100%;object-fit:contain;}",
+    "[data-player-frame].plyr--fullscreen-fallback{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0!important;overflow:hidden!important;z-index:2147483647!important;}",
+    "[data-player-frame].plyr--fullscreen-fallback .plyr{width:100%!important;height:100%!important;}",
+    "[data-player-frame].plyr--fullscreen-fallback .plyr__video-wrapper{height:100%!important;}",
   ].join("")
   document.head.appendChild(style)
 }
 
-// Where SubtitleOverlay can't be seen — the iPhone's own fullscreen player and
-// Safari's picture-in-picture — the browser draws the cues itself from a
-// <track>. Everywhere else the track stays hidden and the overlay draws them,
-// element fullscreen included (Plyr takes the overlay's frame fullscreen, see
-// PLAYER_FRAME). The track's file is a blob: copy, so the cross-origin VTT
-// needs no `crossorigin` on the <video> (which would make the media itself need
-// CORS). Chromium's picture-in-picture draws no text tracks at all.
+// Plyr uses these HTML text tracks for inline and custom-fullscreen captions.
+// Safari's system player uses the same tracks in native fullscreen and PiP.
+// Fetched VTT is copied to a blob so the media element itself needs no CORS.
 const SYSTEM_PLAYER_EVENTS = [
   "webkitbeginfullscreen",
   "webkitendfullscreen",
@@ -48,14 +48,23 @@ const SYSTEM_PLAYER_EVENTS = [
   "leavepictureinpicture",
 ] as const
 
-const systemPlayerShowing = (video: HTMLVideoElement): boolean =>
-  (video as { webkitDisplayingFullscreen?: boolean }).webkitDisplayingFullscreen === true ||
-  document.pictureInPictureElement === video
+const systemPlayerShowing = (video: HTMLVideoElement): boolean => {
+  const webkitFullscreen =
+    "webkitDisplayingFullscreen" in video && video.webkitDisplayingFullscreen === true
+  return webkitFullscreen || document.pictureInPictureElement === video
+}
 
 // The element Plyr takes fullscreen: the <video>'s own parent (the screen's
-// picture frame), so whatever the screen draws over the picture —
-// SubtitleOverlay, the up-next card — goes fullscreen with it.
+// picture frame), so screen overlays such as the up-next card go fullscreen too.
 const PLAYER_FRAME = "data-player-frame"
+
+type PlyrController = {
+  destroy: () => void
+  currentTrack: number
+  toggleCaptions: (active?: boolean) => void
+}
+
+const EMPTY_SUBTITLE_TRACKS: readonly PlayerSubtitleTrack[] = []
 
 // A dblclick this soon after a finger lifted off the player is a double tap.
 const TOUCH_DBLCLICK_MS = 500
@@ -64,46 +73,127 @@ const TOUCH_DBLCLICK_MS = 500
 const ROTATION_WAIT_MS = 1000
 
 
-function useSystemPlayerSubtitles(
+function usePlyrSubtitleTracks(
   elRef: React.RefObject<HTMLVideoElement | null>,
-  subtitle: PlayerSurfaceProps["subtitle"],
+  tracks: readonly PlayerSubtitleTrack[],
+  activeId: string | null,
+  onChange: ((id: string | null) => void) | undefined,
+  plyrRef: React.RefObject<PlyrController | null>,
 ) {
-  const url = subtitle?.url ?? null
-  const language = subtitle?.language ?? ""
-  const label = subtitle?.label ?? ""
+  const latest = useRef({ activeId, onChange })
+  latest.current = { activeId, onChange }
+  const entriesRef = useRef<Array<{ id: string; element: HTMLTrackElement; objectUrl: string }>>(
+    [],
+  )
+
   useEffect(() => {
     const video = elRef.current
-    if (!video || !url) return
+    if (!video) return
     let cancelled = false
-    let objectUrl: string | null = null
-    const trackEl = document.createElement("track")
-    trackEl.kind = "subtitles"
-    trackEl.srclang = language
-    trackEl.label = label
-    const sync = (event?: Event) => {
-      const on =
-        event?.type === "webkitbeginfullscreen" || event?.type === "enterpictureinpicture"
-          ? true
-          : systemPlayerShowing(video)
-      trackEl.track.mode = on ? "showing" : "hidden"
+    const entries: Array<{ id: string; element: HTMLTrackElement; objectUrl: string }> = []
+    entriesRef.current = entries
+
+    const applyPlyrSelection = () => {
+      const plyr = plyrRef.current
+      if (!plyr) return
+      const selectedId = latest.current.activeId
+      if (selectedId === null) {
+        plyr.toggleCaptions(false)
+        return
+      }
+      const index = entries.findIndex((entry) => entry.id === selectedId)
+      if (index >= 0) plyr.currentTrack = index
     }
-    void fetchSubtitleText(url)
-      .then((text) => {
-        if (cancelled) return
-        objectUrl = URL.createObjectURL(new Blob([text], { type: "text/vtt" }))
-        trackEl.src = objectUrl
-        video.appendChild(trackEl)
-        sync()
-      })
-      .catch(() => undefined)
-    for (const name of SYSTEM_PLAYER_EVENTS) video.addEventListener(name, sync)
+    const syncSystemSubtitles = (event?: Event) => {
+      const entering =
+        event?.type === "webkitbeginfullscreen" || event?.type === "enterpictureinpicture"
+      const leaving =
+        event?.type === "webkitendfullscreen" || event?.type === "leavepictureinpicture"
+      const showing = entering || (!leaving && systemPlayerShowing(video))
+      if (!showing && !leaving) return
+      for (const entry of entries) {
+        entry.element.track.mode =
+          showing && entry.id === latest.current.activeId ? "showing" : "hidden"
+      }
+    }
+    const onCaptionChange = (event: Event) => {
+      const index = plyrRef.current?.currentTrack ?? -1
+      const id =
+        event.type === "captionsdisabled" || index < 0
+          ? null
+          : (entries[index]?.id ?? null)
+      if (id !== latest.current.activeId) {
+        latest.current.activeId = id
+        latest.current.onChange?.(id)
+      }
+    }
+
+    video.addEventListener("languagechange", onCaptionChange)
+    video.addEventListener("captionsenabled", onCaptionChange)
+    video.addEventListener("captionsdisabled", onCaptionChange)
+    video.addEventListener("clubspace:plyrready", applyPlyrSelection)
+    for (const name of SYSTEM_PLAYER_EVENTS) video.addEventListener(name, syncSystemSubtitles)
+
+    void Promise.all(
+      tracks.map(async (source) => {
+        try {
+          return { source, text: await fetchSubtitleText(source.url) }
+        } catch {
+          return null
+        }
+      }),
+    ).then((loaded) => {
+      if (cancelled) return
+      for (const item of loaded) {
+        if (!item) continue
+        const objectUrl = URL.createObjectURL(new Blob([item.text], { type: "text/vtt" }))
+        const element = document.createElement("track")
+        element.kind = "subtitles"
+        element.srclang = item.source.language
+        element.label = item.source.label
+        element.default = item.source.id === latest.current.activeId
+        element.src = objectUrl
+        video.appendChild(element)
+        entries.push({ id: item.source.id, element, objectUrl })
+      }
+      applyPlyrSelection()
+      syncSystemSubtitles()
+    })
+
     return () => {
       cancelled = true
-      for (const name of SYSTEM_PLAYER_EVENTS) video.removeEventListener(name, sync)
-      trackEl.remove()
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      video.removeEventListener("languagechange", onCaptionChange)
+      video.removeEventListener("captionsenabled", onCaptionChange)
+      video.removeEventListener("captionsdisabled", onCaptionChange)
+      video.removeEventListener("clubspace:plyrready", applyPlyrSelection)
+      for (const name of SYSTEM_PLAYER_EVENTS) {
+        video.removeEventListener(name, syncSystemSubtitles)
+      }
+      for (const entry of entries) {
+        entry.element.remove()
+        URL.revokeObjectURL(entry.objectUrl)
+      }
+      if (entriesRef.current === entries) entriesRef.current = []
     }
-  }, [elRef, url, language, label])
+  }, [elRef, tracks, plyrRef])
+
+  useEffect(() => {
+    const plyr = plyrRef.current
+    if (plyr) {
+      if (activeId === null) {
+        plyr.toggleCaptions(false)
+      } else {
+        const index = entriesRef.current.findIndex((entry) => entry.id === activeId)
+        if (index >= 0) plyr.currentTrack = index
+      }
+    }
+    const video = elRef.current
+    if (video && systemPlayerShowing(video)) {
+      for (const entry of entriesRef.current) {
+        entry.element.track.mode = entry.id === activeId ? "showing" : "hidden"
+      }
+    }
+  }, [activeId, elRef, plyrRef, tracks])
 }
 
 export function usePlayer(uri: string | null): UsePlayerResult {
@@ -114,6 +204,12 @@ export function usePlayer(uri: string | null): UsePlayerResult {
   const [failed, setFailed] = useState(false)
   const rateRef = useRef(1)
   const mutedRef = useRef(false)
+
+  const plyrRef = useRef<PlyrController | null>(null)
+  const subtitleSelectionRef = useRef<{
+    tracks: readonly PlayerSubtitleTrack[]
+    activeId: string | null
+  }>({ tracks: EMPTY_SUBTITLE_TRACKS, activeId: null })
 
   const attachRef = useCallback((el: HTMLVideoElement | null) => {
     elRef.current = el
@@ -206,7 +302,7 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     if (!video) return
     ensurePlyrAssets()
     let destroyed = false
-    let plyr: { destroy: () => void } | null = null
+    let plyr: PlyrController | null = null
     // When a finger last lifted off the player: a double-click right after
     // one is a double tap (a seek), not a fullscreen request.
     const frame = video.parentElement
@@ -215,15 +311,52 @@ export function usePlayer(uri: string | null): UsePlayerResult {
       lastTouchEnd = Date.now()
     }
     frame?.addEventListener("touchend", onTouchEnd, { passive: true })
+
+    // Plyr emits these events on its wrapper and bubbles them to the frame.
+    // Lift each React Native Web stacking context while the CSS fullscreen
+    // fallback is active, then restore its inline styles on exit.
+    const lifted: Array<{
+      element: HTMLElement
+      position: string
+      zIndex: string
+      overflow: string
+    }> = []
+    const restoreFallbackStacking = () => {
+      for (const saved of lifted) {
+        saved.element.style.position = saved.position
+        saved.element.style.zIndex = saved.zIndex
+        saved.element.style.overflow = saved.overflow
+      }
+      lifted.length = 0
+    }
+    const liftFallbackStacking = () => {
+      if (!frame?.classList.contains("plyr--fullscreen-fallback")) return
+      restoreFallbackStacking()
+      let ancestor = frame.parentElement
+      while (ancestor && ancestor !== document.body) {
+        lifted.push({
+          element: ancestor,
+          position: ancestor.style.position,
+          zIndex: ancestor.style.zIndex,
+          overflow: ancestor.style.overflow,
+        })
+        if (window.getComputedStyle(ancestor).position === "static") {
+          ancestor.style.position = "relative"
+        }
+        ancestor.style.zIndex = "2147483647"
+        ancestor.style.overflow = "visible"
+        ancestor = ancestor.parentElement
+      }
+    }
+    frame?.addEventListener("enterfullscreen", liftFallbackStacking)
+    frame?.addEventListener("exitfullscreen", restoreFallbackStacking)
     void import("plyr")
       .then((mod) => {
         if (destroyed) return
         frame?.setAttribute(PLAYER_FRAME, "")
-        const PlyrCtor = ((mod as { default?: unknown }).default ??
-          mod) as new (
-          el: unknown,
-          opts?: Record<string, unknown>,
-        ) => { destroy: () => void }
+        const PlyrCtor = mod.default
+        const selection = subtitleSelectionRef.current
+        const selectedTrack = selection.tracks.find((track) => track.id === selection.activeId)
         plyr = new PlyrCtor(video, {
           controls: [
             "play-large",
@@ -236,24 +369,28 @@ export function usePlayer(uri: string | null): UsePlayerResult {
             "pip",
             "fullscreen",
           ],
-          settings: ["speed"],
+          settings: selection.tracks.length ? ["speed", "captions"] : ["speed"],
+          captions: {
+            active: !!selectedTrack,
+            language: selectedTrack?.language ?? "auto",
+            update: true,
+          },
+
+          i18n: {
+            captions: "Субтитры",
+            disabled: "Выключены",
+            enabled: "Включены",
+            menuBack: "Назад",
+          },
           speed: { selected: 1, options: [...PLAYBACK_RATES] },
-          keyboard: { focused: true, global: false, seekTime: 5 },
-          // iPhone has no element Fullscreen API, only the <video>'s own
-          // player. Plyr's fallback (a fixed, viewport-sized container) can't
-          // rise above the lesson: every react-native-web View is its own
-          // `z-index: 0` stacking context, so the header and the panel below
-          // the player were drawn over the picture. There, the system player
-          // (landscape, its own speed menu); Plyr applies it to iOS user
-          // agents only, and an iPad with the API keeps Plyr's fullscreen.
+          seekTime: 5,
+          keyboard: { focused: true, global: false },
+          // Keep the Plyr fullscreen controls on iOS too; never hand fullscreen
+          // playback to the system video player.
           fullscreen: {
             enabled: true,
             fallback: true,
-            iosNative: !(
-              document.fullscreenEnabled ||
-              ("webkitFullscreenEnabled" in document &&
-                document.webkitFullscreenEnabled === true)
-            ),
+            iosNative: false,
             container: `[${PLAYER_FRAME}]`,
           },
           // A double tap left or right of the centre seeks (PlayerTouchArea),
@@ -269,17 +406,23 @@ export function usePlayer(uri: string | null): UsePlayerResult {
           iconUrl: "/vendor/plyr.svg",
           blankVideo: "/blank.mp4",
         })
+        plyrRef.current = plyr
+        video.dispatchEvent(new Event("clubspace:plyrready"))
       })
       .catch(() => undefined)
 
     return () => {
       destroyed = true
+      restoreFallbackStacking()
+      frame?.removeEventListener("enterfullscreen", liftFallbackStacking)
+      frame?.removeEventListener("exitfullscreen", restoreFallbackStacking)
       frame?.removeEventListener("touchend", onTouchEnd)
       try {
         plyr?.destroy()
       } catch {
         /* ignore */
       }
+      if (plyrRef.current === plyr) plyrRef.current = null
     }
   }, [videoEl])
 
@@ -400,8 +543,20 @@ export function usePlayer(uri: string | null): UsePlayerResult {
     () =>
       // Raw DOM <video> (react-native-web runs on ReactDOM, so host elements are
       // fine). No crossOrigin, so the presigned progressive MP4 needs no S3 CORS.
-      function PlayerSurface({ mirrored = false, subtitle = null }: PlayerSurfaceProps) {
-        useSystemPlayerSubtitles(elRef, subtitle)
+      function PlayerSurface({
+        mirrored = false,
+        subtitleTracks = EMPTY_SUBTITLE_TRACKS,
+        activeSubtitleId = null,
+        onSubtitleChange,
+      }: PlayerSurfaceProps) {
+        subtitleSelectionRef.current = { tracks: subtitleTracks, activeId: activeSubtitleId }
+        usePlyrSubtitleTracks(
+          elRef,
+          subtitleTracks,
+          activeSubtitleId,
+          onSubtitleChange,
+          plyrRef,
+        )
         return (
           <video
             ref={attachRef}
