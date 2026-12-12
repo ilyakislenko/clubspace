@@ -1,3 +1,7 @@
+import type { GestureResponderEvent } from "react-native"
+import type { PlayerHandle } from "./player-types"
+import { usePlayerGestures } from "./use-player-gestures"
+
 const mockStateUpdates: unknown[] = []
 let mockCleanup: (() => void) | undefined
 const mockUseRef = jest.fn((current: unknown) => ({ current }))
@@ -18,9 +22,6 @@ jest.mock("react", () => ({
 jest.mock("react-native", () => ({ Platform: { OS: "web" } }))
 jest.mock("../../shared/haptics", () => ({ haptics: { light: jest.fn() } }))
 
-import type { GestureResponderEvent } from "react-native"
-import type { PlayerHandle } from "./player-types"
-import { usePlayerGestures } from "./use-player-gestures"
 
 describe("usePlayerGestures hold speed", () => {
   beforeEach(() => {

@@ -24,16 +24,21 @@ export type PlayerHandle = {
   addListener: (event: "playToEnd", cb: () => void) => { remove: () => void }
 }
 
+export type PlayerSubtitleTrack = {
+  id: string
+  url: string
+  language: string
+  label: string
+}
+
 export type PlayerSurfaceProps = {
   style?: StyleProp<ViewStyle>
   contentFit?: "contain" | "cover" | "fill"
   // Flip the picture horizontally (only the picture, never any controls).
   mirrored?: boolean
-  // The lesson's active subtitle track, for when the browser's own player
-  // takes the picture over (iPhone fullscreen, element fullscreen,
-  // picture-in-picture) and SubtitleOverlay can't be seen. Native ignores it:
-  // its fullscreen keeps the overlay.
-  subtitle?: { url: string; language: string; label: string } | null
+  subtitleTracks?: readonly PlayerSubtitleTrack[]
+  activeSubtitleId?: string | null
+  onSubtitleChange?: (id: string | null) => void
 }
 
 export type UsePlayerResult = {

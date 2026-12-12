@@ -128,7 +128,6 @@ import { PlayerOverlay } from "./PlayerOverlay"
 import { VideoCourseNav } from "./VideoCourseNav"
 import { VideoDownloadStatus } from "./VideoDownloadStatus"
 import { VideoLoopControls } from "./VideoLoopControls"
-import { SubtitleMenuOptions } from "./VideoSubtitlePicker"
 import { PlaybackRateMenuOptions } from "./PlaybackSpeedPicker"
 import { useToast } from "../../shared/components/Toast"
 import { KeyboardAvoidingContainer } from "../../shared/components/KeyboardAvoidingContainer"
@@ -352,6 +351,17 @@ export function VideoScreen({ route, navigation }: Props) {
     if (!activeSubtitleId || !video?.subtitles) return null
     return video.subtitles.find((s) => s.id === activeSubtitleId) ?? null
   }, [activeSubtitleId, video?.subtitles])
+
+  const playerSubtitleTracks = useMemo(
+    () =>
+      (video?.subtitles ?? []).map((track) => ({
+        id: track.id,
+        url: track.publicUrl,
+        language: track.language,
+        label: track.label,
+      })),
+    [video?.subtitles],
+  )
 
   const getCurrentTime = useCallback(() => {
     try {
@@ -1409,15 +1419,11 @@ export function VideoScreen({ route, navigation }: Props) {
         style={styles.player}
         contentFit="contain"
         mirrored={mirrored}
-        subtitle={
-          activeSubtitle && {
-            url: activeSubtitle.publicUrl,
-            language: activeSubtitle.language,
-            label: activeSubtitle.label,
-          }
-        }
+        subtitleTracks={playerSubtitleTracks}
+        activeSubtitleId={activeSubtitleId}
+        onSubtitleChange={handleSelectSubtitle}
       />
-      {activeSubtitle && !subtitleLayout.hidden && (
+      {!builtInControls && activeSubtitle && !subtitleLayout.hidden && (
         <SubtitleOverlay
           url={activeSubtitle.publicUrl}
           getCurrentTime={getCurrentTime}
@@ -1690,19 +1696,12 @@ export function VideoScreen({ route, navigation }: Props) {
               detail={drillRunning ? `Идёт · ${formatClock(drill.remaining)}` : undefined}
               onPress={() => more.run(() => setDrillOpen(true))}
             />
-            {/* Native picks speed and subtitles with the player's own buttons;
-                Plyr's speed menu (web) doesn't save the default. */}
+            {/* Plyr captions use its settings menu. Its speed menu does not
+                save the default rate, so that choice stays in «Ещё». */}
             {builtInControls && (
               <PlaybackRateMenuOptions
                 rate={playbackRate}
                 onSelect={(rate) => more.apply(() => void handleSelectRate(rate))}
-              />
-            )}
-            {builtInControls && subtitles.length > 0 && (
-              <SubtitleMenuOptions
-                subtitles={subtitles}
-                activeId={activeSubtitleId}
-                onSelect={(id) => more.apply(() => handleSelectSubtitle(id))}
               />
             )}
             {downloadActions.map((a) => (

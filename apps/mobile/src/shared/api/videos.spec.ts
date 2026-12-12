@@ -1,3 +1,6 @@
+import { Platform } from "react-native"
+import { getStreamingUri } from "./videos"
+
 const mockRequest = jest.fn()
 
 jest.mock("./client", () => ({
@@ -5,8 +8,6 @@ jest.mock("./client", () => ({
 }))
 jest.mock("react-native", () => ({ Platform: { OS: "web" } }))
 
-import { Platform } from "react-native"
-import { getStreamingUri } from "./videos"
 
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document")
 const exposeNativeHls = (supported: string) => {
