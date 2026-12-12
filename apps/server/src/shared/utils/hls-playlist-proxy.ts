@@ -12,7 +12,13 @@ import type { FilesService } from '../../infrastructure/files/services/files.ser
  */
 export async function proxyHlsPlaylist(
     files: Pick<FilesService, 'getObjectText' | 'getPresignedGetUrl'>,
-    p: { bucket: string; masterKey: string; subPath: string | undefined; token: string },
+    p: {
+        bucket: string
+        masterKey: string
+        subPath: string | undefined
+        token: string
+        expiresInSeconds: number
+    },
 ): Promise<string> {
     const masterDir = p.masterKey.split('/').slice(0, -1).join('/')
     const allowedPrefix = masterDir ? `${masterDir}/` : ''
@@ -49,7 +55,11 @@ export async function proxyHlsPlaylist(
                 return `manifest.m3u8?token=${encodeURIComponent(p.token)}&path=${encodeURIComponent(childKey)}`
             }
 
-            return await files.getPresignedGetUrl({ bucket: p.bucket, key: childKey })
+            return await files.getPresignedGetUrl({
+                bucket: p.bucket,
+                key: childKey,
+                expiresInSeconds: p.expiresInSeconds,
+            })
         }),
     )
 

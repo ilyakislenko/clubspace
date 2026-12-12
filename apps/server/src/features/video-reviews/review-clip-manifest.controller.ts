@@ -73,6 +73,7 @@ export class ReviewClipManifestController {
             bucket: clip.hlsBucket,
             masterKey: clip.hlsMasterKey,
             subPath,
+            expiresInSeconds: Math.max(1, payload.exp - Math.floor(Date.now() / 1000)),
             token,
         })
     }

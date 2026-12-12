@@ -5,7 +5,10 @@ import { environment } from '../../../environments/environment'
 import { FilesService } from '../../../infrastructure/files/services/files.service'
 import { Prisma, PrismaService } from '../../../infrastructure/prisma'
 import { BadRequestError, NotFoundError } from '../../../shared/errors/shared.errors'
-import { issuePlaybackToken } from '../../../shared/utils/playback-token.util'
+import {
+    issuePlaybackToken,
+    PLAYBACK_TOKEN_TTL_SECONDS,
+} from '../../../shared/utils/playback-token.util'
 import {
     buildSubtitleKey,
     buildVideoThumbnailKey,
@@ -49,10 +52,9 @@ const assertUploadSize = (sizeBytes: number | undefined, maxBytes: number) => {
 // enough to start and finish a download, not for hours.
 export const OFFLINE_URL_TTL_SECONDS = 30 * 60
 
-// Browser playback (the PWA plays the progressive MP4: no HLS outside
-// Safari) issues range requests for as long as the lesson plays and on every
-// seek, so its link must outlive the video: duration + 30 min of pauses,
-// never more than 6 h. Unknown duration → the cap.
+// Browser playback URLs and tokens must outlive the lesson. Progressive MP4
+// gets duration + 30 min; HLS keeps its 4 h minimum and extends to this TTL.
+// Both cap at 6 h. Unknown duration uses the cap.
 export const WEB_PLAYBACK_MAX_TTL_SECONDS = 6 * 60 * 60
 export const webPlaybackTtlSeconds = (duration: number | null): number =>
     duration && duration > 0
@@ -880,6 +882,7 @@ export class VideoService {
                 workspaceId: true,
                 status: true,
                 hlsMasterKey: true,
+                duration: true,
             },
         })
 
@@ -894,10 +897,16 @@ export class VideoService {
             throw new BadRequestError({ message: 'Видео ещё обрабатывается' })
         }
 
-        const token = issuePlaybackToken({
-            videoId: video.id,
-            userId: payload.userId,
-        })
+        const token = issuePlaybackToken(
+            {
+                videoId: video.id,
+                userId: payload.userId,
+            },
+            Math.max(
+                PLAYBACK_TOKEN_TTL_SECONDS,
+                webPlaybackTtlSeconds(video.duration),
+            ),
+        )
 
         const base = environment.rootUrl.replace(/\/$/, '')
         return {

@@ -84,6 +84,7 @@ export class GetVideoManifestController {
             bucket: video.hlsBucket ?? this.filesService.getDefaultBucketName(),
             masterKey: video.hlsMasterKey,
             subPath,
+            expiresInSeconds: Math.max(1, payload.exp - Math.floor(Date.now() / 1000)),
             token,
         })
     }
