@@ -104,10 +104,16 @@ function usePlyrSubtitleTracks(
       const index = entries.findIndex((entry) => entry.id === selectedId)
       if (index >= 0) plyr.currentTrack = index
     }
-    const syncSystemSubtitles = () => {
-      if (!systemPlayerShowing(video)) return
+    const syncSystemSubtitles = (event?: Event) => {
+      const entering =
+        event?.type === "webkitbeginfullscreen" || event?.type === "enterpictureinpicture"
+      const leaving =
+        event?.type === "webkitendfullscreen" || event?.type === "leavepictureinpicture"
+      const showing = entering || (!leaving && systemPlayerShowing(video))
+      if (!showing && !leaving) return
       for (const entry of entries) {
-        entry.element.track.mode = entry.id === latest.current.activeId ? "showing" : "hidden"
+        entry.element.track.mode =
+          showing && entry.id === latest.current.activeId ? "showing" : "hidden"
       }
     }
     const onCaptionChange = (event: Event) => {
@@ -377,6 +383,7 @@ export function usePlayer(uri: string | null): UsePlayerResult {
             menuBack: "Назад",
           },
           speed: { selected: 1, options: [...PLAYBACK_RATES] },
+          seekTime: 5,
           keyboard: { focused: true, global: false },
           // Keep the Plyr fullscreen controls on iOS too; never hand fullscreen
           // playback to the system video player.
