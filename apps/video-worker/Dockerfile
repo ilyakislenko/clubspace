@@ -13,7 +13,7 @@ ARG WITH_WHISPER=0
 # loads the best one for the CPU it runs on — an image built on one host runs
 # on another, an old home-server CPU without AVX2 included. No OpenMP: ggml's
 # own thread pool, so no libgomp at runtime.
-FROM node:22.23.5-alpine3.24 AS whisper-1
+FROM node:22.24.0-alpine3.24 AS whisper-1
 
 # Pinned release; bump the version and its checksum together.
 ARG WHISPER_CPP_VERSION=1.9.6
@@ -48,7 +48,7 @@ RUN cmake -S . -B build \
     && /opt/whisper/whisper-cli --help > /dev/null 2>&1
 
 # Without whisper: an empty directory, so the runtime stage is the same.
-FROM node:22.23.5-alpine3.24 AS whisper-0
+FROM node:22.24.0-alpine3.24 AS whisper-0
 RUN mkdir -p /opt/whisper
 
 FROM whisper-${WITH_WHISPER} AS whisper
@@ -56,7 +56,7 @@ FROM whisper-${WITH_WHISPER} AS whisper
 # ─── Build stage ──────────────────────────────────────────────────────────────
 # Node 22 LTS, pinned to a patch release and Alpine version so a rebuild is
 # reproducible. Same tag in every app image — bump them together.
-FROM node:22.23.5-alpine3.24 AS builder
+FROM node:22.24.0-alpine3.24 AS builder
 
 WORKDIR /workspace
 
@@ -92,7 +92,7 @@ RUN npx nx build @clubspace/video-worker
 RUN rm -rf apps/admin apps/client apps/mobile && npm prune --omit=dev
 
 # ─── Runtime stage ────────────────────────────────────────────────────────────
-FROM node:22.23.5-alpine3.24 AS runtime
+FROM node:22.24.0-alpine3.24 AS runtime
 
 WORKDIR /app
 ENV NODE_ENV=production
